@@ -149,3 +149,28 @@ HTTP/1.1 201 Created
 {"id": "0193a…", "reference": "ACME-000124", "status": "open", "priority": "medium",
  "category": null, "ai_status": "pending", "created_at": "2026-12-01T10:22:31Z"}
 ```
+
+## 4. Error types
+
+Errors use RFC 9457 Problem Details (`application/problem+json`). The `type` field links to the matching
+heading below. Every error body includes `request_id`, which is also sent in the `X-Request-ID` header.
+
+### bad-request
+Generic client error (400).
+
+### validation-error
+Request body, query or path failed validation (422). `errors[]` lists `loc`, `msg`, `type` for each
+problem. Rejected input values are never echoed back.
+
+### not-found
+The resource does not exist **or is not visible to the caller** (404). Resources belonging to another
+organisation also return this, so that their existence is not revealed.
+
+### conflict
+The request conflicts with the current state (409), e.g. an invalid ticket status transition or a stale update.
+
+### internal-error
+Unexpected server error (500). No internal details are returned. Quote the `request_id` when reporting it.
+
+### Framework errors
+Other HTTP errors raised by the framework (e.g. `method-not-allowed`, 405) use the HTTP status phrase in kebab-case.

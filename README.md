@@ -151,8 +151,9 @@ Each folder's README describes what it will contain and which roadmap task creat
 
 ## Getting started
 
-Setup instructions will be added in **Phase 1**, once the development environment (Docker Compose,
-backend and frontend skeletons) exists.
+The project is in early development. What runs today is the **backend skeleton** (health endpoint,
+logging, error handling). See [backend/README.md](backend/README.md) to run it and its tests.
+Full setup with Docker Compose arrives in P1-T3.
 
 ## Changelog
 
