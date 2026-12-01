@@ -1,0 +1,162 @@
+# Continuous integration (P1-T6). Runs the same commands contributors run locally:
+#   backend:  ruff, mypy (strict), infra/scripts/test-backend.sh, infra/scripts/check-stack.sh
+#   frontend: pnpm check (lint, typecheck, format, Vitest, production build)
+#   secrets:  gitleaks over the full git history
+# See CONTRIBUTING.md "Continuous integration" for how to reproduce each job locally.
+#
+# Security notes:
+# - Only `pull_request` and `push` triggers (never `pull_request_target`): PR code runs with a
+#   read-only token and no repository secrets.
+# - Workflow-wide token permission is `contents: read`; no job needs more.
+# - Third-party actions are pinned to full commit SHAs (tag in the trailing comment).
+# - No repository secrets are used. The database passwords are random, generated per run,
+#   masked in logs, and exist only inside the runner's throwaway Docker stack.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per PR / branch; a new push to a PR cancels its outdated run. Runs on main always finish.
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: Backend (lint, types, tests, stack checks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv (version as in backend/Dockerfile)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.10"
+          working-directory: backend
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies (locked)
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Ruff lint
+        working-directory: backend
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        working-directory: backend
+        run: uv run ruff format --check .
+
+      - name: mypy (strict, from pyproject.toml)
+        working-directory: backend
+        run: uv run mypy app tests migrations
+
+      - name: Create a CI-only .env with random passwords
+        # The Compose stack and the test scripts read .env, exactly as on a developer machine.
+        # Passwords are hex (URL-safe), unique per run, masked before use, never stored anywhere.
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          for var in POSTGRES_SUPERUSER_PASSWORD RESOLVEAI_DB_OWNER_PASSWORD RESOLVEAI_DB_APP_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::${value}"
+            sed -i "s/^${var}=.*/${var}=${value}/" .env
+          done
+          if grep -qE '^[A-Z_]+=change-me' .env; then echo "placeholder value left in .env" >&2; exit 1; fi
+
+      - name: Start the Docker Compose stack
+        # Fresh volume: the init script creates the roles plus the resolveai and resolveai_test
+        # databases; the one-shot migrate service applies Alembic migrations as the owner role.
+        run: docker compose up -d --build --wait
+
+      - name: Backend tests (unit + database/Redis integration)
+        # Uses the isolated resolveai_test database and Redis db 15. Integration tests fail
+        # (instead of skipping) if the stack is unreachable.
+        run: infra/scripts/test-backend.sh
+
+      - name: Docker stack checks
+        run: infra/scripts/check-stack.sh
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+  frontend:
+    name: Frontend (pnpm check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm (version from package.json "packageManager")
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+
+      - name: Set up Node.js (current LTS; package.json requires >=22.12.0)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: pnpm check (lint, typecheck, format, unit tests, build)
+        run: pnpm check
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # From the release's checksums.txt; matches the digest GitHub records for the asset.
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - name: Check out (full history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks (pinned release, checksum-verified)
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict -
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}" gitleaks
+          "${RUNNER_TEMP}/gitleaks" version
+
+      - name: Scan the full git history
+        # Every commit reachable from the checked-out ref: on a PR this is the PR's commits plus
+        # all of main, so nothing slips through a squash or force-push. --redact keeps any
+        # finding's value out of the log. No allowlist or config: the defaults apply in full.
+        run: '"${RUNNER_TEMP}/gitleaks" git --redact --no-banner --verbose --exit-code 1 .'
