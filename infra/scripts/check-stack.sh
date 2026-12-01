@@ -34,6 +34,11 @@ done
 migrate_exit=$(docker inspect -f '{{.State.ExitCode}} {{.State.Status}}' "$(docker compose ps -a -q migrate)" 2>/dev/null)
 expect_eq "migrate (one-shot) completed successfully" "$migrate_exit" "0 exited"
 
+db_healthcheck=$(docker inspect -f '{{join .Config.Healthcheck.Test " "}}' "$(docker compose ps -q db)")
+if [[ "$db_healthcheck" == *"-h 127.0.0.1"* && "$db_healthcheck" == *"SELECT 1"* ]]; then
+  pass "db health check uses TCP + a query (cannot pass during first-run setup)"
+else fail "db health check uses TCP + a query (got: $db_healthcheck)"; fi
+
 echo "== Ports bound to localhost only"
 host_ips=$(docker inspect -f '{{range $port, $bindings := .NetworkSettings.Ports}}{{range $bindings}}{{.HostIp}} {{end}}{{end}}' $(docker compose ps -q))
 if [[ -z "${host_ips// /}" ]]; then fail "no published ports found (is the stack running?)"

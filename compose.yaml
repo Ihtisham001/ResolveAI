@@ -49,8 +49,11 @@ services:
       - db_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      # Healthy only once the init script has created the application database.
-      test: ["CMD-SHELL", "pg_isready -U postgres -d resolveai"]
+      # Healthy only after first-run setup has finished. During setup the image runs a temporary
+      # server on the Unix socket only (listen_addresses=''), so a socket-based pg_isready would
+      # pass too early and `migrate` could fail. TCP is only served by the final server, after
+      # setup completes; the query then confirms the application database exists.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d resolveai -q && psql -U postgres -d resolveai -tAqc 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 3s
       retries: 20
