@@ -139,7 +139,7 @@ Task-level plan: [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)
 ```
 ResolveAI/
 ├── backend/     # FastAPI modular monolith + online ML runtime   (placeholder; P1-T2)
-├── frontend/    # Next.js customer portal, agent workspace, admin (placeholder; P1-T5)
+├── frontend/    # Next.js customer portal, agent workspace, admin (skeleton; screens from P2)
 ├── ml/          # Offline datasets, training, evaluation reports   (placeholder; Phase 5)
 ├── infra/       # Docker Compose, DB init, deployment config       (placeholder; P1-T3)
 ├── docs/        # Approved planning & design documentation
@@ -152,8 +152,9 @@ Each folder's README describes what it will contain and which roadmap task creat
 ## Getting started
 
 The project is in early development. What runs today is the **local infrastructure** (PostgreSQL +
-pgvector, Redis, API, background worker, Mailpit) and the **backend skeleton** (health endpoint,
-logging, error handling). There are no product features yet.
+pgvector, Redis, API, background worker, Mailpit), the **backend skeleton** (health endpoints,
+logging, error handling, database layer) and the **frontend skeleton** (one placeholder page, theme
+toggle, `/api` proxy). There are no product features yet.
 
 Requires Docker (Docker Desktop on macOS/Windows).
 
@@ -164,7 +165,15 @@ infra/scripts/check-stack.sh         # verify it
 infra/scripts/test-backend.sh        # run all backend tests (unit + database integration)
 ```
 
-Details: [infra/README.md](infra/README.md) · backend development without Docker: [backend/README.md](backend/README.md).
+Frontend (runs on the host, needs Node.js ≥ 22.12):
+
+```bash
+cd frontend && corepack enable pnpm && pnpm install
+pnpm dev                             # http://localhost:3000, /api/* proxied to the API on :8000
+pnpm check                           # lint, typecheck, format, unit tests, production build
+```
+
+Details: [infra/README.md](infra/README.md) · backend development without Docker: [backend/README.md](backend/README.md). · frontend: [frontend/README.md](frontend/README.md).
 
 ## Changelog
 
