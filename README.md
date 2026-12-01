@@ -7,7 +7,7 @@
 Full-stack development · Machine learning · NLP · Data analytics · Generative AI (RAG)
 
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
-![Phase](https://img.shields.io/badge/phase-0%20planning%20complete-blue)
+![Phase](https://img.shields.io/badge/phase-1%20dev%20environment-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Budget](https://img.shields.io/badge/budget-%E2%82%B90%20%2F%20open%20source-brightgreen)
 
@@ -102,7 +102,7 @@ See [AI/ML strategy & dataset plan](docs/AI_ML_STRATEGY.md). Model evaluation re
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Product planning & architecture | ✅ Complete |
-| 1 | Repository & development environment | ⏳ Next |
+| 1 | Repository & development environment | 🚧 In progress |
 | 2 | Authentication, organisations, RBAC | Planned |
 | 3 | Customer portal & ticket management | Planned |
 | 4 | Agent workspace & conversations | Planned |
@@ -134,6 +134,21 @@ Task-level plan: [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)
 | [Risk register](docs/RISK_REGISTER.md) | Risks, limitations, mitigations |
 | [Phase 0 summary](docs/PHASE_0_SUMMARY.md) | Decisions log and checklist |
 
+## Repository structure
+
+```
+ResolveAI/
+├── backend/     # FastAPI modular monolith + online ML runtime   (placeholder; P1-T2)
+├── frontend/    # Next.js customer portal, agent workspace, admin (placeholder; P1-T5)
+├── ml/          # Offline datasets, training, evaluation reports   (placeholder; Phase 5)
+├── infra/       # Docker Compose, DB init, deployment config       (placeholder; P1-T3)
+├── docs/        # Approved planning & design documentation
+├── CONTRIBUTING.md · CHANGELOG.md · LICENSE
+└── README.md
+```
+
+Each folder's README describes what it will contain and which roadmap task creates it.
+
 ## Getting started
 
 Setup instructions will be added in **Phase 1**, once the development environment (Docker Compose,
@@ -141,8 +156,8 @@ backend and frontend skeletons) exists.
 
 ## Changelog
 
-- **2026-12-01**: Phase 0 complete: product requirements, architecture, database, AI/ML, API, UI/UX, security, deployment, roadmap and risk documents approved.
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) · Contribution conventions: [CONTRIBUTING.md](CONTRIBUTING.md)
