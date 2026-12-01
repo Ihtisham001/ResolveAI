@@ -79,8 +79,29 @@ def alembic_config(database_url: str) -> Config:
     return config
 
 
+def reset_migrations(urls: StackUrls) -> None:
+    """Return the test database to a never-migrated state.
+
+    Downgrades every revision, then drops ``alembic_version`` itself, so the next upgrade
+    re-creates it exactly as on a brand-new database. Without this the table would survive from
+    earlier test runs, and anything the first migration does to it (e.g. the REVOKE in 0001) would
+    only be exercised on the very first run.
+    """
+    config = alembic_config(urls.owner_db)
+    with psycopg.connect(libpq_dsn(urls.owner_db), autocommit=True) as conn:
+        has_version_table = conn.execute(
+            "SELECT to_regclass('public.alembic_version') IS NOT NULL"
+        ).fetchone()
+    if has_version_table and has_version_table[0]:
+        command.downgrade(config, "base")
+    with psycopg.connect(libpq_dsn(urls.owner_db), autocommit=True) as conn:
+        conn.execute("DROP TABLE IF EXISTS alembic_version")
+
+
 @pytest.fixture(scope="session")
 def migrated(urls: StackUrls) -> None:
+    """Migrate the test database from scratch once per test session."""
+    reset_migrations(urls)
     command.upgrade(alembic_config(urls.owner_db), "head")
 
 

@@ -6,7 +6,7 @@ from alembic import command
 from alembic.script import ScriptDirectory
 
 from app.core.config import get_settings
-from tests.integration.conftest import StackUrls, alembic_config, libpq_dsn
+from tests.integration.conftest import StackUrls, alembic_config, libpq_dsn, reset_migrations
 
 pytestmark = pytest.mark.integration
 
@@ -24,10 +24,46 @@ def test_single_head_and_every_revision_has_downgrade(urls: StackUrls) -> None:
         assert callable(getattr(revision.module, "downgrade", None))
 
 
+def app_privileges_on_version_table(urls: StackUrls) -> dict[str, bool]:
+    with psycopg.connect(libpq_dsn(urls.owner_db)) as conn:
+        row = conn.execute(
+            "SELECT has_table_privilege('resolveai_app', 'alembic_version', 'SELECT'),"
+            " has_table_privilege('resolveai_app', 'alembic_version', 'INSERT'),"
+            " has_table_privilege('resolveai_app', 'alembic_version', 'UPDATE'),"
+            " has_table_privilege('resolveai_app', 'alembic_version', 'DELETE'),"
+            " has_table_privilege('resolveai_app', 'alembic_version', 'TRUNCATE')"
+        ).fetchone()
+    assert row is not None
+    return dict(zip(("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"), row, strict=True))
+
+
+def test_fresh_database_migration_revokes_app_writes_on_version_table(urls: StackUrls) -> None:
+    """Runs against a brand-new alembic_version on EVERY run (not only the first ever run)."""
+    config = alembic_config(urls.owner_db)
+    try:
+        reset_migrations(urls)
+        with psycopg.connect(libpq_dsn(urls.owner_db)) as conn:
+            exists = conn.execute("SELECT to_regclass('public.alembic_version')").fetchone()
+        assert exists == (None,), "precondition: version table must not exist before upgrading"
+
+        command.upgrade(config, "head")
+
+        assert app_privileges_on_version_table(urls) == {
+            "SELECT": True,
+            "INSERT": False,
+            "UPDATE": False,
+            "DELETE": False,
+            "TRUNCATE": False,
+        }
+    finally:
+        command.upgrade(config, "head")
+
+
 def test_upgrade_downgrade_upgrade_cycle(urls: StackUrls) -> None:
     config = alembic_config(urls.owner_db)
     head = ScriptDirectory.from_config(config).get_current_head()
     try:
+        reset_migrations(urls)  # start from a never-migrated database
         command.upgrade(config, "head")
         assert current_version(urls) == [head]
         command.downgrade(config, "base")
