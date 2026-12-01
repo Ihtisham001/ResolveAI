@@ -202,14 +202,16 @@ class LoginThrottle:
             limits.append((keys.client, self._settings.login_ip_max_failures))
         newly_blocked, longest = False, 0
         for key, limit in limits:
-            count = await self._record(key, window)
+            count = await self.count(key, window)
             if count >= limit:
                 seconds = self.block_seconds(count - limit)
                 await self._block(key, seconds)
                 newly_blocked, longest = True, max(longest, seconds)
         return FailureOutcome(newly_blocked=newly_blocked, retry_after_seconds=longest)
 
-    async def _record(self, key: str, window: int) -> int:
+    async def count(self, key: str, window: int) -> int:
+        """Increment a counter that expires ``window`` seconds after its last increment."""
+
         async def action(store: ThrottleStore) -> int:
             return await store.record_failure(key, window)
 

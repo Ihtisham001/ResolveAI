@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           cp .env.example .env
-          for var in POSTGRES_SUPERUSER_PASSWORD RESOLVEAI_DB_OWNER_PASSWORD RESOLVEAI_DB_APP_PASSWORD; do
+          for var in POSTGRES_SUPERUSER_PASSWORD RESOLVEAI_DB_OWNER_PASSWORD RESOLVEAI_DB_APP_PASSWORD RESOLVEAI_JWT_SECRET; do
             value="$(openssl rand -hex 24)"
             echo "::add-mask::${value}"
             sed -i "s/^${var}=.*/${var}=${value}/" .env

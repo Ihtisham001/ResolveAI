@@ -25,7 +25,6 @@ Failures are generic (``InvalidCredentialsError`` / ``InvalidSessionError``). Th
 records the real reason, never passwords, tokens or hashes.
 """
 
-import ipaddress
 import re
 import uuid
 from collections.abc import Callable
@@ -33,10 +32,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from anyio import to_thread
 from redis.asyncio import Redis
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.client_ip import parse_ip
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.ids import uuid7
@@ -46,17 +47,20 @@ from app.modules.auth.errors import (
     InvalidCredentialsError,
     InvalidSessionError,
     LoginThrottledError,
+    NotAuthenticatedError,
 )
 from app.modules.auth.models import AuthSession
 from app.modules.auth.passwords import PasswordHasher
 from app.modules.auth.throttle import LoginThrottle, ThrottleKeys
 from app.modules.auth.tokens import (
     AccessTokenService,
+    InvalidAccessTokenError,
     hash_refresh_token,
     is_well_formed_refresh_token,
     new_refresh_token,
 )
-from app.modules.users.models import Role, User
+from app.modules.organizations.models import Organization
+from app.modules.users.models import Permission, Role, User, role_permissions
 
 _SLUG = re.compile(r"^[a-z0-9-]{3,40}$")
 MAX_EMAIL_LENGTH = 254
@@ -68,6 +72,17 @@ def utc_now() -> datetime:
 
 
 @dataclass(frozen=True)
+class Principal:
+    """An authenticated caller. The organisation always comes from the verified token."""
+
+    user_id: uuid.UUID
+    organization_id: uuid.UUID
+    role: str
+    session_id: uuid.UUID
+    permissions_version: int
+
+
+@dataclass(frozen=True)
 class AuthTokens:
     access_token: str
     access_expires_at: datetime
@@ -76,15 +91,6 @@ class AuthTokens:
     user_id: uuid.UUID
     organization_id: uuid.UUID
     session_id: uuid.UUID
-
-
-def _inet(ip: str | None) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
-    if not ip:
-        return None
-    try:
-        return ipaddress.ip_address(ip)
-    except ValueError:
-        return None
 
 
 def _audit(
@@ -107,7 +113,7 @@ def _audit(
             action=action,
             entity_type=entity_type,
             entity_id=entity_id,
-            ip=_inet(ip),
+            ip=parse_ip(ip),
             details=details,
             created_at=now,
         )
@@ -153,9 +159,9 @@ class AuthService:
 
         now = self._clock()
         email = email.strip()
-        org_id = await self._resolve_organization(org_slug)
+        org_id = await self.resolve_organization(org_slug)
         if org_id is None or len(email) > MAX_EMAIL_LENGTH:
-            self._hasher.verify_dummy()
+            await to_thread.run_sync(self._hasher.verify_dummy)
             await self._login_failed(keys, None, None, "unknown_organization", client_ip, now)
             raise InvalidCredentialsError()
 
@@ -165,10 +171,10 @@ class AuthService:
                 await session.execute(select(User).where(User.email == email))
             ).scalar_one_or_none()
             if user is None:
-                self._hasher.verify_dummy()
+                await to_thread.run_sync(self._hasher.verify_dummy)
                 reason: str | None = "unknown_user"
             else:
-                result = self._hasher.verify(password, user.password_hash)
+                result = await to_thread.run_sync(self._hasher.verify, password, user.password_hash)
                 if not result.valid:
                     reason = "wrong_password"
                 elif user.status != "active":
@@ -428,6 +434,121 @@ class AuthService:
             await session.commit()
         return len(revoked)
 
+    # ----------------------------------------------------------------- new sessions / hashing
+
+    @property
+    def settings(self) -> Settings:
+        return self._settings
+
+    def now(self) -> datetime:
+        return self._clock()
+
+    async def hash_password(self, password: str) -> str:
+        """Argon2id hash, computed in a worker thread (never blocks the event loop)."""
+        return await to_thread.run_sync(self._hasher.hash, password)
+
+    async def start_session(
+        self,
+        session: AsyncSession,
+        user: User,
+        *,
+        now: datetime,
+        client_ip: str | None,
+        user_agent: str | None,
+    ) -> AuthTokens:
+        """Open a new session family for ``user`` inside the caller's transaction (signup,
+        registration). The caller commits."""
+        return await self._start_session(
+            session,
+            user,
+            family_id=uuid7(),
+            family_end=now + self._family_max,
+            now=now,
+            client_ip=client_ip,
+            user_agent=user_agent,
+        )
+
+    # -------------------------------------------------------------------- access tokens
+
+    async def authenticate_access_token(self, token: str) -> "Principal":
+        """Verify an access token AND that its session, user and permissions are still current.
+
+        A syntactically valid token is not enough: the session must exist and be neither revoked
+        nor expired, the user must be active, and ``pv``/role must match the database. So logout,
+        deactivation and role changes take effect immediately, not after 15 minutes.
+        """
+        try:
+            claims = self._tokens.verify(token)
+        except InvalidAccessTokenError as error:
+            raise NotAuthenticatedError() from error
+        now = self._clock()
+        async with self._db.sessionmaker() as session:
+            bind_tenant(session, claims.organization_id)  # from the verified token only
+            row = (
+                await session.execute(
+                    select(User, Role.key, AuthSession)
+                    .join(Role, Role.id == User.role_id)
+                    .join(AuthSession, AuthSession.user_id == User.id)
+                    .where(User.id == claims.user_id, AuthSession.id == claims.session_id)
+                )
+            ).first()
+        if row is None:
+            raise NotAuthenticatedError()
+        user, role_key, auth_session = row
+        if (
+            user.status != "active"
+            or user.permissions_version != claims.permissions_version
+            or role_key != claims.role
+            or auth_session.revoked_at is not None
+            or auth_session.expires_at <= now
+        ):
+            raise NotAuthenticatedError()
+        return Principal(
+            user_id=user.id,
+            organization_id=user.organization_id,
+            role=role_key,
+            session_id=auth_session.id,
+            permissions_version=user.permissions_version,
+        )
+
+    async def describe(self, principal: "Principal") -> dict[str, Any]:
+        """Data for GET /auth/me: user, organisation, role and permission keys."""
+        async with self._db.sessionmaker() as session:
+            bind_tenant(session, principal.organization_id)
+            user = await session.get(User, principal.user_id)
+            organization = await session.get(Organization, principal.organization_id)
+            permissions = (
+                (
+                    await session.execute(
+                        select(Permission.key)
+                        .join(role_permissions, role_permissions.c.permission_id == Permission.id)
+                        .where(
+                            role_permissions.c.role_id == User.role_id, User.id == principal.user_id
+                        )
+                        .order_by(Permission.key)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        if user is None or organization is None:
+            raise NotAuthenticatedError()
+        return {
+            "user": {
+                "id": user.id,
+                "email": user.email,
+                "full_name": user.full_name,
+                "role": principal.role,
+            },
+            "organization": {
+                "id": organization.id,
+                "slug": organization.slug,
+                "name": organization.name,
+            },
+            "permissions": list(permissions),
+            "session_id": principal.session_id,
+        }
+
     # --------------------------------------------------------------------------- helpers
 
     async def _start_session(
@@ -452,7 +573,7 @@ class AuthService:
             family_id=family_id,
             expires_at=expires,
             user_agent=(user_agent or None) and user_agent[:MAX_USER_AGENT_LENGTH],
-            ip=_inet(client_ip),
+            ip=parse_ip(client_ip),
             created_at=now,
         )
         session.add(row)
@@ -474,7 +595,8 @@ class AuthService:
             session_id=row.id,
         )
 
-    async def _resolve_organization(self, org_slug: str) -> uuid.UUID | None:
+    async def resolve_organization(self, org_slug: str) -> uuid.UUID | None:
+        """Organisation id for a public slug (pre-auth resolver), or None."""
         slug = org_slug.strip().lower()
         if not _SLUG.fullmatch(slug):
             return None

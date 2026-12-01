@@ -10,8 +10,12 @@ from app.main import create_app
 
 
 def make_settings(**overrides: Any) -> Settings:
-    """Settings isolated from the developer's real .env file."""
-    values: dict[str, Any] = {"environment": Environment.TEST, **overrides}
+    """Settings isolated from the developer's real .env file.
+
+    Secrets that test scripts may export from .env (RESOLVEAI_JWT_SECRET) are reset too: a test
+    gets a JWT secret only when it asks for one (see tests/auth_support.py).
+    """
+    values: dict[str, Any] = {"environment": Environment.TEST, "jwt_secret": None, **overrides}
     return Settings(_env_file=None, **values)
 
 

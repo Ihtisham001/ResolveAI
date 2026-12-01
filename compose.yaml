@@ -10,7 +10,7 @@ x-backend: &backend
     context: ./backend
     target: dev
   image: resolveai-backend:dev
-  environment:
+  environment: &backend-env
     RESOLVEAI_ENVIRONMENT: local
     RESOLVEAI_LOG_LEVEL: ${RESOLVEAI_LOG_LEVEL:-INFO}
     RESOLVEAI_LOG_JSON: ${RESOLVEAI_LOG_JSON:-false}
@@ -93,6 +93,10 @@ services:
   api:
     <<: *backend
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+    environment:
+      <<: *backend-env
+      # Access-token signing key: the API needs it, the worker does not (least privilege).
+      RESOLVEAI_JWT_SECRET: ${RESOLVEAI_JWT_SECRET:?Set RESOLVEAI_JWT_SECRET in .env (openssl rand -hex 32)}
     ports:
       - "127.0.0.1:${RESOLVEAI_API_PORT:-8000}:8000"
     healthcheck:

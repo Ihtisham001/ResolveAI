@@ -14,6 +14,10 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.redis import create_redis
+from app.modules.auth.rate_limit import AuthRateLimiter
+from app.modules.auth.registration import RegistrationService
+from app.modules.auth.router import router as auth_router
+from app.modules.auth.service import AuthService
 from app.modules.health.router import router as health_router
 
 
@@ -26,6 +30,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # One connection pool and one Redis client per process, closed on shutdown.
         app.state.db = Database.from_settings(settings)
         app.state.redis = create_redis(settings)
+        # Auth endpoints answer 503 until both a database and a JWT secret are configured.
+        if app.state.db is not None and settings.jwt_secret is not None:
+            app.state.auth = AuthService(app.state.db, settings, redis=app.state.redis)
+            app.state.registration = RegistrationService(app.state.auth, app.state.db)
+            app.state.auth_rate_limiter = AuthRateLimiter(settings, app.state.redis)
         try:
             yield
         finally:
@@ -45,12 +54,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Set at startup by the lifespan. None until then (e.g. in tests that skip startup).
     app.state.db = None
     app.state.redis = None
+    app.state.auth = None
+    app.state.registration = None
+    app.state.auth_rate_limiter = None
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)
 
     # Health is unversioned (used by hosting platforms); domain routers mount under api_v1_prefix.
     app.include_router(health_router)
+    app.include_router(auth_router, prefix=settings.api_v1_prefix)
 
     return app
 

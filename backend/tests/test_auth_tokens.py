@@ -234,6 +234,12 @@ def test_short_secrets_are_rejected_by_settings() -> None:
         auth_settings(jwt_secret="x" * 31)
 
 
+@pytest.mark.parametrize("placeholder", ["change-me-jwt-secret", "change-me" + "x" * 40])
+def test_the_env_example_placeholder_is_rejected_with_a_clear_message(placeholder: str) -> None:
+    with pytest.raises(ValueError, match="placeholder"):
+        auth_settings(jwt_secret=placeholder)
+
+
 def test_production_requires_a_secret() -> None:
     with pytest.raises(ValueError, match="JWT_SECRET is required in production"):
         make_settings(environment="production", database_url="postgresql+psycopg://u:p@h/d_test")

@@ -2,6 +2,7 @@
 
 from enum import StrEnum
 from functools import lru_cache
+from ipaddress import IPv4Network, IPv6Network, ip_network
 from typing import Literal
 
 from pydantic import Field, SecretStr, model_validator
@@ -70,6 +71,19 @@ class Settings(BaseSettings):
     login_block_base_seconds: int = Field(default=30, ge=1)
     login_block_max_seconds: int = Field(default=900, ge=1)
 
+    # ---- Auth endpoints (P2-T3) ----
+    # Self-serve organisation signup (FR-1.1). D-10: on the hosted demo it is turned off and demo
+    # organisations are pre-seeded; locally it is on.
+    org_signup_enabled: bool = True
+    # Refresh cookie "Secure" flag. None = automatic: Secure everywhere except environment=local
+    # (local development over plain http://localhost).
+    refresh_cookie_secure: bool | None = None
+    # Comma-separated IPs/CIDRs of reverse proxies whose X-Forwarded-For may be trusted (e.g. the
+    # Next.js server). Empty: the TCP peer address is the client address.
+    trusted_proxies: str = ""
+    # Per-client-IP request limit on the public auth endpoints (SECURITY_DESIGN.md §5).
+    auth_rate_limit_per_minute: int = Field(default=10, ge=1)
+
     # ---- Health checks ----
     readiness_timeout_seconds: float = 2.0
     # RFC 9457 "type" URIs resolve to the documented error catalogue (a location we control).
@@ -85,6 +99,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_auth_settings(self) -> "Settings":
+        if self.jwt_secret is not None and self.jwt_secret.get_secret_value().startswith(
+            "change-me"
+        ):
+            raise ValueError(
+                "RESOLVEAI_JWT_SECRET is still the .env.example placeholder; "
+                "generate one with: openssl rand -hex 32"
+            )
         if self.jwt_secret is not None and len(self.jwt_secret.get_secret_value().encode()) < 32:
             raise ValueError("RESOLVEAI_JWT_SECRET must be at least 32 bytes")
         if self.environment is Environment.PRODUCTION and self.jwt_secret is None:
@@ -93,7 +114,27 @@ class Settings(BaseSettings):
             raise ValueError("refresh_session_max_seconds must be >= refresh_token_ttl_seconds")
         if self.login_block_max_seconds < self.login_block_base_seconds:
             raise ValueError("login_block_max_seconds must be >= login_block_base_seconds")
+        try:
+            _ = self.trusted_proxy_networks
+        except ValueError as error:
+            raise ValueError("RESOLVEAI_TRUSTED_PROXIES must be IPs or CIDRs") from error
+        if self.environment is Environment.PRODUCTION and self.refresh_cookie_secure is False:
+            raise ValueError("the refresh cookie must be Secure in production")
         return self
+
+    @property
+    def trusted_proxy_networks(self) -> list[IPv4Network | IPv6Network]:
+        return [
+            ip_network(item.strip(), strict=False)
+            for item in self.trusted_proxies.split(",")
+            if item.strip()
+        ]
+
+    @property
+    def cookie_secure(self) -> bool:
+        if self.refresh_cookie_secure is not None:
+            return self.refresh_cookie_secure
+        return self.environment is not Environment.LOCAL
 
     @property
     def is_production(self) -> bool:
