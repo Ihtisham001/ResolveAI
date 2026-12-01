@@ -71,7 +71,9 @@ unclear, and ResolveAI must not depend on it. *Possible use:* hosting a static m
 
 ## 4. CI/CD (GitHub Actions)
 
-- `ci.yml` on PR/push: backend lint (ruff) + types (mypy) + pytest against a `pgvector/pgvector:pg17` service container; frontend lint + typecheck + Vitest; Playwright E2E against docker compose (on `main` + nightly); gitleaks; dependency audit.
+- `ci.yml` on PR/push (**implemented in P1-T6**): backend ruff + mypy (strict) + pytest + stack checks; frontend `pnpm check` (ESLint, typecheck, Prettier, Vitest, build); gitleaks over the full history. Details and local reproduction: [CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration).
+  - *Change from the original plan:* the backend runs against the project's **Docker Compose stack**, not a `pgvector/pgvector:pg17` service container. Service containers start before the checkout, so they cannot run the repository's init script, which creates the least-privilege roles and the `resolveai_test` database. Compose reuses exactly what developers run.
+  - *Still planned:* Playwright E2E against docker compose (on `main` + nightly, once there are screens) and a dependency audit (`pip-audit`, `pnpm audit`).
 - `ml-regression.yml`: loads the committed small eval fixture + released model artifact and asserts the metric floor.
 - `deploy.yml` (Phase 13): Vercel and Render deploy from `main` via their Git integrations (free); Alembic migrations run as a release step with the owner role.
 - `cron.yml`: scheduled calls (SLA sweep, nightly aggregation/insights).

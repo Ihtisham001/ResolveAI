@@ -6,6 +6,7 @@
 
 Full-stack development · Machine learning · NLP · Data analytics · Generative AI (RAG)
 
+[![CI](https://github.com/Ihtisham001/ResolveAI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ihtisham001/ResolveAI/actions/workflows/ci.yml)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 ![Phase](https://img.shields.io/badge/phase-1%20dev%20environment-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
