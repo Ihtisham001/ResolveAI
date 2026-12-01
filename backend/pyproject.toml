@@ -12,6 +12,10 @@ dependencies = [
     "pydantic-settings>=2.6",
     "structlog>=24.4",
     "arq>=0.28",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "redis>=5.2,<6",
 ]
 
 [dependency-groups]
@@ -41,6 +45,8 @@ ignore = []
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest works
+# Integration tests build SQL only from the fixed probe-table constant, never from input.
+"tests/integration/**" = ["S101", "S608"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -50,6 +56,9 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs the local Docker stack (run via infra/scripts/test-backend.sh)",
+]
 
 [tool.coverage.run]
 source = ["app"]

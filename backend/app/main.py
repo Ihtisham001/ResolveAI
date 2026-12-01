@@ -3,12 +3,17 @@
 Run locally:  ``uv run uvicorn app.main:app --reload``
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.core.config import Settings, get_settings
+from app.core.database import Database
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.redis import create_redis
 from app.modules.health.router import router as health_router
 
 
@@ -16,7 +21,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings)
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # One connection pool and one Redis client per process, closed on shutdown.
+        app.state.db = Database.from_settings(settings)
+        app.state.redis = create_redis(settings)
+        try:
+            yield
+        finally:
+            if app.state.db is not None:
+                await app.state.db.dispose()
+            await app.state.redis.aclose()
+
     app = FastAPI(
+        lifespan=lifespan,
         title=settings.app_name,
         version=settings.app_version,
         docs_url="/docs" if settings.docs_enabled else None,
@@ -24,6 +42,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     app.dependency_overrides[get_settings] = lambda: settings
+    # Set at startup by the lifespan. None until then (e.g. in tests that skip startup).
+    app.state.db = None
+    app.state.redis = None
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

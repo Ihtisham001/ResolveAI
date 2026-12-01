@@ -26,6 +26,8 @@ COPY pyproject.toml uv.lock .python-version README.md ./
 RUN uv sync --frozen --no-install-project
 
 COPY app ./app
+COPY alembic.ini ./
+COPY migrations ./migrations
 RUN uv sync --frozen
 
 USER app

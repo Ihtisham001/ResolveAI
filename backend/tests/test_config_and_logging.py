@@ -12,6 +12,7 @@ from app.core.config import Environment, Settings
 def test_settings_read_prefixed_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RESOLVEAI_ENVIRONMENT", "production")
     monkeypatch.setenv("RESOLVEAI_LOG_LEVEL", "WARNING")
+    monkeypatch.setenv("RESOLVEAI_DATABASE_URL", "postgresql+psycopg://u:p@db:5432/resolveai")
 
     settings = Settings(_env_file=None)
 
@@ -35,7 +36,10 @@ def test_api_docs_available_outside_production(client_factory: Callable[..., Tes
 
 
 def test_api_docs_disabled_in_production(client_factory: Callable[..., TestClient]) -> None:
-    client = client_factory(environment=Environment.PRODUCTION)
+    client = client_factory(
+        environment=Environment.PRODUCTION,
+        database_url="postgresql+psycopg://u:p@127.0.0.1:1/unused",  # required in production
+    )
 
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404

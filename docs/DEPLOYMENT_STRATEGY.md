@@ -23,8 +23,9 @@ This is the honest way to meet the ₹0 rule, because **no free host offers enou
 |---|---|---|---|
 | `db` | `pgvector/pgvector:0.8.7-pg17` | 5442 | Volume-persisted; init script creates owner/app roles, extensions, privileges; password auth for all TCP |
 | `redis` | `redis:8.8-alpine` | 6380 | Job queue (no persistence in dev) |
-| `api` | `backend/Dockerfile` (`dev` target) | 8000 | `uvicorn --reload`, source bind-mounted, non-root |
+| `api` | `backend/Dockerfile` (`dev` target) | 8000 | `uvicorn --reload`, source bind-mounted, non-root; health check = `/health/ready` |
 | `worker` | same image | — | `arq app.worker.settings.WorkerSettings`, health via `arq --check` |
+| `migrate` | same image | — | One-shot `alembic upgrade head` as the owner role; `api`/`worker` start after it succeeds (P1-T4) |
 | `frontend` | `frontend/Dockerfile` | 3000 | *P1-T5* |
 | `mailpit` | `axllent/mailpit:v1.34` | 8025 (UI), 1025 (SMTP) | Dev-only email catcher |
 
