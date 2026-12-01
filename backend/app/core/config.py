@@ -4,7 +4,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -43,6 +43,33 @@ class Settings(BaseSettings):
     # Recycle connections periodically (protects against server-side idle disconnects).
     db_pool_recycle_seconds: int = 1800
 
+    # ---- Authentication (P2-T2; SECURITY_DESIGN.md §2) ----
+    # HS256 signing secret for access tokens: at least 32 bytes of random data, e.g.
+    # `openssl rand -hex 32`. Required in production. Rotating it invalidates every access token
+    # (they live 15 minutes); refresh tokens are opaque and unaffected.
+    jwt_secret: SecretStr | None = None
+    jwt_issuer: str = "resolveai-api"
+    jwt_audience: str = "resolveai"
+    access_token_ttl_seconds: int = Field(default=900, ge=60, le=3600)
+    # Refresh sessions: each rotation is valid for 7 days (sliding), but a session family never
+    # outlives 30 days from the original login (approved 2026-12-02).
+    refresh_token_ttl_seconds: int = Field(default=7 * 24 * 3600, ge=300)
+    refresh_session_max_seconds: int = Field(default=30 * 24 * 3600, ge=300)
+    # Argon2id parameters. Defaults are argon2-cffi's RFC 9106 "low memory" profile
+    # (64 MiB, t=3, p=4); the minimums are OWASP's Password Storage Cheat Sheet floor
+    # (19 MiB, t=2, p=1), so configuration can never weaken hashing below it.
+    argon2_memory_cost_kib: int = Field(default=65536, ge=19456)
+    argon2_time_cost: int = Field(default=3, ge=2)
+    argon2_parallelism: int = Field(default=4, ge=1)
+    # Login throttling: failures are counted per account (org slug + email) and per client IP
+    # within a sliding window. Reaching the limit blocks further attempts with exponential
+    # backoff (base * 2^(extra failures)), capped; blocks always expire (no permanent lockout).
+    login_account_max_failures: int = Field(default=5, ge=1)
+    login_ip_max_failures: int = Field(default=20, ge=1)
+    login_failure_window_seconds: int = Field(default=900, ge=1)
+    login_block_base_seconds: int = Field(default=30, ge=1)
+    login_block_max_seconds: int = Field(default=900, ge=1)
+
     # ---- Health checks ----
     readiness_timeout_seconds: float = 2.0
     # RFC 9457 "type" URIs resolve to the documented error catalogue (a location we control).
@@ -54,6 +81,18 @@ class Settings(BaseSettings):
     def _production_requires_database(self) -> "Settings":
         if self.environment is Environment.PRODUCTION and self.database_url is None:
             raise ValueError("RESOLVEAI_DATABASE_URL is required in production")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_auth_settings(self) -> "Settings":
+        if self.jwt_secret is not None and len(self.jwt_secret.get_secret_value().encode()) < 32:
+            raise ValueError("RESOLVEAI_JWT_SECRET must be at least 32 bytes")
+        if self.environment is Environment.PRODUCTION and self.jwt_secret is None:
+            raise ValueError("RESOLVEAI_JWT_SECRET is required in production")
+        if self.refresh_session_max_seconds < self.refresh_token_ttl_seconds:
+            raise ValueError("refresh_session_max_seconds must be >= refresh_token_ttl_seconds")
+        if self.login_block_max_seconds < self.login_block_base_seconds:
+            raise ValueError("login_block_max_seconds must be >= login_block_base_seconds")
         return self
 
     @property
