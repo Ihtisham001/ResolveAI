@@ -54,6 +54,10 @@ Detailed in [DATABASE_DESIGN.md §5](DATABASE_DESIGN.md). Summary of the four la
 3. PostgreSQL RLS with `FORCE` + non-owner app role + `SET LOCAL app.org_id` per transaction.
 4. Composite FKs.
 
+**Pre-authentication lookups** (login by org slug, refresh by cookie, invitation by link) use three
+SECURITY DEFINER resolver functions that return only an organisation id; everything else then runs
+under RLS. See [DATABASE_DESIGN.md §3.6](DATABASE_DESIGN.md).
+
 **Background jobs** receive `org_id` in the payload and open a session with the same `SET LOCAL`.
 A job **without** org context can only touch global tables (`ml_models`). Cross-org batch jobs
 (nightly BI) iterate orgs explicitly, one transaction per org.

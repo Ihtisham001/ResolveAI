@@ -21,7 +21,9 @@ FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 | Database | `app/core/database.py` | Async engine + pool, `DbSession` request dependency, `Base` with naming convention |
 | Organisation scoping | `app/core/tenancy.py` | `bind_tenant()`, per-transaction `app.org_id`, RLS policy template |
 | Readiness | `app/modules/health/router.py` | `GET /health/ready`: database + Redis |
-| Migrations | `alembic.ini`, `migrations/` | Async Alembic, owner role only; baseline `0001` |
+| Migrations | `alembic.ini`, `migrations/` | Async Alembic, owner role only; `0001` baseline, `0002` identity & tenancy |
+| Identity schema (P2-T1) | `app/modules/{organizations,users,customers,auth,audit}/models.py`, `app/models.py` | Organisations, RBAC, users, customers, sessions, invitations, audit log; see below |
+| IDs | `app/core/ids.py` | `uuid7()`: time-ordered random UUIDv7 primary keys |
 
 ## Run with Docker (recommended)
 
@@ -88,8 +90,42 @@ bind_tenant(session, organization_id)  # before the first query of the request
   to another, even after a commit. Objects already loaded stay cached in the session
   (`expire_on_commit=False`) and could be returned without a query, bypassing RLS. Use a new
   session per organisation (per request, per job).
-- Authentication (P2) will call `bind_tenant()` from the request's verified identity. Until then
-  every request runs with no organisation.
+- Authentication (P2-T2/T3) will call `bind_tenant()` from the request's verified identity. Until
+  then every request runs with no organisation.
+
+## Identity and tenancy schema (P2-T1)
+
+Migration `0002` creates the tables below. The migration is the source of truth (RLS, grants,
+triggers and functions cannot be expressed in the ORM). `test_orm_models_match_the_migrated_schema`
+(in `tests/integration/test_identity_schema.py`) fails if the models and the database diverge.
+
+| Table | Tenant scope (RLS) | App role may | Notes |
+|---|---|---|---|
+| `organizations` | its own row (`id = app.org_id`) | SELECT, INSERT, UPDATE | slug: lowercase `[a-z0-9-]{3,40}`, unique (citext) |
+| `permissions` | global, no RLS | SELECT | seeded catalogue (19 keys) |
+| `roles` | system roles + own organisation's | SELECT | 3 seeded system roles: customer, agent, admin |
+| `role_permissions` | follows `roles` | SELECT | seeded matrix from SECURITY_DESIGN.md §3 |
+| `users` | own organisation | SELECT, INSERT, UPDATE | soft delete (`status`); Argon2id hash only; `permissions_version` for the JWT `pv` claim |
+| `customers` | own organisation | all four | optional login (`user_id`, same organisation) |
+| `auth_sessions` | own organisation | all four | `refresh_token_hash` = 32-byte SHA-256, never the token |
+| `invitations` | own organisation | all four | `token_hash` = 32-byte SHA-256, expiry, single use |
+| `audit_logs` | read own organisation; insert own or NULL (pre-auth) | SELECT, INSERT | append-only; no credential-like keys in `metadata` |
+
+Rules for code that uses these tables (P2-T2 onwards):
+
+- **Before login, resolve the organisation, then bind it.** RLS hides every row until an
+  organisation is bound. Three SECURITY DEFINER functions return only an organisation id:
+  `auth_resolve_organization(slug)` (→ id, name), `auth_resolve_session_organization(refresh_token_hash)`
+  and `auth_resolve_invitation_organization(token_hash)`. Call one, `bind_tenant()` the result in a
+  fresh session, then do everything else under RLS.
+- **Creating an organisation:** generate the id with `uuid7()`, `bind_tenant()` it, then insert the
+  organisation and its first admin in the same transaction.
+- **Role assignment:** a user's or invitation's role must be a system role or a role of the same
+  organisation (enforced by a trigger; another organisation's role is rejected).
+- **Hashes, not secrets:** store `sha256(token)` (32 bytes) for refresh and invitation tokens; the
+  database rejects anything else. Password hashes must be Argon2id PHC strings.
+- **Audit log:** never put credentials, tokens or message bodies in `metadata`. Keys that look like
+  credentials are rejected by a CHECK constraint as a backstop.
 
 ## Migrations (Alembic)
 
@@ -105,7 +141,8 @@ docker compose run --rm migrate alembic revision -m "add tickets" # new empty re
 ```
 
 Without Docker, set `RESOLVEAI_MIGRATION_DATABASE_URL` and run `uv run alembic upgrade head` in
-`backend/`. New tenant tables must apply `tenant_rls_statements("<table>")` in their migration.
+`backend/`. New tenant tables must apply `tenant_rls_statements("<table>")` in their migration;
+a test fails if any table with an `organization_id` column lacks forced RLS.
 
 ## Health checks
 
