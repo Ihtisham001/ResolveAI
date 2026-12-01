@@ -53,3 +53,28 @@ Examples: `feat(tickets): add status transition validation` · `ml(classifier): 
 - Python: Ruff (lint + format), mypy, pytest.
 - TypeScript: ESLint, Prettier, `strict` mode, Vitest, Playwright.
 - Editor settings are defined in `.editorconfig`.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request to `main` and
+every push to `main`. A pull request should only be merged when all three jobs are green.
+
+| Job | What it runs | Reproduce locally (repo root) |
+|---|---|---|
+| **Backend** | `uv sync --frozen`, `ruff check`, `ruff format --check`, `mypy app tests migrations` (strict), then the full Docker Compose stack, `infra/scripts/test-backend.sh` (unit + integration on the isolated `resolveai_test` database and Redis db 15) and `infra/scripts/check-stack.sh` | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests migrations && cd ..`, then `docker compose up -d --build --wait`, `infra/scripts/test-backend.sh`, `infra/scripts/check-stack.sh` |
+| **Frontend** | `pnpm install --frozen-lockfile`, `pnpm check` (ESLint, typecheck, Prettier, Vitest, production build) on Node.js 24 | `cd frontend && pnpm install --frozen-lockfile && pnpm check` |
+| **Secret scan** | gitleaks 8.30.1 over the full git history, default rules, values redacted | `gitleaks git --redact --no-banner .` (e.g. `brew install gitleaks`) |
+
+How CI provides the stack: it copies `.env.example` to `.env` and replaces the three passwords
+with random values generated for that run (masked in logs). No repository secrets are used.
+The backend job therefore uses the same Compose file, init scripts and test scripts as a
+developer machine, not a separate CI-only database setup.
+
+Workflow rules (keep them when editing the workflow):
+- Triggers are `pull_request` and `push` only. Never `pull_request_target`.
+- The token is read-only (`permissions: contents: read`). Grant more per job only if needed, and explain why.
+- Third-party actions are pinned to a full commit SHA, with the tag in a comment.
+- Every job has a `timeout-minutes`.
+- Lint workflow changes with [actionlint](https://github.com/rhysd/actionlint) and
+  [zizmor](https://github.com/zizmorcore/zizmor): `actionlint && zizmor --offline .github/workflows`.
+

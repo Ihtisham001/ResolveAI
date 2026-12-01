@@ -17,7 +17,7 @@ Legend: 🔵 core · 🟣 enhancement
 - ✅ P1-T3 Docker Compose: db (pgvector) + redis + api + worker + mailpit; DB init script (roles, extensions). DoD: `docker compose up` → health green; extension check test.
 - ✅ P1-T4 Alembic setup + first empty migration; SQLAlchemy 2.0 async session + `SET LOCAL` tenant hook. DoD: migration up/down in CI.
 - ✅ P1-T5 Frontend skeleton: Next.js + TS strict + Tailwind + shadcn/ui + theme toggle + API proxy rewrite. DoD: lint/typecheck/build pass.
-- P1-T6 GitHub Actions CI (backend + frontend + gitleaks). DoD: green pipeline.
+- ✅ P1-T6 GitHub Actions CI (backend + frontend + gitleaks). DoD: green pipeline.
 
 ## Phase 2 — Auth, organisations, RBAC
 - P2-T1 Schema: organizations, users, roles, permissions, role_permissions, auth_sessions, invitations, customers, audit_logs + RLS policies + seed permissions.

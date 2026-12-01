@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- GitHub Actions CI (P1-T6): `.github/workflows/ci.yml` on pull requests to `main` and pushes to
+  `main`, with three parallel jobs. Backend: ruff, ruff format, mypy (strict), the full test suite
+  and the 35 stack checks against the Docker Compose stack (random per-run passwords, no
+  repository secrets). Frontend: `pnpm check` on Node.js 24 with a frozen lockfile. Secrets:
+  gitleaks 8.30.1 (checksum-verified) over the full git history, values redacted. Read-only token,
+  actions pinned to commit SHAs, job timeouts. Local reproduction in CONTRIBUTING.md.
 - Frontend skeleton (P1-T5): Next.js 16 (App Router, Turbopack) + React 19 + TypeScript strict +
   Tailwind CSS v4 + shadcn/ui, managed with pnpm. Placeholder home page only.
 - Same-origin API proxy (P1-T5): `/api/*` is rewritten (`beforeFiles`) to the backend origin in
