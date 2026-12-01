@@ -9,7 +9,8 @@ if [[ ! -f .env ]]; then echo "FAIL  .env not found (cp .env.example .env)"; exi
 set -a; source .env; set +a
 
 fails=0
-pass() { echo "PASS  $1"; }
+passes=0
+pass() { echo "PASS  $1"; passes=$((passes + 1)); }
 fail() { echo "FAIL  $1"; fails=$((fails + 1)); }
 check() { local desc=$1; shift; if "$@" >/dev/null 2>&1; then pass "$desc"; else fail "$desc"; fi; }
 expect_eq() { if [[ "$2" == "$3" ]]; then pass "$1"; else fail "$1 (expected '$3', got '$2')"; fi; }
@@ -29,6 +30,9 @@ for svc in db redis api worker mailpit; do
   if [[ "$state" == healthy || ( "$svc" == mailpit && "$state" == running ) ]]; then
     pass "$svc is $state"; else fail "$svc state: '${state:-not running}'"; fi
 done
+
+migrate_exit=$(docker inspect -f '{{.State.ExitCode}} {{.State.Status}}' "$(docker compose ps -a -q migrate)" 2>/dev/null)
+expect_eq "migrate (one-shot) completed successfully" "$migrate_exit" "0 exited"
 
 echo "== Ports bound to localhost only"
 host_ips=$(docker inspect -f '{{range $port, $bindings := .NetworkSettings.Ports}}{{range $bindings}}{{.HostIp}} {{end}}{{end}}' $(docker compose ps -q))
@@ -69,6 +73,26 @@ if psql_as resolveai_app "$RESOLVEAI_DB_APP_PASSWORD" "drop table _stack_check" 
   fail "app role must NOT be able to drop tables"; else pass "app role cannot drop tables"; fi
 psql_as resolveai_owner "$RESOLVEAI_DB_OWNER_PASSWORD" "drop table if exists _stack_check" >/dev/null 2>&1
 
+echo "== Migrations and databases"
+head_rev=$(docker compose exec -T api alembic heads 2>/dev/null | awk '{print $1}')
+db_rev=$(psql_super "select version_num from alembic_version" 2>/dev/null)
+if [[ -n "$head_rev" && "$db_rev" == "$head_rev" ]]; then pass "development DB migrated to Alembic head ($head_rev)"
+else fail "development DB migrated to Alembic head (head='$head_rev', db='$db_rev')"; fi
+expect_eq "test database resolveai_test exists, owned by resolveai_owner" \
+  "$(psql_super "select pg_get_userbyid(datdba) from pg_database where datname='resolveai_test'")" "resolveai_owner"
+expect_eq "app role cannot change migration history" \
+  "$(psql_as resolveai_app "$RESOLVEAI_DB_APP_PASSWORD" "delete from alembic_version" 2>&1 | grep -c 'permission denied')" "1"
+
+echo "== Least privilege in containers"
+for svc in api worker; do
+  env_dump=$(docker compose exec -T "$svc" printenv 2>/dev/null)
+  # Positive control: the runtime URL must be visible, otherwise this check proves nothing.
+  if ! grep -q '^RESOLVEAI_DATABASE_URL=postgresql+psycopg://resolveai_app:' <<<"$env_dump"; then
+    fail "$svc environment could not be inspected"; continue; fi
+  if grep -qE "^RESOLVEAI_MIGRATION_DATABASE_URL=|resolveai_owner|${RESOLVEAI_DB_OWNER_PASSWORD}" <<<"$env_dump"; then
+    fail "$svc has no owner/migration credentials"; else pass "$svc has no owner/migration credentials"; fi
+done
+
 echo "== Redis"
 expect_eq "redis responds to PING" "$(docker compose exec -T redis redis-cli ping | tr -d '\r')" "PONG"
 
@@ -87,17 +111,41 @@ PY
 )
 expect_eq "worker executed 'ping' job" "$(echo "$result" | tail -1)" "pong"
 
+echo "== Database connectivity inside Docker (api container -> db, via the app's own engine)"
+db_identity=$(docker compose exec -T api python - <<'PY' 2>&1
+import asyncio
+from sqlalchemy import text
+from app.core.config import get_settings
+from app.core.database import Database
+async def main() -> None:
+    db = Database.from_settings(get_settings())
+    assert db is not None
+    async with db.sessionmaker() as session:
+        row = (await session.execute(text(
+            "select current_user, current_database(), current_setting('app.org_id', true)"))).one()
+        print(f"{row[0]}|{row[1]}|{row[2]}")
+    await db.dispose()
+asyncio.run(main())
+PY
+)
+expect_eq "api connects as resolveai_app to resolveai with empty org context" \
+  "$(echo "$db_identity" | tail -1)" "resolveai_app|resolveai|"
+
 echo "== API"
 api="http://127.0.0.1:${RESOLVEAI_API_PORT:-8000}"
 expect_eq "GET /health -> 200" "$(curl -s -o /dev/null -w '%{http_code}' "$api/health")" "200"
 expect_eq "unknown route -> problem+json 404" \
   "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$api/nope")" "404 application/problem+json"
 curl -sI "$api/health" | grep -qi '^x-request-id:' && pass "X-Request-ID header present" || fail "X-Request-ID header present"
+expect_eq "GET /health/ready -> 200 (database ok, redis ok)" \
+  "$(curl -s -w ' %{http_code}' "$api/health/ready" | python3 -c 'import json,sys; raw=sys.stdin.read(); body,code=raw.rsplit(" ",1); d=json.loads(body); print(code, d["status"], d["checks"]["database"]["status"], d["checks"]["redis"]["status"])')" \
+  "200 ready ok ok"
 
 echo "== Mailpit"
 expect_eq "Mailpit UI reachable" \
   "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${RESOLVEAI_MAILPIT_UI_PORT:-8025}/")" "200"
 
 echo
-if (( fails == 0 )); then echo "ALL STACK CHECKS PASSED"; else echo "$fails STACK CHECK(S) FAILED"; fi
+total=$(( passes + fails ))
+if (( fails == 0 )); then echo "ALL $total STACK CHECKS PASSED"; else echo "$fails OF $total STACK CHECK(S) FAILED"; fi
 exit $(( fails > 0 ))

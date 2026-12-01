@@ -15,15 +15,20 @@ x-backend: &backend
     RESOLVEAI_LOG_LEVEL: ${RESOLVEAI_LOG_LEVEL:-INFO}
     RESOLVEAI_LOG_JSON: ${RESOLVEAI_LOG_JSON:-false}
     RESOLVEAI_REDIS_URL: redis://redis:6379/0
+    # Runtime role only. The owner (migration) credentials are given to the `migrate` service alone.
+    RESOLVEAI_DATABASE_URL: postgresql+psycopg://resolveai_app:${RESOLVEAI_DB_APP_PASSWORD:?Set RESOLVEAI_DB_APP_PASSWORD in .env}@db:5432/resolveai
     # Bind-mounted source on macOS does not deliver file events reliably; poll instead.
     WATCHFILES_FORCE_POLLING: "true"
   volumes:
     - ./backend/app:/app/app
+    - ./backend/migrations:/app/migrations
   depends_on:
     db:
       condition: service_healthy
     redis:
       condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
   restart: unless-stopped
 
 services:
@@ -64,13 +69,32 @@ services:
       retries: 10
     restart: unless-stopped
 
+  migrate:
+    # One-shot: applies Alembic migrations as the OWNER role, then exits. api/worker start only
+    # after it succeeds. Re-run manually: docker compose run --rm migrate
+    build:
+      context: ./backend
+      target: dev
+    image: resolveai-backend:dev
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      RESOLVEAI_ENVIRONMENT: local
+      RESOLVEAI_MIGRATION_DATABASE_URL: postgresql+psycopg://resolveai_owner:${RESOLVEAI_DB_OWNER_PASSWORD:?Set RESOLVEAI_DB_OWNER_PASSWORD in .env}@db:5432/resolveai
+    volumes:
+      - ./backend/migrations:/app/migrations
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   api:
     <<: *backend
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
     ports:
       - "127.0.0.1:${RESOLVEAI_API_PORT:-8000}:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status != 200)"]
+      # Readiness, not just liveness: healthy only when the DB and Redis are reachable.
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5).status != 200)"]
       interval: 10s
       timeout: 5s
       retries: 6
