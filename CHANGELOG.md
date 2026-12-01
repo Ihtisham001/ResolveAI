@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Database layer (P1-T4): async SQLAlchemy 2 engine with psycopg 3, connection pool configured
+  from settings, request-scoped sessions (`DbSession`) that commit before the response is sent and
+  roll back on any error.
+- Organisation scoping (P1-T4): every transaction sets `app.org_id` transaction-locally
+  (`set_config(..., true)`, equivalent to `SET LOCAL`) via an `after_begin` hook. Fail-closed RLS
+  policy template `tenant_rls_statements()`.
+- Alembic (P1-T4): async migrations that run only with the owner role, baseline revision `0001`
+  (revokes the app role's write access to `alembic_version`), one-shot `migrate` Compose service.
+  The API and worker never receive owner credentials.
+- `GET /health/ready` (P1-T4): checks the database and Redis with timeouts. 200 or 503, no
+  connection details exposed. The API container health check now uses it.
+- Separate `resolveai_test` database; `infra/scripts/ensure-test-db.sh` (idempotent, for existing
+  volumes) and `infra/scripts/test-backend.sh` (unit + integration tests) (P1-T4).
+- 34 integration tests (P1-T4): tenant isolation (including pooled-connection reuse, rollback and
+  concurrency), app-role permission limits, migrations, session commit/rollback, readiness.
+  Stack checks extended to 34.
 - Monorepo layout: `backend/`, `frontend/`, `ml/`, `infra/` placeholders, each documenting its planned contents (P1-T1).
 - `.editorconfig`, `.gitattributes`, `CONTRIBUTING.md` and this changelog (P1-T1).
 
@@ -19,11 +35,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Database init script (P1-T3): `resolveai_owner` (migrations) and `resolveai_app` (runtime: no
   superuser, no BYPASSRLS, cannot create or drop tables), extensions `vector`, `citext`, `pg_trgm`,
   default privileges.
-- `infra/scripts/check-stack.sh` (P1-T3): 25 checks covering health, port binding, roles and
+- `infra/scripts/check-stack.sh` (P1-T3): 26 checks covering health, port binding, roles and
   privileges, password authentication, pgvector, Redis, the queue round trip, the API and Mailpit.
+  (Originally reported as 25 in error; corrected in P1-T4.)
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
 
 ### Security
+- The runtime app role can no longer modify `alembic_version` (default privileges had granted it
+  INSERT/UPDATE/DELETE) (P1-T4).
 - The Postgres image trusts passwordless TCP connections on 127.0.0.1 inside the container by default.
   All TCP connections now require SCRAM passwords (P1-T3).
 

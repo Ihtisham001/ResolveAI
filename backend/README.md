@@ -2,9 +2,9 @@
 
 FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 
-> **Status:** skeleton (P1-T2, P1-T3). The app starts, serves `/health`, and has structured logging,
-> request IDs and standard error responses. A background worker (ARQ) runs a diagnostic `ping` job.
-> **No business features, database access or authentication yet.**
+> **Status:** foundation (P1-T2 to P1-T4). Structured logging, request IDs, standard errors,
+> liveness/readiness checks, a background worker, and the database layer (async sessions,
+> organisation scoping, migrations). **No business tables, features or authentication yet.**
 
 ## What exists now
 
@@ -18,6 +18,10 @@ FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 | Liveness | `app/modules/health/router.py` | `GET /health` |
 | Worker | `app/worker/settings.py` | ARQ worker; diagnostic `ping` job; health via `arq --check` |
 | Container image | `Dockerfile`, `.dockerignore` | `dev` target, non-root user, uv-locked dependencies |
+| Database | `app/core/database.py` | Async engine + pool, `DbSession` request dependency, `Base` with naming convention |
+| Organisation scoping | `app/core/tenancy.py` | `bind_tenant()`, per-transaction `app.org_id`, RLS policy template |
+| Readiness | `app/modules/health/router.py` | `GET /health/ready`: database + Redis |
+| Migrations | `alembic.ini`, `migrations/` | Async Alembic, owner role only; baseline `0001` |
 
 ## Run with Docker (recommended)
 
@@ -34,10 +38,81 @@ cp .env.example .env                      # optional
 uv run uvicorn app.main:app --reload      # http://localhost:8000/health, docs at /docs
 ```
 
+## Database sessions and transactions
+
+Use the `DbSession` dependency in endpoints:
+
+```python
+from app.core.database import DbSession
+
+
+@router.post("/things")
+async def create_thing(session: DbSession) -> ...:
+    session.add(...)  # no explicit commit needed
+```
+
+- **One request = one transaction.** If the endpoint returns normally, the session commits
+  **before** the response is sent (`Depends(..., scope="function")`). A failed commit therefore
+  produces an error response, never a false `200`.
+- **Any exception rolls back**, including `HTTPException` and domain errors.
+- Connections come from a pool (`RESOLVEAI_DB_POOL_SIZE` = 5, `RESOLVEAI_DB_MAX_OVERFLOW` = 5,
+  pre-ping on checkout, recycled every 30 min) and are rolled back when returned to it.
+- The runtime URL (`RESOLVEAI_DATABASE_URL`) uses the `resolveai_app` role. Database URLs are
+  `SecretStr` settings, so passwords never appear in logs or reprs.
+
+## Organisation context (multi-tenancy)
+
+```python
+from app.core.tenancy import bind_tenant
+
+bind_tenant(session, organization_id)  # before the first query of the request
+```
+
+- At the start of **every** transaction, a session hook runs
+  `SELECT set_config('app.org_id', :org, true)`. The `true` makes it transaction-local, exactly like
+  `SET LOCAL`, but as a bound parameter. With no organisation bound, it sets `''`.
+- Row-Level Security policies (template: `tenant_rls_statements(table)`) compare
+  `organization_id` with that setting. An empty setting matches **no rows** (fail closed).
+- The value disappears at commit or rollback, and pooled connections are rolled back on return,
+  so a reused connection never carries a previous request's organisation. Integration tests prove
+  this on the same physical connection, after rollbacks, and with 40 concurrent sessions on 3
+  connections.
+- `bind_tenant()` refuses to change the organisation in the middle of a transaction.
+- Authentication (P2) will call `bind_tenant()` from the request's verified identity. Until then
+  every request runs with no organisation.
+
+## Migrations (Alembic)
+
+Migrations run **only** as the owner role (`RESOLVEAI_MIGRATION_DATABASE_URL`). With Docker
+Compose this happens automatically in the one-shot `migrate` service.
+
+```bash
+docker compose run --rm migrate                                   # apply (alembic upgrade head)
+docker compose run --rm migrate alembic current                   # show current revision
+docker compose run --rm migrate alembic downgrade -1              # roll back one revision
+docker compose run --rm migrate alembic revision -m "add tickets" # new empty revision
+#   (the new file appears in backend/migrations/versions/ via the bind mount)
+```
+
+Without Docker, set `RESOLVEAI_MIGRATION_DATABASE_URL` and run `uv run alembic upgrade head` in
+`backend/`. New tenant tables must apply `tenant_rls_statements("<table>")` in their migration.
+
+## Health checks
+
+| Endpoint | Meaning | Checks |
+|---|---|---|
+| `GET /health` | Liveness: the process serves requests | Nothing external |
+| `GET /health/ready` | Readiness: able to serve real traffic | `SELECT 1` on the database, Redis `PING` (timeout `RESOLVEAI_READINESS_TIMEOUT_SECONDS`, default 2 s) |
+
+`/health/ready` returns `200 {"status": "ready", ...}` or `503 {"status": "not_ready", ...}`, with
+each dependency reported as `ok`, `unavailable` or `not_configured`. Failure reasons are logged
+server-side and never included in the response.
+
 ## Quality checks
 
 ```bash
-uv run pytest --cov            # tests + coverage
+../infra/scripts/test-backend.sh   # ALL tests incl. database/Redis integration (stack must run)
+uv run pytest --cov            # unit tests only (integration tests skip without the stack)
 uv run ruff check .            # lint
 uv run ruff format --check .   # formatting
 uv run mypy app tests          # strict type checking

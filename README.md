@@ -161,6 +161,7 @@ Requires Docker (Docker Desktop on macOS/Windows).
 cp .env.example .env                 # set the passwords (e.g. openssl rand -hex 24)
 docker compose up -d --build --wait  # start the stack
 infra/scripts/check-stack.sh         # verify it
+infra/scripts/test-backend.sh        # run all backend tests (unit + database integration)
 ```
 
 Details: [infra/README.md](infra/README.md) · backend development without Docker: [backend/README.md](backend/README.md).
