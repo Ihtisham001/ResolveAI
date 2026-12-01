@@ -4,6 +4,7 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
+from sqlalchemy.exc import DBAPIError
 
 from app.core.config import get_settings
 from tests.integration.conftest import StackUrls, alembic_config, libpq_dsn, reset_migrations
@@ -84,8 +85,11 @@ def test_migration_objects_are_owned_by_owner_role(urls: StackUrls, migrated: No
 
 
 def test_app_role_cannot_run_migrations(urls: StackUrls, migrated: None) -> None:
-    with pytest.raises(Exception, match="permission denied"):
+    # SQLSTATE 42501 (insufficient_privilege): "permission denied" or "must be owner of ...",
+    # depending on which object the first migration step touches.
+    with pytest.raises(DBAPIError) as raised:
         command.downgrade(alembic_config(urls.app_db), "base")
+    assert isinstance(raised.value.orig, psycopg.errors.InsufficientPrivilege)
 
     assert current_version(urls) == [
         ScriptDirectory.from_config(alembic_config(urls.owner_db)).get_current_head()
