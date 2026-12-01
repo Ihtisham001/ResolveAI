@@ -20,8 +20,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   connection details exposed. The API container health check now uses it.
 - Separate `resolveai_test` database; `infra/scripts/ensure-test-db.sh` (idempotent, for existing
   volumes) and `infra/scripts/test-backend.sh` (unit + integration tests) (P1-T4).
-- 34 integration tests (P1-T4): tenant isolation (including pooled-connection reuse, rollback and
-  concurrency), app-role permission limits, migrations, session commit/rollback, readiness.
+- 44 integration tests (P1-T4): tenant isolation (including pooled-connection reuse, rollback and
+  concurrency), app-role permission limits, migrations, session commit/rollback, readiness, and
+  sensitive-data logging regressions.
   Stack checks extended to 34.
 - Monorepo layout: `backend/`, `frontend/`, `ml/`, `infra/` placeholders, each documenting its planned contents (P1-T1).
 - `.editorconfig`, `.gitattributes`, `CONTRIBUTING.md` and this changelog (P1-T1).
@@ -41,6 +42,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
 
 ### Security
+- Database errors no longer put data values into logs (P1-T4, found in PR #4 review). The engine
+  uses `hide_parameters=True`, which removes SQLAlchemy's `[parameters: ...]` section. Unhandled
+  database errors are logged as structured fields (SQLSTATE, constraint, table, column, SQL with
+  placeholders, stack frames) instead of the raw exception text, because PostgreSQL messages
+  can quote values (e.g. `DETAIL: Key (email)=(...) already exists`).
 - The runtime app role can no longer modify `alembic_version` (default privileges had granted it
   INSERT/UPDATE/DELETE) (P1-T4).
 - The Postgres image trusts passwordless TCP connections on 127.0.0.1 inside the container by default.

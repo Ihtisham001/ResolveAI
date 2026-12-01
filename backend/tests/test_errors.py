@@ -107,3 +107,51 @@ def test_unhandled_exception_returns_generic_500(error_client: TestClient) -> No
     assert INTERNAL_DETAIL not in response.text
     assert "RuntimeError" not in response.text
     assert "Traceback" not in response.text
+
+
+def test_database_error_details_without_values() -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    from app.core.errors import database_error_details
+
+    class FakeDiag:
+        constraint_name = "uq_users_email"
+        table_name = "users"
+        column_name = None
+
+    class FakeUniqueViolationError(Exception):
+        sqlstate = "23505"
+        diag = FakeDiag()
+
+    error = IntegrityError(
+        "INSERT INTO users (email) VALUES (%(email)s)",
+        {"email": "secret@example.com"},
+        FakeUniqueViolationError("DETAIL: Key (email)=(secret@example.com) already exists."),
+    )
+
+    details = database_error_details(error)
+
+    assert details == {
+        "db_error": "FakeUniqueViolationError",
+        "sqlstate": "23505",
+        "constraint": "uq_users_email",
+        "table": "users",
+        "column": None,
+        "sql": "INSERT INTO users (email) VALUES (%(email)s)",
+    }
+    assert "secret@example.com" not in str(details)
+
+
+def test_find_database_error_handles_chains_and_cycles() -> None:
+    from sqlalchemy.exc import OperationalError
+
+    from app.core.errors import _find_database_error
+
+    db_error = OperationalError("SELECT 1", {}, Exception("down"))
+    outer = RuntimeError("wrapper")
+    outer.__cause__ = db_error
+    assert _find_database_error(outer) is db_error
+
+    first, second = ValueError("a"), ValueError("b")
+    first.__context__, second.__context__ = second, first  # cycle, no database error
+    assert _find_database_error(first) is None

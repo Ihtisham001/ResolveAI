@@ -70,6 +70,9 @@ class Database:
             # Default, stated explicitly: connections are rolled back when returned to the pool,
             # which also discards any transaction-local organisation setting.
             pool_reset_on_return="rollback",
+            # Never render bound parameter values (customer emails, ticket text, token hashes)
+            # into exception messages or SQL logs. The SQL statement itself is still shown.
+            hide_parameters=True,
         )
         self.sessionmaker: async_sessionmaker[AsyncSession] = async_sessionmaker(
             self.engine,

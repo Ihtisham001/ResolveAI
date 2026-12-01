@@ -7,14 +7,22 @@ Every error body has the shape::
 
 Unexpected exceptions are logged with a stack trace but return a generic 500 with no
 internal details.
+
+Database errors are logged in a sanitised, structured form. PostgreSQL error messages can quote
+data values, e.g. ``DETAIL: Key (email)=(jane@example.com) already exists`` or
+``invalid input syntax for type uuid: "..."``, so their text is never logged. Instead the log
+records the SQLSTATE code, constraint/table/column names, the SQL statement (placeholders only;
+the engine uses ``hide_parameters=True``) and the stack frames.
 """
 
+import traceback
 from http import HTTPStatus
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import StatementError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import get_settings
@@ -132,8 +140,44 @@ async def _validation_error_handler(request: Request, exc: Exception) -> JSONRes
     )
 
 
+def _find_database_error(exc: BaseException) -> StatementError | None:
+    """Return the first SQLAlchemy statement error in the exception chain, if any."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        if isinstance(current, StatementError):
+            return current
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return None
+
+
+def database_error_details(error: StatementError) -> dict[str, Any]:
+    """Diagnostic fields that identify a database error without any data values."""
+    original = getattr(error, "orig", None)
+    diagnostics = getattr(original, "diag", None)
+    return {
+        "db_error": type(original).__name__ if original is not None else type(error).__name__,
+        "sqlstate": getattr(original, "sqlstate", None),
+        "constraint": getattr(diagnostics, "constraint_name", None),
+        "table": getattr(diagnostics, "table_name", None),
+        "column": getattr(diagnostics, "column_name", None),
+        "sql": error.statement,
+    }
+
+
 async def _unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
-    logger.exception("unhandled_exception", exc_type=type(exc).__name__)
+    database_error = _find_database_error(exc)
+    if database_error is None:
+        logger.exception("unhandled_exception", exc_type=type(exc).__name__)
+    else:
+        # No exception message and no exc_info: both would include the server's message text.
+        logger.error(
+            "unhandled_exception",
+            exc_type=type(exc).__name__,
+            **database_error_details(database_error),
+            stack="".join(traceback.format_tb(exc.__traceback__)),
+        )
     return problem_response(
         request,
         status=500,
