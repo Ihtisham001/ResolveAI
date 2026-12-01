@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Frontend skeleton (P1-T5): Next.js 16 (App Router, Turbopack) + React 19 + TypeScript strict +
+  Tailwind CSS v4 + shadcn/ui, managed with pnpm. Placeholder home page only.
+- Same-origin API proxy (P1-T5): `/api/*` is rewritten (`beforeFiles`) to the backend origin in
+  `RESOLVEAI_API_URL` (server-side only, validated: origin only, http/https, no credentials).
+- Light/dark theme toggle (P1-T5) with no flash before hydration (inline `<head>` script), zinc +
+  indigo tokens and Inter / JetBrains Mono fonts per the UI specification.
+- Frontend tooling (P1-T5): ESLint (zero warnings), `tsc --noEmit`, Prettier, Vitest unit tests,
+  `pnpm check` running all of them plus the production build.
 - Database layer (P1-T4): async SQLAlchemy 2 engine with psycopg 3, connection pool configured
   from settings, request-scoped sessions (`DbSession`) that commit before the response is sent and
   roll back on any error.

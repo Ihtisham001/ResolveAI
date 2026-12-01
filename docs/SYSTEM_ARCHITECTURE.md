@@ -214,7 +214,9 @@ pre-aggregated daily table so detectors run quickly and reproducibly.
   caching, retries, pagination and optimistic updates would otherwise be hand-written.
   Alternative: Server Components with fetch, which is awkward with in-memory access tokens.
 - Forms: react-hook-form + zod (shadcn/ui's standard pairing).
-- Theming: `next-themes` (shadcn standard) for light/dark.
+- Theming: light/dark via the shadcn `dark` class, applied before first paint by a small inline
+  script (the Next.js "preventing flash before hydration" pattern). Changed in P1-T5 from the
+  planned `next-themes` package, to avoid a dependency for ~40 lines of code.
 - No business logic in the frontend; it never computes metrics.
 
 ## 7. Technology additions beyond the brief (and why)
@@ -226,7 +228,7 @@ pre-aggregated daily table so detectors run quickly and reproducibly.
 | Ruff + mypy | Lint/format/type check. | flake8+black |
 | structlog | Structured logs. | stdlib logging JSON formatter |
 | pnpm | Fast, disk-efficient JS package manager. | npm |
-| TanStack Query, react-hook-form, zod, next-themes | Standard shadcn/Next ecosystem pieces. | Hand-rolled |
+| TanStack Query, react-hook-form, zod | Standard shadcn/Next ecosystem pieces. | Hand-rolled |
 | Vitest + Testing Library | Frontend component tests (Playwright covers E2E only). | Jest |
 | Mailpit (dev only, Docker) | Catch invitation emails locally, no SMTP account. | Log the link to console |
 | MLflow? **No.** | Model registry = `ml_models` table + versioned artifacts + JSON metrics. Simpler and sufficient. | MLflow if experiments grow |
