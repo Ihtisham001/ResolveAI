@@ -7,7 +7,7 @@ repository root, so `docker compose` works from there without extra flags.
 |---|---|---|
 | `postgres/init/01-roles-and-database.sh` | First-run setup: roles, then the `resolveai` and `resolveai_test` databases | P1-T3, P1-T4 ✅ |
 | `postgres/init/lib/configure-database.sh` | Idempotent per-database setup: extensions, schema ownership, privileges | P1-T4 ✅ |
-| `scripts/check-stack.sh` | Verifies the running stack (34 checks; the script prints the total) | P1-T3, P1-T4 ✅ |
+| `scripts/check-stack.sh` | Verifies the running stack (35 checks; the script prints the total) | P1-T3, P1-T4 ✅ |
 | `scripts/ensure-test-db.sh` | Adds `resolveai_test` to an **existing** volume (non-destructive) | P1-T4 ✅ |
 | `scripts/test-backend.sh` | Runs all backend tests, including integration tests against the stack | P1-T4 ✅ |
 | Production Dockerfiles, `lite` hosting profile, deployment notes | | Phase 13 |
@@ -19,7 +19,7 @@ GitHub Actions workflows live in `.github/workflows/` (task **P1-T6**) because G
 ```bash
 cp .env.example .env            # then replace every change-me value (e.g. `openssl rand -hex 24`)
 docker compose up -d --build --wait
-infra/scripts/check-stack.sh    # expect: ALL 34 STACK CHECKS PASSED
+infra/scripts/check-stack.sh    # expect: ALL 35 STACK CHECKS PASSED
 infra/scripts/test-backend.sh   # unit + integration tests (uses resolveai_test, never dev data)
 ```
 

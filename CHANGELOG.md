@@ -20,10 +20,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   connection details exposed. The API container health check now uses it.
 - Separate `resolveai_test` database; `infra/scripts/ensure-test-db.sh` (idempotent, for existing
   volumes) and `infra/scripts/test-backend.sh` (unit + integration tests) (P1-T4).
-- 44 integration tests (P1-T4): tenant isolation (including pooled-connection reuse, rollback and
+- 46 integration tests (P1-T4): tenant isolation (including pooled-connection reuse, rollback and
   concurrency), app-role permission limits, migrations, session commit/rollback, readiness, and
   sensitive-data logging regressions.
-  Stack checks extended to 34.
+  Stack checks extended to 35.
 - Monorepo layout: `backend/`, `frontend/`, `ml/`, `infra/` placeholders, each documenting its planned contents (P1-T1).
 - `.editorconfig`, `.gitattributes`, `CONTRIBUTING.md` and this changelog (P1-T1).
 
@@ -53,6 +53,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   All TCP connections now require SCRAM passwords (P1-T3).
 
 ### Fixed
+- The db health check could report healthy during first-run setup (socket-only temporary server),
+  letting `migrate` start too early on a fresh volume. It now requires TCP plus a query against
+  `resolveai` (P1-T4, review finding M3; reproduced 3/3 before, 0/3 after).
+- `bind_tenant()` allowed re-binding a session to another organisation after a commit, which could
+  serve cached objects without RLS. One session is now bound to one organisation (P1-T4, M4).
+- Migration tests now reset the test database to a never-migrated state, so the `alembic_version`
+  REVOKE is exercised on every run, not only the first (P1-T4, M2).
 - ARQ log lines were printed twice (P1-T3).
 - HTTP-client libraries (`httpx`, `httpcore`) logged full URLs, including query strings, at INFO level.
   They are now limited to WARNING to keep personal data out of logs (P1-T2).
