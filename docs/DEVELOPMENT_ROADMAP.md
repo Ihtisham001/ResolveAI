@@ -14,7 +14,7 @@ Legend: 🔵 core · 🟣 enhancement
 ## Phase 1 — Repository & dev environment
 - ✅ P1-T1 `git init`, monorepo layout (`backend/`, `frontend/`, `ml/`, `docs/`, `infra/`), `.gitignore`, `.editorconfig`, licence, README skeleton, move these docs. DoD: clean `git status`, no secrets.
 - ✅ P1-T2 Backend skeleton: uv project, FastAPI app factory, settings, structured logging, error handler, `/health`. DoD: pytest smoke test passes.
-- P1-T3 Docker Compose: db (pgvector) + redis + api + worker + mailpit; DB init script (roles, extensions). DoD: `docker compose up` → health green; extension check test.
+- ✅ P1-T3 Docker Compose: db (pgvector) + redis + api + worker + mailpit; DB init script (roles, extensions). DoD: `docker compose up` → health green; extension check test.
 - P1-T4 Alembic setup + first empty migration; SQLAlchemy 2.0 async session + `SET LOCAL` tenant hook. DoD: migration up/down in CI.
 - P1-T5 Frontend skeleton: Next.js + TS strict + Tailwind + shadcn/ui + theme toggle + API proxy rewrite. DoD: lint/typecheck/build pass.
 - P1-T6 GitHub Actions CI (backend + frontend + gitleaks). DoD: green pipeline.

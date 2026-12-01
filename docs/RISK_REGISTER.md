@@ -25,6 +25,7 @@
 | R-18 | **Neon 1 GB cap** reached → writes fail. | M | M | Demo data cap + nightly reseed + storage in readiness check. |
 | R-19 | **Vercel Hobby non-commercial clause.** | L | L | Portfolio use only; stated in README. |
 | R-20 | **SLA "pending pauses clock"** complexity. | M | L | v1 documents the clock does not pause; ENH adds pause intervals via events. |
+| R-21 | **ARQ is in maintenance-only mode** (found in P1-T3: bug-fix releases only; last 0.28.0, Apr 2026). It also pins the Redis client to `redis<6` while redis-py is at 8.x. | M | M | Keep ARQ behind the planned `enqueue()` abstraction so jobs never import ARQ directly; re-evaluate before Phase 5 (when real jobs arrive). Maintained alternatives: SAQ, Taskiq, RQ, Dramatiq. **Decision pending (owner).** |
 
 ## Known limitations (to state publicly)
 - English only. Customer-support datasets are partially synthetic.
