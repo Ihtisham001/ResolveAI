@@ -40,9 +40,18 @@ class AppError(Exception):
     error_type: str = "bad-request"
     title: str = "Bad request"
 
-    def __init__(self, detail: str | None = None) -> None:
+    def __init__(
+        self,
+        detail: str | None = None,
+        *,
+        headers: dict[str, str] | None = None,
+        errors: list[dict[str, Any]] | None = None,
+    ) -> None:
         super().__init__(detail or self.title)
         self.detail = detail or self.title
+        # Extra response headers (e.g. Retry-After, WWW-Authenticate) and field errors.
+        self.headers = headers
+        self.errors = errors
 
 
 class NotFoundError(AppError):
@@ -103,6 +112,8 @@ async def _app_error_handler(request: Request, exc: Exception) -> JSONResponse:
         error_type=exc.error_type,
         title=exc.title,
         detail=exc.detail,
+        errors=exc.errors,
+        headers=exc.headers,
     )
 
 

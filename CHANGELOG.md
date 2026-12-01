@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Auth endpoints (P2-T3) under `/api/v1/auth`: organisation signup (switchable with
+  `RESOLVEAI_ORG_SIGNUP_ENABLED`), customer self-registration (links an existing customer profile
+  with the same email), login, refresh, logout and `/me`. Refresh token only in an httpOnly,
+  SameSite=Lax, path-restricted cookie; `X-Requested-With` required on refresh/logout; access-token
+  checks include session, user status, role and permissions version on every request.
+- Password policy for new passwords (P2-T3): 12+ characters, bundled common-password list (from
+  SecLists, MIT), not the email or organisation slug; no composition rules.
+- Per-IP rate limit on public auth endpoints (10/min, P2-T3), `Retry-After` on 429 responses, and
+  trusted-proxy client IP resolution (`RESOLVEAI_TRUSTED_PROXIES`).
+- Docker Compose now requires `RESOLVEAI_JWT_SECRET` for the API container (the worker never
+  receives it), and the `.env.example` `change-me` placeholder is rejected at startup with a clear
+  message until replaced.
 - Authentication core (P2-T2, `backend/app/modules/auth/`): Argon2id password hashing (pwdlib +
   argon2-cffi, OWASP floor enforced, rehash on login), HS256 access JWTs with strict claim
   validation (PyJWT), opaque refresh tokens stored as SHA-256 with rotation, row locking and

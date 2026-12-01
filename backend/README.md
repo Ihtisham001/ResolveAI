@@ -2,9 +2,9 @@
 
 FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 
-> **Status:** foundation (P1-T2 to P1-T4). Structured logging, request IDs, standard errors,
-> liveness/readiness checks, a background worker, and the database layer (async sessions,
-> organisation scoping, migrations). **No business tables, features or authentication yet.**
+> **Status:** foundation (P1-T2 to P1-T4), identity schema (P2-T1), authentication core (P2-T2)
+> and auth endpoints (P2-T3). Permission checks on business endpoints arrive in P2-T4; there are
+> no ticket features yet.
 
 ## What exists now
 
@@ -24,7 +24,8 @@ FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 | Migrations | `alembic.ini`, `migrations/` | Async Alembic, owner role only; `0001` baseline, `0002` identity & tenancy |
 | Identity schema (P2-T1) | `app/modules/{organizations,users,customers,auth,audit}/models.py`, `app/models.py` | Organisations, RBAC, users, customers, sessions, invitations, audit log; see below |
 | IDs | `app/core/ids.py` | `uuid7()`: time-ordered random UUIDv7 primary keys |
-| Authentication core (P2-T2) | `app/modules/auth/{passwords,tokens,throttle,service}.py` | Argon2id, HS256 access JWT, refresh rotation with reuse detection, login throttling; no endpoints yet |
+| Authentication core (P2-T2) | `app/modules/auth/{passwords,tokens,throttle,service}.py` | Argon2id, HS256 access JWT, refresh rotation with reuse detection, login throttling |
+| Auth endpoints (P2-T3) | `app/modules/auth/{router,registration,schemas,password_policy,rate_limit}.py`, `app/core/client_ip.py` | signup, register, login, refresh, logout, me; see below |
 
 ## Run with Docker (recommended)
 
@@ -131,12 +132,12 @@ Rules for code that uses these tables (P2-T2 onwards):
 ## Authentication core (P2-T2)
 
 `AuthService(database, settings, redis=...)` provides `authenticate()`, `refresh()`, `logout()` and
-`revoke_all_sessions()`. The HTTP endpoints arrive in P2-T3. Details and the security reasoning:
+`revoke_all_sessions()`. The HTTP endpoints are described below. Details and the security reasoning:
 [SECURITY_DESIGN.md §2.1](../docs/SECURITY_DESIGN.md).
 
 | Setting (`RESOLVEAI_…`) | Default | Notes |
 |---|---|---|
-| `JWT_SECRET` | none | ≥ 32 bytes (`openssl rand -hex 32`); required in production |
+| `JWT_SECRET` | none | ≥ 32 bytes (`openssl rand -hex 32`); required in production; the `.env.example` `change-me` placeholder is rejected |
 | `JWT_ISSUER` / `JWT_AUDIENCE` | `resolveai-api` / `resolveai` | |
 | `ACCESS_TOKEN_TTL_SECONDS` | 900 | 60–3600 |
 | `REFRESH_TOKEN_TTL_SECONDS` / `REFRESH_SESSION_MAX_SECONDS` | 7 days / 30 days | sliding / absolute cap |
@@ -152,6 +153,32 @@ Rules for callers (P2-T3 onwards):
 - The refresh token goes only into the httpOnly cookie; never log it or return it in a body.
 - Refreshes must be single-flight per client: two concurrent refreshes with the same token are
   treated as token reuse and log the session out.
+
+## Auth endpoints (P2-T3)
+
+All under `/api/v1/auth`. Security reasoning: [SECURITY_DESIGN.md §2.2](../docs/SECURITY_DESIGN.md).
+
+| Method | Path | Auth | Result |
+|---|---|---|---|
+| POST | `/organizations` | public | 201: new organisation + admin, tokens (404 if signup is disabled) |
+| POST | `/register` | public | 201: customer account on `org_slug`, tokens (409 if the email exists) |
+| POST | `/login` | public | 200: tokens; 401 generic failure; 429 + `Retry-After` when throttled |
+| POST | `/refresh` | refresh cookie + `X-Requested-With: XMLHttpRequest` | 200: rotated cookie + new access token |
+| POST | `/logout` | refresh cookie + `X-Requested-With: XMLHttpRequest` | 204, always; clears the cookie |
+| GET | `/me` | `Authorization: Bearer …` | user, organisation, role, permission keys |
+
+"Tokens" = `{access_token, token_type, expires_in, user_id, organization_id}` in the body and the
+refresh token in the httpOnly `resolveai_refresh` cookie. Without a database and `JWT_SECRET` the
+endpoints answer 503.
+
+| Setting (`RESOLVEAI_…`) | Default | Notes |
+|---|---|---|
+| `ORG_SIGNUP_ENABLED` | true | turn off on the hosted demo (D-10) |
+| `REFRESH_COOKIE_SECURE` | automatic | Secure except `environment=local`; cannot be false in production |
+| `TRUSTED_PROXIES` | empty | comma-separated IPs/CIDRs allowed to set `X-Forwarded-For`; **must include the Next.js server when it proxies `/api`** |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | 10 | per client IP, all public auth endpoints |
+
+The API container gets `JWT_SECRET`; the worker deliberately does not.
 
 ## Migrations (Alembic)
 

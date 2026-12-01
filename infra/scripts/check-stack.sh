@@ -97,6 +97,9 @@ for svc in api worker; do
   if grep -qE "^RESOLVEAI_MIGRATION_DATABASE_URL=|resolveai_owner|${RESOLVEAI_DB_OWNER_PASSWORD}" <<<"$env_dump"; then
     fail "$svc has no owner/migration credentials"; else pass "$svc has no owner/migration credentials"; fi
 done
+# The access-token signing key belongs to the API only (P2-T3).
+if docker compose exec -T worker printenv RESOLVEAI_JWT_SECRET >/dev/null 2>&1; then
+  fail "worker has no JWT signing secret"; else pass "worker has no JWT signing secret"; fi
 
 echo "== Redis"
 expect_eq "redis responds to PING" "$(docker compose exec -T redis redis-cli ping | tr -d '\r')" "PONG"
@@ -145,6 +148,10 @@ curl -sI "$api/health" | grep -qi '^x-request-id:' && pass "X-Request-ID header 
 expect_eq "GET /health/ready -> 200 (database ok, redis ok)" \
   "$(curl -s -w ' %{http_code}' "$api/health/ready" | python3 -c 'import json,sys; raw=sys.stdin.read(); body,code=raw.rsplit(" ",1); d=json.loads(body); print(code, d["status"], d["checks"]["database"]["status"], d["checks"]["redis"]["status"])')" \
   "200 ready ok ok"
+# No side effects: without a token, /auth/me is 401 only if the auth service is configured
+# (database + JWT secret); it would be 503 otherwise.
+expect_eq "GET /api/v1/auth/me without token -> 401 problem+json (auth configured)" \
+  "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$api/api/v1/auth/me")" "401 application/problem+json"
 
 echo "== Mailpit"
 expect_eq "Mailpit UI reachable" \

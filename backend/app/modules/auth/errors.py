@@ -19,8 +19,68 @@ class LoginThrottledError(AppError):
     title = "Too many login attempts"
 
     def __init__(self, retry_after_seconds: int) -> None:
-        super().__init__("Too many failed login attempts. Try again later.")
         self.retry_after_seconds = max(retry_after_seconds, 1)
+        super().__init__(
+            "Too many failed login attempts. Try again later.",
+            headers={"Retry-After": str(self.retry_after_seconds)},
+        )
+
+
+class RateLimitedError(AppError):
+    status_code = 429
+    error_type = "too-many-requests"
+    title = "Too many requests"
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        self.retry_after_seconds = max(retry_after_seconds, 1)
+        super().__init__(
+            "Too many requests. Try again later.",
+            headers={"Retry-After": str(self.retry_after_seconds)},
+        )
+
+
+class NotAuthenticatedError(AppError):
+    """Missing, malformed, expired or revoked access token (RFC 6750)."""
+
+    status_code = 401
+    error_type = "not-authenticated"
+    title = "Not authenticated"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A valid access token is required.",
+            headers={"WWW-Authenticate": 'Bearer error="invalid_token"'},
+        )
+
+
+class CsrfHeaderMissingError(AppError):
+    status_code = 403
+    error_type = "forbidden"
+    title = "Forbidden"
+
+    def __init__(self) -> None:
+        super().__init__("This request requires the X-Requested-With: XMLHttpRequest header.")
+
+
+class PasswordPolicyError(AppError):
+    status_code = 422
+    error_type = "validation-error"
+    title = "Validation error"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            "The request contains invalid data.",
+            errors=[{"loc": ["body", "password"], "msg": message, "type": "password_policy"}],
+        )
+
+
+class AuthUnavailableError(AppError):
+    status_code = 503
+    error_type = "service-unavailable"
+    title = "Service unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("Authentication is not configured.")
 
 
 class InvalidSessionError(AppError):

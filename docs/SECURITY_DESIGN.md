@@ -28,7 +28,7 @@
 
 ### 2.1 Implementation notes (P2-T2)
 
-Implemented in `backend/app/modules/auth/` as services (HTTP endpoints follow in P2-T3).
+Implemented in `backend/app/modules/auth/` as services; the HTTP endpoints are described in §2.2 (P2-T3).
 Decisions marked *(approved 2026-12-02)* were confirmed by the project owner.
 
 - **Passwords:** `pwdlib` + `argon2-cffi`, Argon2id only. Defaults are argon2-cffi's RFC 9106
@@ -42,7 +42,9 @@ Decisions marked *(approved 2026-12-02)* were confirmed by the project owner.
   required; 15 min. `RESOLVEAI_JWT_SECRET` ≥ 32 bytes, required in production. Rotating the secret
   invalidates every access token (≤ 15 min of re-authentication via refresh); refresh tokens are
   opaque and unaffected. Access tokens are stateless: revoking a session takes effect at the next
-  refresh, or immediately once P2-T4 checks `sid`/`pv` per request.
+  refresh. Since P2-T3, `AuthService.authenticate_access_token()` also checks the session, user
+  status, role and `pv` against the database on every authenticated request, so revocation,
+  deactivation and role changes take effect immediately.
 - **Refresh tokens:** 256-bit random, SHA-256 stored. Each refresh locks the session row
   (`SELECT … FOR UPDATE`), revokes it and inserts a new row in the same `family_id`. Presenting a
   revoked token that has a newer row in its family = reuse: the family is revoked and
@@ -62,6 +64,47 @@ Decisions marked *(approved 2026-12-02)* were confirmed by the project owner.
   `refresh_token_reuse_detected`, `logout`, `sessions_revoked`. Never passwords, tokens or hashes.
 - **Errors:** one generic message for every login failure (401), one for every refresh failure
   (401), and 429 with a retry delay when throttled.
+
+### 2.2 Implementation notes (P2-T3: auth endpoints)
+
+Endpoints under `/api/v1/auth` (API_DESIGN.md §2): `POST /organizations`, `POST /register`,
+`POST /login`, `POST /refresh`, `POST /logout`, `GET /me`. Code: `backend/app/modules/auth/router.py`,
+`registration.py`, `password_policy.py`, `rate_limit.py`; client IP in `backend/app/core/client_ip.py`.
+
+- **Password policy** (signup and registration only, never login): at least 12 characters after
+  NFKC normalisation, at most 1024 bytes, not on the bundled common-password list (entries of 12+
+  characters from SecLists `Pwdb_top-100000.txt`, MIT; see `auth/data/README.md`), compared
+  case-insensitively after NFKC, and not equal to the email, its local part or the organisation
+  slug. No composition rules. The error names the rule, never the password.
+- **Tokens on the wire:** the access token is in the JSON body (the frontend keeps it in memory);
+  the refresh token is only in the `resolveai_refresh` cookie (httpOnly, SameSite=Lax, path
+  `/api/v1/auth`, Secure everywhere except `environment=local`; Secure cannot be disabled in
+  production). Token responses send `Cache-Control: no-store`.
+- **CSRF:** `/refresh` and `/logout` (the cookie-authenticated endpoints) require
+  `X-Requested-With: XMLHttpRequest`, else 403.
+- **Rate limit:** 10 requests/min per client IP on every public auth endpoint (fixed one-minute
+  windows, HMAC-keyed Redis counters, in-memory fallback during a Redis outage), in addition to the
+  P2-T2 login throttle. 429 responses carry `Retry-After`.
+- **Client IP:** `X-Forwarded-For` is used only when the TCP peer is listed in
+  `RESOLVEAI_TRUSTED_PROXIES` (IPs/CIDRs); the chain is walked from the right and the first
+  untrusted hop is the client. **Deployment requirement:** when browsers reach the API through the
+  Next.js `/api` proxy, the Next.js server's address **must** be listed there. Otherwise every user
+  appears to have the proxy's IP and shares one rate-limit bucket and one per-IP login-failure
+  counter (an easy denial of service). The local Docker stack is unaffected (the frontend is not
+  proxied through compose).
+- **Tenant context:** signup generates the new organisation id server-side and binds it before
+  inserting; registration and login resolve the public slug with the pre-auth resolver; `/me` and
+  every later authenticated endpoint use the organisation from the verified token. A tenant id in
+  a request body is rejected (`extra="forbid"`).
+- **Account enumeration at registration** *(approved 2026-12-02)*: registering an email that
+  already has an account in the organisation returns 409. This reveals that the account exists. It
+  is accepted because registration logs the user in immediately (US-C1) and email verification is
+  an enhancement (FR-1.9), so there is no way to hide the conflict without breaking the flow. The
+  per-IP rate limit bounds probing. Login itself stays non-enumerable. Revisit when email
+  verification is added.
+- **Signup switch:** `RESOLVEAI_ORG_SIGNUP_ENABLED` (default on); off on the hosted demo (D-10), where
+  the endpoint answers 404.
+- **Audit events (new):** `organization_created`, `customer_registered`.
 
 ## 3. Authorisation (RBAC)
 
