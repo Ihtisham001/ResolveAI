@@ -20,7 +20,7 @@ Legend: 🔵 core · 🟣 enhancement
 - ✅ P1-T6 GitHub Actions CI (backend + frontend + gitleaks). DoD: green pipeline.
 
 ## Phase 2 — Auth, organisations, RBAC
-- P2-T1 Schema: organizations, users, roles, permissions, role_permissions, auth_sessions, invitations, customers, audit_logs + RLS policies + seed permissions.
+- ✅ P2-T1 Schema: organizations, users, roles, permissions, role_permissions, auth_sessions, invitations, customers, audit_logs + RLS policies + seed permissions.
 - P2-T2 Password hashing, JWT, refresh rotation, login throttling.
 - P2-T3 Endpoints: org signup, customer register, login/refresh/logout/me.
 - P2-T4 Permission dependency + tenant context + scoped repository base.

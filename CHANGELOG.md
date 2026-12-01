@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Identity and tenancy schema (P2-T1, migration `0002`): `organizations`, `permissions`, `roles`,
+  `role_permissions`, `users`, `customers`, `auth_sessions`, `invitations`, `audit_logs`, with
+  ORM models and UUIDv7 keys (`app/core/ids.py`).
+- Forced Row-Level Security on every organisation-owned table, composite foreign keys for
+  same-organisation references, and a trigger that rejects assigning another organisation's role.
+- Pre-authentication resolver functions (`auth_resolve_organization`,
+  `auth_resolve_session_organization`, `auth_resolve_invitation_organization`): return only an
+  organisation id so login, refresh and invitation acceptance can bind the tenant before querying.
+- Seeded permission catalogue (19 permissions) and system roles customer / agent / admin with the
+  SECURITY_DESIGN.md §3 matrix.
+- Append-only audit log (no UPDATE/DELETE privilege or policy, plus a trigger), pre-auth events
+  with no organisation, and a CHECK rejecting credential-like metadata keys.
+- 132 new backend tests: cross-organisation read/insert/update/delete/move attempts on every
+  table, composite FKs, role scoping, pooled-connection reuse, secret storage, audit integrity,
+  resolvers, privileges, seeds, migration up/down and ORM-to-database drift.
 - GitHub Actions CI (P1-T6): `.github/workflows/ci.yml` on pull requests to `main` and pushes to
   `main`, with three parallel jobs. Backend: ruff, ruff format, mypy (strict), the full test suite
   and the 35 stack checks against the Docker Compose stack (random per-run passwords, no

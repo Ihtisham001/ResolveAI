@@ -229,6 +229,48 @@ Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, 
 - `id` PK · `organization_id` · `insight_type` (volume_spike, sentiment_shift, resolution_time_increase, recurring_issue, multivariate_anomaly) · `scope jsonb` (category, etc.) · `metric` · `current_value` · `baseline_value` · `change_pct` · `score` (z-score / anomaly score) · `current_period tstzrange` · `baseline_period tstzrange` · `evidence jsonb` · `narrative` · `narrative_source` (template/llm) · `detector_version` · `status` (new, acknowledged, dismissed) · `created_at`
 - **UQ** `(organization_id, insight_type, metric, scope, current_period)`, so re-runs do not create duplicates
 
+### 3.6 Implementation notes: identity & tenancy (P2-T1, migration `0002`)
+
+What was built for §3.1 and `audit_logs`, including the points this document left open. Decisions
+marked *(approved 2026-12-02)* were confirmed by the project owner before implementation.
+
+- **Pre-authentication lookups** *(approved 2026-12-02)*. Login (by org slug), refresh (by cookie)
+  and invitation acceptance (by link) happen before an organisation is known, when RLS hides every
+  row. Three `SECURITY DEFINER` functions (owner-owned, fixed `search_path`, EXECUTE revoked from
+  PUBLIC and granted only to `resolveai_app`) return **only** an organisation id (plus the public
+  name for a slug): `auth_resolve_organization(slug)`, `auth_resolve_session_organization(hash)`,
+  `auth_resolve_invitation_organization(hash)`. The app then binds that organisation and continues
+  under RLS. Only the owner role has the cross-organisation `SELECT` policies these functions need
+  (`owner_resolver_lookup` on organizations, auth_sessions, invitations).
+- **RBAC catalogue is read-only for the app** *(approved 2026-12-02)*. `permissions`, `roles`,
+  `role_permissions`: app role has SELECT only; the owner maintains them through migrations
+  (`maintained_by_migrations` policy). Custom roles (FR-1.10, ENH) are supported by the schema
+  (`roles.organization_id`) but need a later migration granting writes.
+- **`users.permissions_version`** *(approved 2026-12-02)*: integer, default 1; backs the JWT `pv`
+  claim from SECURITY_DESIGN.md §2, which the column list above did not include.
+- **Permission keys** follow the SECURITY_DESIGN.md §3 matrix (19 keys). `tickets.assign` from the
+  examples above is split into `tickets.assign.self` and `tickets.assign.any`.
+- **Role scope:** system roles have no organisation, so a composite FK cannot protect
+  `users.role_id` / `invitations.role_id`. The `enforce_role_in_organization` trigger rejects a
+  role from another organisation.
+- **Token hashes** are `bytea` with `CHECK (octet_length(...) = 32)` (SHA-256), so a plaintext token
+  cannot be stored. `users.password_hash` must match the Argon2id PHC format.
+- **`organizations`** is itself under RLS on `id`: a session sees only its own organisation.
+  Organisation signup binds the new (Python-generated) id first, then inserts.
+- **`audit_logs`**: `organization_id` NULL is allowed for pre-auth events. Policies: SELECT own
+  organisation; INSERT own organisation or NULL; no UPDATE/DELETE policies. App role: SELECT and
+  INSERT only. A trigger also rejects UPDATE/DELETE/TRUNCATE for every role (backstop if RLS were
+  ever disabled). A CHECK rejects credential-like keys (`password`, `token`, `secret`, `api_key`,
+  `authorization`, `cookie`; any depth, any case) in `metadata`.
+- **Soft delete:** the app role has no DELETE on `organizations` and `users`.
+- **`customers`**: `email` is nullable (imports) but a customer needs an email or an
+  `external_ref`; `updated_at` added per the timestamp convention.
+- **`updated_at`** is maintained by a `set_updated_at` trigger on organizations, roles, users,
+  customers.
+- **IDs:** UUIDv7 from `app/core/ids.py` (Python 3.12 has no `uuid.uuid7`).
+- **Not built yet:** `agent_profiles` / `agent_skills` (Phase 4 assignment work) and the other
+  §3.2–3.5 tables arrive with their roadmap tasks.
+
 ## 4. Relationship notes (why it is shaped this way)
 
 - **Organisation → everything.** All tenant data hangs off `organizations`. Composite FKs make
