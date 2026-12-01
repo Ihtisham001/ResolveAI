@@ -10,10 +10,11 @@ Transaction boundaries: one request = one unit of work.
 """
 
 from collections.abc import AsyncIterator
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Any, ClassVar
 
 from fastapi import Depends, Request
-from sqlalchemy import MetaData, pool
+from sqlalchemy import DateTime, MetaData, pool
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -37,9 +38,11 @@ NAMING_CONVENTION = {
 
 
 class Base(DeclarativeBase):
-    """Declarative base for all ORM models (none exist yet; first tables arrive in P2-T1)."""
+    """Declarative base for all ORM models (app/models.py imports every model module)."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    # Every timestamp is timestamptz (docs/DATABASE_DESIGN.md §1), including bare annotations.
+    type_annotation_map: ClassVar[dict[Any, Any]] = {datetime: DateTime(timezone=True)}
 
 
 def create_migration_engine(url: str) -> AsyncEngine:

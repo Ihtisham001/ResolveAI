@@ -13,10 +13,9 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy.engine import Connection
 
+import app.models  # noqa: F401  (registers every model on Base.metadata)
 from app.core.config import get_settings
 from app.core.database import Base, create_migration_engine
-
-# Models are imported here as they are added (P2-T1 onwards), so autogenerate can see them.
 
 config = context.config
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
