@@ -113,3 +113,20 @@ def test_bind_tenant_rejects_non_uuid() -> None:
     org = uuid.uuid4()
     bind_tenant(session, org)
     assert bound_tenant(session) == org
+
+
+def test_session_cannot_be_rebound_to_another_organisation() -> None:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.core.tenancy import bind_tenant, bound_tenant
+
+    session = AsyncSession()
+    org_a, org_b = uuid.uuid4(), uuid.uuid4()
+    bind_tenant(session, org_a)
+
+    with pytest.raises(RuntimeError, match="already bound to another organisation"):
+        bind_tenant(session, org_b)
+    assert bound_tenant(session) == org_a
+
+    bind_tenant(session, org_a)  # re-binding the same organisation is harmless
+    assert bound_tenant(session) == org_a

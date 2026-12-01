@@ -48,11 +48,23 @@ def _apply_tenant_context(
 def bind_tenant(session: AsyncSession, organization_id: uuid.UUID) -> None:
     """Scope all subsequent transactions of ``session`` to one organisation.
 
-    Must be called before the session starts a transaction. Changing the organisation halfway
-    through a transaction would leave earlier statements under a different scope, so it raises.
+    Rules (each prevents a way of reading data outside the organisation's RLS scope):
+
+    * Call it before the session starts a transaction. Changing scope mid-transaction would leave
+      earlier statements under a different organisation.
+    * **One session = one organisation.** A session that was bound to an organisation can never
+      be re-bound to a different one, even after a commit. Objects loaded earlier stay in the
+      session's identity map (``expire_on_commit=False``), and ``session.get()`` or relationship
+      access can return them without any SQL, so RLS would not apply. Use a new session per
+      organisation (e.g. per request or per job). Re-binding the same organisation is allowed.
     """
     if not isinstance(organization_id, uuid.UUID):
         raise TypeError("organization_id must be a uuid.UUID")
+    current = session.info.get(_TENANT_INFO_KEY)
+    if current is not None and current != organization_id:
+        raise RuntimeError(
+            "session is already bound to another organisation; use a new session per organisation"
+        )
     if session.in_transaction():
         raise RuntimeError("bind_tenant() must be called before the session's transaction begins")
     session.info[_TENANT_INFO_KEY] = organization_id

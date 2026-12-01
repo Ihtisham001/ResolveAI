@@ -220,6 +220,21 @@ async def test_concurrent_sessions_never_see_each_others_rows(
         assert seen == {orgs[i % len(orgs)]}
 
 
+async def test_session_cannot_switch_organisation_after_commit(
+    database: Database, probe_table: str
+) -> None:
+    """Objects loaded for org A stay cached in the session (expire_on_commit=False); switching the
+    same session to org B could serve them without SQL, bypassing RLS. Switching must fail."""
+    org_a, org_b = new_org(), new_org()
+    await write(database, org_a, "a-row", probe_table)
+    async with await tenant_session(database, org_a) as session:
+        assert (await session.execute(text(f"SELECT count(*) FROM {probe_table}"))).scalar() == 1
+        await session.commit()
+        assert not session.in_transaction()
+        with pytest.raises(RuntimeError, match="already bound to another organisation"):
+            bind_tenant(session, org_b)
+
+
 async def test_bind_tenant_refuses_to_change_scope_mid_transaction(database: Database) -> None:
     async with database.sessionmaker() as session:
         await session.execute(text("SELECT 1"))

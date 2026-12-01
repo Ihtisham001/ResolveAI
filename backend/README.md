@@ -84,6 +84,10 @@ bind_tenant(session, organization_id)  # before the first query of the request
   this on the same physical connection, after rollbacks, and with 40 concurrent sessions on 3
   connections.
 - `bind_tenant()` refuses to change the organisation in the middle of a transaction.
+- **One session = one organisation.** A session bound to one organisation can never be re-bound
+  to another, even after a commit. Objects already loaded stay cached in the session
+  (`expire_on_commit=False`) and could be returned without a query, bypassing RLS. Use a new
+  session per organisation (per request, per job).
 - Authentication (P2) will call `bind_tenant()` from the request's verified identity. Until then
   every request runs with no organisation.
 
