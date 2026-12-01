@@ -26,6 +26,43 @@
 - **Lockout:** 5 failures → exponential backoff (per account + per IP), audit-logged.
 - **Invitations:** 256-bit token, hashed, 72 h, single use, bound to email + org.
 
+### 2.1 Implementation notes (P2-T2)
+
+Implemented in `backend/app/modules/auth/` as services (HTTP endpoints follow in P2-T3).
+Decisions marked *(approved 2026-12-02)* were confirmed by the project owner.
+
+- **Passwords:** `pwdlib` + `argon2-cffi`, Argon2id only. Defaults are argon2-cffi's RFC 9106
+  low-memory profile (64 MiB, t=3, p=4); settings cannot go below OWASP's floor (19 MiB, t=2, p=1).
+  Hashes with outdated parameters are re-hashed on the next successful login. Unknown accounts and
+  malformed hashes still cost one Argon2 verification (timing equalisation). Passwords over 1024
+  bytes are rejected before hashing. The password *policy* (12 chars, common-password list) moves
+  to P2-T3, where new passwords are accepted *(approved 2026-12-02)*.
+- **Access JWT:** PyJWT, HS256 only (the algorithm is never taken from the token header);
+  `iss`, `aud`, `sub`, `org`, `role`, `sid`, `pv`, `typ="access"`, `iat`, `nbf`, `exp`, `jti` all
+  required; 15 min. `RESOLVEAI_JWT_SECRET` ≥ 32 bytes, required in production. Rotating the secret
+  invalidates every access token (≤ 15 min of re-authentication via refresh); refresh tokens are
+  opaque and unaffected. Access tokens are stateless: revoking a session takes effect at the next
+  refresh, or immediately once P2-T4 checks `sid`/`pv` per request.
+- **Refresh tokens:** 256-bit random, SHA-256 stored. Each refresh locks the session row
+  (`SELECT … FOR UPDATE`), revokes it and inserts a new row in the same `family_id`. Presenting a
+  revoked token that has a newer row in its family = reuse: the family is revoked and
+  `refresh_token_reuse_detected` audited. A token revoked by logout (no newer row) is only
+  rejected. Concurrent refreshes of one token: exactly one rotates; the other counts as reuse, so
+  **clients must refresh single-flight**. Lifetime: 7 days sliding, capped at 30 days from the
+  original login *(approved 2026-12-02)*.
+- **Throttling:** Redis counters per account (org slug + email as typed, so unknown accounts are
+  throttled identically) and per client IP (IPv6 by /64). Limits 5 (account) and 20 (IP) failures
+  per 15-minute sliding window; then blocks of 30 s doubling up to 15 min. No permanent lockout.
+  The IP limit is higher than the account limit because many users can share one IP (offices,
+  mobile carriers). Redis keys are HMAC-SHA256 digests (no emails or IPs in Redis).
+  **Redis outage:** falls back to a bounded per-process in-memory store (as SYSTEM_ARCHITECTURE.md
+  specifies for rate limiting): logins keep working and remain throttled per process.
+- **Audit events:** `login_success`, `login_failed` (reason: unknown_organization, unknown_user,
+  wrong_password, disabled_user), `login_throttled` (once per block, not per rejected attempt),
+  `refresh_token_reuse_detected`, `logout`, `sessions_revoked`. Never passwords, tokens or hashes.
+- **Errors:** one generic message for every login failure (401), one for every refresh failure
+  (401), and 429 with a retry delay when throttled.
+
 ## 3. Authorisation (RBAC)
 
 - Permission strings (`resource.action[.scope]`), roles = permission sets, checked by a FastAPI dependency: `Depends(require("tickets.assign"))`.

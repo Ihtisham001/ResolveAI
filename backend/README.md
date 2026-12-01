@@ -24,6 +24,7 @@ FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 | Migrations | `alembic.ini`, `migrations/` | Async Alembic, owner role only; `0001` baseline, `0002` identity & tenancy |
 | Identity schema (P2-T1) | `app/modules/{organizations,users,customers,auth,audit}/models.py`, `app/models.py` | Organisations, RBAC, users, customers, sessions, invitations, audit log; see below |
 | IDs | `app/core/ids.py` | `uuid7()`: time-ordered random UUIDv7 primary keys |
+| Authentication core (P2-T2) | `app/modules/auth/{passwords,tokens,throttle,service}.py` | Argon2id, HS256 access JWT, refresh rotation with reuse detection, login throttling; no endpoints yet |
 
 ## Run with Docker (recommended)
 
@@ -126,6 +127,31 @@ Rules for code that uses these tables (P2-T2 onwards):
   database rejects anything else. Password hashes must be Argon2id PHC strings.
 - **Audit log:** never put credentials, tokens or message bodies in `metadata`. Keys that look like
   credentials are rejected by a CHECK constraint as a backstop.
+
+## Authentication core (P2-T2)
+
+`AuthService(database, settings, redis=...)` provides `authenticate()`, `refresh()`, `logout()` and
+`revoke_all_sessions()`. The HTTP endpoints arrive in P2-T3. Details and the security reasoning:
+[SECURITY_DESIGN.md §2.1](../docs/SECURITY_DESIGN.md).
+
+| Setting (`RESOLVEAI_…`) | Default | Notes |
+|---|---|---|
+| `JWT_SECRET` | none | ≥ 32 bytes (`openssl rand -hex 32`); required in production |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | `resolveai-api` / `resolveai` | |
+| `ACCESS_TOKEN_TTL_SECONDS` | 900 | 60–3600 |
+| `REFRESH_TOKEN_TTL_SECONDS` / `REFRESH_SESSION_MAX_SECONDS` | 7 days / 30 days | sliding / absolute cap |
+| `ARGON2_MEMORY_COST_KIB` / `ARGON2_TIME_COST` / `ARGON2_PARALLELISM` | 65536 / 3 / 4 | floor 19456 / 2 / 1 (OWASP) |
+| `LOGIN_ACCOUNT_MAX_FAILURES` / `LOGIN_IP_MAX_FAILURES` | 5 / 20 | per `LOGIN_FAILURE_WINDOW_SECONDS` (900) |
+| `LOGIN_BLOCK_BASE_SECONDS` / `LOGIN_BLOCK_MAX_SECONDS` | 30 / 900 | exponential backoff, always expires |
+
+Rules for callers (P2-T3 onwards):
+
+- Map `InvalidCredentialsError` / `InvalidSessionError` to their 401 responses unchanged; never add
+  detail. Map `LoginThrottledError` to 429 with `Retry-After: retry_after_seconds`.
+- Pass the real client IP (from the trusted proxy configuration, not a raw header).
+- The refresh token goes only into the httpOnly cookie; never log it or return it in a body.
+- Refreshes must be single-flight per client: two concurrent refreshes with the same token are
+  treated as token reuse and log the session out.
 
 ## Migrations (Alembic)
 
