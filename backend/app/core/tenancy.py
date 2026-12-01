@@ -19,6 +19,7 @@ How it works (docs/DATABASE_DESIGN.md §5):
 
 import re
 import uuid
+from dataclasses import dataclass
 
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection
@@ -43,6 +44,27 @@ def _apply_tenant_context(
         text("SELECT set_config(:name, :value, true)"),
         {"name": TENANT_SETTING, "value": str(org_id) if org_id else ""},
     )
+
+
+@dataclass(frozen=True)
+class TenantContext:
+    """The authenticated caller of one request (SYSTEM_ARCHITECTURE.md "Tenancy").
+
+    Built only by the auth dependency from a verified access token plus a database check of the
+    session, user and permissions version. Never constructed from request input. The organisation
+    here is the only organisation a request may read or write.
+    """
+
+    organization_id: uuid.UUID
+    user_id: uuid.UUID
+    role: str
+    session_id: uuid.UUID
+    permissions_version: int
+    permissions: frozenset[str]
+
+    def has(self, *permissions: str) -> bool:
+        """True if the caller holds every one of ``permissions``."""
+        return all(permission in self.permissions for permission in permissions)
 
 
 def bind_tenant(session: AsyncSession, organization_id: uuid.UUID) -> None:
@@ -94,6 +116,7 @@ def tenant_rls_statements(table: str, column: str = "organization_id") -> list[s
 
 __all__ = [
     "TENANT_SETTING",
+    "TenantContext",
     "TenantSession",
     "bind_tenant",
     "bound_tenant",

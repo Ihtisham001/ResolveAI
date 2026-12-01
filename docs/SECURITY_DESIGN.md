@@ -110,6 +110,12 @@ Endpoints under `/api/v1/auth` (API_DESIGN.md §2): `POST /organizations`, `POST
 
 - Permission strings (`resource.action[.scope]`), roles = permission sets, checked by a FastAPI dependency: `Depends(require("tickets.assign"))`.
 - **Ownership scope** for customers handled in the repository (`customer.user_id = principal.id`), not in the router.
+- *Implemented in P2-T4* (`backend/app/modules/auth/dependencies.py`): `require(*keys)` returns 401
+  without a valid token and 403 without every listed permission; unknown keys fail at route
+  definition. Permissions are read from the role in the database on every request together with
+  the session/user/`pv` check, so a role change applies immediately. `TenantContext.has()` lets
+  services pick the "all" or "own" scope. A test checks every permission × role against this
+  matrix, and that the code's catalogue equals the seeded `permissions` table.
 - Default permission matrix:
 
 | Permission | Customer | Agent | Admin |

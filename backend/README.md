@@ -3,8 +3,8 @@
 FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 
 > **Status:** foundation (P1-T2 to P1-T4), identity schema (P2-T1), authentication core (P2-T2)
-> and auth endpoints (P2-T3). Permission checks on business endpoints arrive in P2-T4; there are
-> no ticket features yet.
+> auth endpoints (P2-T3), and permission/tenant-context dependencies with a scoped repository base
+> (P2-T4). There are no ticket features yet.
 
 ## What exists now
 
@@ -25,6 +25,7 @@ FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 | Identity schema (P2-T1) | `app/modules/{organizations,users,customers,auth,audit}/models.py`, `app/models.py` | Organisations, RBAC, users, customers, sessions, invitations, audit log; see below |
 | IDs | `app/core/ids.py` | `uuid7()`: time-ordered random UUIDv7 primary keys |
 | Authentication core (P2-T2) | `app/modules/auth/{passwords,tokens,throttle,service}.py` | Argon2id, HS256 access JWT, refresh rotation with reuse detection, login throttling |
+| Permissions and tenant context (P2-T4) | `app/modules/auth/{dependencies,permissions}.py`, `app/core/repository.py`, `TenantContext` in `app/core/tenancy.py` | `require()`, `CurrentContext`, `TenantDb`, `TenantRepository`; see below |
 | Auth endpoints (P2-T3) | `app/modules/auth/{router,registration,schemas,password_policy,rate_limit}.py`, `app/core/client_ip.py` | signup, register, login, refresh, logout, me; see below |
 
 ## Run with Docker (recommended)
@@ -92,8 +93,8 @@ bind_tenant(session, organization_id)  # before the first query of the request
   to another, even after a commit. Objects already loaded stay cached in the session
   (`expire_on_commit=False`) and could be returned without a query, bypassing RLS. Use a new
   session per organisation (per request, per job).
-- Authentication (P2-T2/T3) will call `bind_tenant()` from the request's verified identity. Until
-  then every request runs with no organisation.
+- Authenticated endpoints get a session already bound to the caller's organisation from the
+  `TenantDb` dependency (P2-T4, below). Requests without one run with no organisation.
 
 ## Identity and tenancy schema (P2-T1)
 
@@ -179,6 +180,43 @@ endpoints answer 503.
 | `AUTH_RATE_LIMIT_PER_MINUTE` | 10 | per client IP, all public auth endpoints |
 
 The API container gets `JWT_SECRET`; the worker deliberately does not.
+
+## Permissions, tenant context and repositories (P2-T4)
+
+How every authenticated endpoint from Phase 3 onwards is written:
+
+```python
+from app.core.repository import TenantRepository
+from app.modules.auth.dependencies import CurrentContext, TenantDb, require
+
+
+class TicketRepository(TenantRepository[Ticket]):
+    model = Ticket
+
+    async def open_for_customer(self, customer_id: UUID) -> list[Ticket]:
+        return list(await self._all(self._select().where(Ticket.customer_id == customer_id)))
+
+
+@router.get("/tickets/{ticket_id}", dependencies=[require("tickets.read.all")])
+async def get_ticket(ticket_id: UUID, context: CurrentContext, db: TenantDb) -> TicketOut:
+    return await TicketService(TicketRepository(db, context)).get(ticket_id)
+```
+
+| Piece | Behaviour |
+|---|---|
+| `CurrentContext` | `TenantContext` (organisation, user, role, session, permission keys) from a verified bearer token **and** a database check (session live, user active, role and `pv` current). 401 otherwise. |
+| `require(*keys)` | 403 unless the caller holds all keys (401 first if there is no valid token). A key missing from `app/modules/auth/permissions.py` raises when the route is defined. |
+| `TenantDb` | The request's unit-of-work session (commit after the endpoint, rollback on error), bound to the caller's organisation before any SQL, so RLS applies. |
+| `TenantRepository[Model]` | Needs a `TenantContext`; binds or verifies the session's organisation. `_select()` starts every query with `organization_id = :org`; `get()`/`get_or_404()` always query (never the identity map); `add()` sets the organisation and rejects another one. No unscoped query method. |
+
+Rules:
+
+- The organisation comes only from `CurrentContext`, never from a path, query or body field.
+- Route-level `require()` answers "may this role do this at all?". Whether *this* resource is
+  visible (customers see only their own tickets) is decided in the service/repository, and an
+  invisible resource is **404**, not 403 (API_DESIGN.md).
+- Repositories never check permissions; routers never touch the ORM.
+- Use `context.has("tickets.read.all")` in services to choose between "all" and "own" scopes.
 
 ## Migrations (Alembic)
 
