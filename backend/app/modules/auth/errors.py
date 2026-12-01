@@ -53,6 +53,17 @@ class NotAuthenticatedError(AppError):
         )
 
 
+class PermissionDeniedError(AppError):
+    """Valid caller without the permission the endpoint requires (SECURITY_DESIGN.md §3)."""
+
+    status_code = 403
+    error_type = "forbidden"
+    title = "Forbidden"
+
+    def __init__(self) -> None:
+        super().__init__("You do not have permission to perform this action.")
+
+
 class CsrfHeaderMissingError(AppError):
     status_code = 403
     error_type = "forbidden"

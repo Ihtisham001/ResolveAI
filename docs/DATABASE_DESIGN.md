@@ -295,6 +295,11 @@ marked *(approved 2026-12-02)* were confirmed by the project owner before implem
 **Defence in depth:**
 1. **App layer:** every repository method takes `TenantContext`. There is no unscoped query
    helper. The base repository adds `WHERE organization_id = :org` automatically.
+   *Implemented in P2-T4* (`backend/app/core/repository.py`): the repository is constructed with a
+   `TenantContext` and binds (or verifies) its session's organisation, so the filter and RLS always
+   agree. `get()` always issues a `SELECT` (never the identity map), and `add()` rejects an entity
+   of another organisation. Integration tests show RLS still hides other organisations' rows when
+   a query skips the repository filter.
 2. **Database layer:** PostgreSQL Row-Level Security on every tenant table:
    ```sql
    ALTER TABLE tickets ENABLE ROW LEVEL SECURITY;

@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Authorisation and tenant context (P2-T4): `require(*permissions)` dependency (401 / 403, unknown
+  keys rejected at route definition), `CurrentContext` (`TenantContext` with the role's permission
+  keys, checked against the database on every request), `TenantDb` (request session bound to the
+  caller's organisation) and the `TenantRepository` base (organisation filter on every query,
+  no unscoped queries, cross-organisation writes rejected). Tests cover the full permission ×
+  role matrix, cross-organisation 404s, rollback on error and RLS as a second layer.
 - Auth endpoints (P2-T3) under `/api/v1/auth`: organisation signup (switchable with
   `RESOLVEAI_ORG_SIGNUP_ENABLED`), customer self-registration (links an existing customer profile
   with the same email), login, refresh, logout and `/me`. Refresh token only in an httpOnly,
@@ -93,6 +99,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
 
 ### Changed
+- `GET /api/v1/auth/me` uses the shared `CurrentContext` dependency (P2-T4); `Principal` was
+  replaced by `TenantContext`. No API change.
 - Backend lint: S105/S106 (hard-coded password heuristics) are ignored in `tests/`, which use
   fake passwords by design (P2-T2).
 

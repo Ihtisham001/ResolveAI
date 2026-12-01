@@ -21,11 +21,11 @@ from fastapi.responses import JSONResponse
 from app.core.client_ip import client_ip
 from app.core.config import Settings, get_settings
 from app.core.errors import problem_response
+from app.modules.auth.dependencies import Auth, CurrentContext
 from app.modules.auth.errors import (
     AuthUnavailableError,
     CsrfHeaderMissingError,
     InvalidSessionError,
-    NotAuthenticatedError,
     RateLimitedError,
 )
 from app.modules.auth.rate_limit import AuthRateLimiter
@@ -37,7 +37,7 @@ from app.modules.auth.schemas import (
     OrganizationSignupRequest,
     TokenResponse,
 )
-from app.modules.auth.service import AuthService, AuthTokens, Principal
+from app.modules.auth.service import AuthService, AuthTokens
 
 REFRESH_COOKIE = "resolveai_refresh"
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
@@ -47,13 +47,6 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 # ------------------------------------------------------------------------------ dependencies
-
-
-def get_auth_service(request: Request) -> AuthService:
-    service: AuthService | None = getattr(request.app.state, "auth", None)
-    if service is None:
-        raise AuthUnavailableError()
-    return service
 
 
 def get_registration_service(request: Request) -> RegistrationService:
@@ -68,7 +61,6 @@ def request_client_ip(request: Request, settings: SettingsDep) -> str | None:
 
 
 ClientIp = Annotated[str | None, Depends(request_client_ip)]
-Auth = Annotated[AuthService, Depends(get_auth_service)]
 Registration = Annotated[RegistrationService, Depends(get_registration_service)]
 
 
@@ -88,18 +80,8 @@ def require_csrf_header(
         raise CsrfHeaderMissingError()
 
 
-async def current_principal(
-    service: Auth, authorization: Annotated[str | None, Header()] = None
-) -> Principal:
-    scheme, _, token = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not token.strip():
-        raise NotAuthenticatedError()
-    return await service.authenticate_access_token(token.strip())
-
-
 RateLimited = Depends(enforce_rate_limit)
 CsrfProtected = Depends(require_csrf_header)
-CurrentPrincipal = Annotated[Principal, Depends(current_principal)]
 
 
 # ---------------------------------------------------------------------------------- helpers
@@ -263,6 +245,6 @@ async def logout(request: Request, service: Auth, ip: ClientIp) -> Response:
 
 
 @router.get("/me", response_model=MeResponse, summary="The authenticated principal")
-async def me(principal: CurrentPrincipal, service: Auth) -> JSONResponse:
-    data = MeResponse.model_validate(await service.describe(principal))
+async def me(context: CurrentContext, service: Auth) -> JSONResponse:
+    data = MeResponse.model_validate(await service.describe(context))
     return JSONResponse(data.model_dump(mode="json"), headers=NO_STORE)

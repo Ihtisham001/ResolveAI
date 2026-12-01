@@ -41,7 +41,7 @@ from app.core.client_ip import parse_ip
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.ids import uuid7
-from app.core.tenancy import bind_tenant
+from app.core.tenancy import TenantContext, bind_tenant
 from app.modules.audit.models import AuditLog
 from app.modules.auth.errors import (
     InvalidCredentialsError,
@@ -69,17 +69,6 @@ MAX_USER_AGENT_LENGTH = 512
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
-
-
-@dataclass(frozen=True)
-class Principal:
-    """An authenticated caller. The organisation always comes from the verified token."""
-
-    user_id: uuid.UUID
-    organization_id: uuid.UUID
-    role: str
-    session_id: uuid.UUID
-    permissions_version: int
 
 
 @dataclass(frozen=True)
@@ -470,12 +459,14 @@ class AuthService:
 
     # -------------------------------------------------------------------- access tokens
 
-    async def authenticate_access_token(self, token: str) -> "Principal":
+    async def authenticate_access_token(self, token: str) -> TenantContext:
         """Verify an access token AND that its session, user and permissions are still current.
 
         A syntactically valid token is not enough: the session must exist and be neither revoked
         nor expired, the user must be active, and ``pv``/role must match the database. So logout,
         deactivation and role changes take effect immediately, not after 15 minutes.
+
+        The returned context carries the role's permission keys, read in the same transaction.
         """
         try:
             claims = self._tokens.verify(token)
@@ -492,9 +483,15 @@ class AuthService:
                     .where(User.id == claims.user_id, AuthSession.id == claims.session_id)
                 )
             ).first()
-        if row is None:
-            raise NotAuthenticatedError()
-        user, role_key, auth_session = row
+            if row is None:
+                raise NotAuthenticatedError()
+            user, role_key, auth_session = row
+            permission_rows = await session.execute(
+                select(Permission.key)
+                .join(role_permissions, role_permissions.c.permission_id == Permission.id)
+                .where(role_permissions.c.role_id == user.role_id)
+            )
+            permissions = frozenset(permission_rows.scalars().all())
         if (
             user.status != "active"
             or user.permissions_version != claims.permissions_version
@@ -503,34 +500,21 @@ class AuthService:
             or auth_session.expires_at <= now
         ):
             raise NotAuthenticatedError()
-        return Principal(
-            user_id=user.id,
+        return TenantContext(
             organization_id=user.organization_id,
+            user_id=user.id,
             role=role_key,
             session_id=auth_session.id,
             permissions_version=user.permissions_version,
+            permissions=permissions,
         )
 
-    async def describe(self, principal: "Principal") -> dict[str, Any]:
+    async def describe(self, principal: TenantContext) -> dict[str, Any]:
         """Data for GET /auth/me: user, organisation, role and permission keys."""
         async with self._db.sessionmaker() as session:
             bind_tenant(session, principal.organization_id)
             user = await session.get(User, principal.user_id)
             organization = await session.get(Organization, principal.organization_id)
-            permissions = (
-                (
-                    await session.execute(
-                        select(Permission.key)
-                        .join(role_permissions, role_permissions.c.permission_id == Permission.id)
-                        .where(
-                            role_permissions.c.role_id == User.role_id, User.id == principal.user_id
-                        )
-                        .order_by(Permission.key)
-                    )
-                )
-                .scalars()
-                .all()
-            )
         if user is None or organization is None:
             raise NotAuthenticatedError()
         return {
@@ -545,7 +529,7 @@ class AuthService:
                 "slug": organization.slug,
                 "name": organization.name,
             },
-            "permissions": list(permissions),
+            "permissions": sorted(principal.permissions),
             "session_id": principal.session_id,
         }
 

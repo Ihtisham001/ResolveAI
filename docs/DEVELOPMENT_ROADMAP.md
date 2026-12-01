@@ -23,7 +23,7 @@ Legend: 🔵 core · 🟣 enhancement
 - ✅ P2-T1 Schema: organizations, users, roles, permissions, role_permissions, auth_sessions, invitations, customers, audit_logs + RLS policies + seed permissions.
 - ✅ P2-T2 Password hashing, JWT, refresh rotation, login throttling.
 - ✅ P2-T3 Endpoints: org signup, customer register, login/refresh/logout/me.
-- P2-T4 Permission dependency + tenant context + scoped repository base.
+- ✅ P2-T4 Permission dependency + tenant context + scoped repository base.
 - P2-T5 Invitations + user management.
 - P2-T6 **Isolation & permission test harness** (reused by every later phase).
 - P2-T7 Frontend: auth pages, session handling, route guards, app shell.
