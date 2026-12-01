@@ -56,7 +56,8 @@ def configure_logging(settings: Settings) -> None:
     # Uvicorn's access log duplicates our request log (which includes the request ID).
     logging.getLogger("uvicorn.access").handlers.clear()
     logging.getLogger("uvicorn.access").propagate = False
-    for name in ("uvicorn", "uvicorn.error"):
+    # Route uvicorn's and ARQ's own handlers through ours (otherwise each line is printed twice).
+    for name in ("uvicorn", "uvicorn.error", "arq"):
         logging.getLogger(name).handlers.clear()
         logging.getLogger(name).propagate = True
 

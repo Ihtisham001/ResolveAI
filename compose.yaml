@@ -1,0 +1,98 @@
+# ResolveAI local development stack.
+#   cp .env.example .env   (set passwords)   then   docker compose up -d --build
+# All ports bind to 127.0.0.1 only. Nothing is exposed to the local network.
+# The local LLM (Ollama) runs natively on the host, not here (see docs/DEPLOYMENT_STRATEGY.md).
+
+name: resolveai
+
+x-backend: &backend
+  build:
+    context: ./backend
+    target: dev
+  image: resolveai-backend:dev
+  environment:
+    RESOLVEAI_ENVIRONMENT: local
+    RESOLVEAI_LOG_LEVEL: ${RESOLVEAI_LOG_LEVEL:-INFO}
+    RESOLVEAI_LOG_JSON: ${RESOLVEAI_LOG_JSON:-false}
+    RESOLVEAI_REDIS_URL: redis://redis:6379/0
+    # Bind-mounted source on macOS does not deliver file events reliably; poll instead.
+    WATCHFILES_FORCE_POLLING: "true"
+  volumes:
+    - ./backend/app:/app/app
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      # Require passwords for ALL TCP connections, including loopback inside the container.
+      # (The image default trusts 127.0.0.1.) The Unix socket stays trusted for init/healthcheck.
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=trust"
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env (copy .env.example)}
+      RESOLVEAI_DB_OWNER_PASSWORD: ${RESOLVEAI_DB_OWNER_PASSWORD:?Set RESOLVEAI_DB_OWNER_PASSWORD in .env}
+      RESOLVEAI_DB_APP_PASSWORD: ${RESOLVEAI_DB_APP_PASSWORD:?Set RESOLVEAI_DB_APP_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${RESOLVEAI_DB_PORT:-5442}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Healthy only once the init script has created the application database.
+      test: ["CMD-SHELL", "pg_isready -U postgres -d resolveai"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.8-alpine
+    # Development queue: no persistence needed (jobs are re-created from DB state).
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${RESOLVEAI_REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+    ports:
+      - "127.0.0.1:${RESOLVEAI_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status != 200)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    <<: *backend
+    command: ["arq", "--watch", "app", "app.worker.settings.WorkerSettings"]
+    healthcheck:
+      test: ["CMD", "arq", "--check", "app.worker.settings.WorkerSettings"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+
+  mailpit:
+    # Catches outgoing email (e.g. invitations) locally. Web UI on the UI port. Dev only.
+    image: axllent/mailpit:v1.34
+    ports:
+      - "127.0.0.1:${RESOLVEAI_MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${RESOLVEAI_MAILPIT_SMTP_PORT:-1025}:1025"
+    restart: unless-stopped
+
+volumes:
+  db_data:

@@ -151,9 +151,19 @@ Each folder's README describes what it will contain and which roadmap task creat
 
 ## Getting started
 
-The project is in early development. What runs today is the **backend skeleton** (health endpoint,
-logging, error handling). See [backend/README.md](backend/README.md) to run it and its tests.
-Full setup with Docker Compose arrives in P1-T3.
+The project is in early development. What runs today is the **local infrastructure** (PostgreSQL +
+pgvector, Redis, API, background worker, Mailpit) and the **backend skeleton** (health endpoint,
+logging, error handling). There are no product features yet.
+
+Requires Docker (Docker Desktop on macOS/Windows).
+
+```bash
+cp .env.example .env                 # set the passwords (e.g. openssl rand -hex 24)
+docker compose up -d --build --wait  # start the stack
+infra/scripts/check-stack.sh         # verify it
+```
+
+Details: [infra/README.md](infra/README.md) · backend development without Docker: [backend/README.md](backend/README.md).
 
 ## Changelog
 

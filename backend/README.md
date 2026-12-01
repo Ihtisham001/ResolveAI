@@ -2,8 +2,9 @@
 
 FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 
-> **Status:** skeleton (P1-T2). The app starts, serves `/health`, and has structured logging, request
-> IDs and standard error responses. **No business features, database or authentication yet.**
+> **Status:** skeleton (P1-T2, P1-T3). The app starts, serves `/health`, and has structured logging,
+> request IDs and standard error responses. A background worker (ARQ) runs a diagnostic `ping` job.
+> **No business features, database access or authentication yet.**
 
 ## What exists now
 
@@ -15,8 +16,14 @@ FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 | Request context | `app/core/middleware.py` | `X-Request-ID` accepted if safe (`[A-Za-z0-9._-]{1,64}`), otherwise generated; one log line per request |
 | Errors | `app/core/errors.py` | RFC 9457 `application/problem+json`; generic 500s with no internal details |
 | Liveness | `app/modules/health/router.py` | `GET /health` |
+| Worker | `app/worker/settings.py` | ARQ worker; diagnostic `ping` job; health via `arq --check` |
+| Container image | `Dockerfile`, `.dockerignore` | `dev` target, non-root user, uv-locked dependencies |
 
-## Run locally
+## Run with Docker (recommended)
+
+From the repo root: `docker compose up -d --build --wait`. See [infra/README.md](../infra/README.md).
+
+## Run locally without Docker
 
 Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 automatically if needed).
 

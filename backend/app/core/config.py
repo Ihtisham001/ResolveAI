@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_json: bool = False
     api_v1_prefix: str = "/api/v1"
+    # Job queue broker. Inside Docker Compose this is redis://redis:6379/0 (set in compose.yaml).
+    redis_url: str = "redis://localhost:6379/0"
     # RFC 9457 "type" URIs resolve to the documented error catalogue (a location we control).
     problem_type_base_url: str = (
         "https://github.com/Ihtisham001/ResolveAI/blob/main/docs/API_DESIGN.md#"
