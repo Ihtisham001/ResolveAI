@@ -230,7 +230,7 @@ pre-aggregated daily table so detectors run quickly and reproducibly.
 | pnpm | Fast, disk-efficient JS package manager. | npm |
 | TanStack Query, react-hook-form, zod | Standard shadcn/Next ecosystem pieces. | Hand-rolled |
 | Vitest + Testing Library | Frontend component tests (Playwright covers E2E only). | Jest |
-| Mailpit (dev only, Docker) | Catch invitation emails locally, no SMTP account. | Log the link to console |
+| Mailpit (dev only, Docker) | Catch invitation emails locally, no SMTP account. | Without SMTP the admin gets the link once in the API response; links are never logged *(changed in P2-T5, approved 2026-12-02)* |
 | MLflow? **No.** | Model registry = `ml_models` table + versioned artifacts + JSON metrics. Simpler and sufficient. | MLflow if experiments grow |
 
 ## 8. Deployment architecture

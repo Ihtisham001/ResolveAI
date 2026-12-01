@@ -23,6 +23,8 @@ from fastapi import Depends, Header, Request
 from fastapi.params import Depends as DependsParam
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.client_ip import client_ip
+from app.core.config import Settings, get_settings
 from app.core.database import DbSession
 from app.core.tenancy import TenantContext, bind_tenant
 from app.modules.auth.errors import (
@@ -32,6 +34,8 @@ from app.modules.auth.errors import (
 )
 from app.modules.auth.permissions import PERMISSIONS
 from app.modules.auth.service import AuthService
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 def get_auth_service(request: Request) -> AuthService:
@@ -54,6 +58,14 @@ async def current_context(
 
 
 CurrentContext = Annotated[TenantContext, Depends(current_context)]
+
+
+def request_client_ip(request: Request, settings: SettingsDep) -> str | None:
+    """Client address, trusting X-Forwarded-For only from RESOLVEAI_TRUSTED_PROXIES."""
+    return client_ip(request, settings.trusted_proxy_networks)
+
+
+ClientIp = Annotated[str | None, Depends(request_client_ip)]
 
 
 def require(*permissions: str) -> DependsParam:
@@ -90,10 +102,13 @@ TenantDb = Annotated[AsyncSession, Depends(get_tenant_session)]
 
 __all__ = [
     "Auth",
+    "ClientIp",
     "CurrentContext",
+    "SettingsDep",
     "TenantDb",
     "current_context",
     "get_auth_service",
     "get_tenant_session",
+    "request_client_ip",
     "require",
 ]

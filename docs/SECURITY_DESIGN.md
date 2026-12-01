@@ -106,6 +106,39 @@ Endpoints under `/api/v1/auth` (API_DESIGN.md §2): `POST /organizations`, `POST
   the endpoint answers 404.
 - **Audit events (new):** `organization_created`, `customer_registered`.
 
+### 2.3 Implementation notes (P2-T5: invitations and user management)
+
+Admin endpoints (`users.manage`): `GET /users`, `PATCH /users/{id}`, `GET /roles`,
+`POST /invitations`, `GET /invitations`, `DELETE /invitations/{id}`. Public:
+`POST /auth/invitations/accept`. Code: `backend/app/modules/users/`, `backend/app/modules/auth/invitations.py`,
+`backend/app/core/mailer.py`.
+
+- **Invitation tokens:** 256-bit (`secrets.token_urlsafe(32)`), only the SHA-256 stored, 72 h
+  (`RESOLVEAI_INVITATION_TTL_SECONDS`), single use, for staff roles (agent, admin) only. The
+  account email is the invited one and cannot be changed at acceptance. Inviting the same email
+  again deletes its pending invitation, so only the newest link works. Revoking deletes the row.
+- **Delivery** *(approved 2026-12-02; replaces "log the link to console")*: email over SMTP when
+  `RESOLVEAI_SMTP_HOST` is set (Mailpit locally). The creating admin also receives the link
+  **once** in the `POST /invitations` response (`Cache-Control: no-store`), so invitations work on
+  the hosted demo without an SMTP service. The link is never logged, stored or audited. It uses
+  a URL fragment (`/invitations/accept#token=…`) so the token is not sent to the web server or in
+  `Referer` headers. The email is sent only after the invitation is committed; a mail failure is
+  logged without recipient or body and reported as `email_sent: false`.
+- **Acceptance:** pre-auth resolver → bound organisation → policy check and Argon2 hashing outside
+  any transaction → one transaction that locks the invitation (`FOR UPDATE`), re-checks it,
+  creates the user, marks it accepted, opens a session and audits. Concurrent acceptances of one
+  link create exactly one account. Unknown, expired, revoked, used and malformed links all get the
+  same `400 invalid-invitation`. The endpoint has the auth rate limit (10/min/IP).
+- **User management:** staff only (customers are not listed or changed here). An admin cannot
+  change their own role or status (403). The organisation always keeps at least one active admin:
+  every change locks all active admin rows, then the target, in a fixed order, so concurrent
+  mutual demotions cannot both succeed (409). Every role/status change bumps
+  `permissions_version`; deactivation also revokes all sessions in the same transaction. Access
+  tokens stop working immediately because P2-T4 checks session, status, role and `pv` per request.
+- **Audit events (new):** `user_invited` (role, replaced count), `invitation_accepted`,
+  `invitation_revoked`, `role_changed` (old/new role), `user_deactivated` (sessions revoked),
+  `user_reactivated`. No tokens or emails in metadata.
+
 ## 3. Authorisation (RBAC)
 
 - Permission strings (`resource.action[.scope]`), roles = permission sets, checked by a FastAPI dependency: `Depends(require("tickets.assign"))`.

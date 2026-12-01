@@ -56,6 +56,22 @@ def urls() -> StackUrls:
     return found
 
 
+@dataclass(frozen=True)
+class Mailpit:
+    smtp_port: int
+    api_url: str
+
+
+@pytest.fixture(scope="session")
+def mailpit() -> Mailpit:
+    """The stack's Mailpit: send over SMTP, read what arrived through its HTTP API."""
+    names = ("RESOLVEAI_TEST_SMTP_PORT", "RESOLVEAI_TEST_MAILPIT_URL")
+    missing = [name for name in names if not os.environ.get(name)]
+    if missing:
+        _missing_integration(f"{', '.join(missing)} not set: run infra/scripts/test-backend.sh")
+    return Mailpit(int(os.environ[names[0]]), os.environ[names[1]].rstrip("/"))
+
+
 @pytest.fixture(autouse=True)
 def _integration_environment(urls: StackUrls) -> None:
     """Every test in this package requires the stack (skips or fails clearly otherwise)."""

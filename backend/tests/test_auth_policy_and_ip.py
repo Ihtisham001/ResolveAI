@@ -132,7 +132,11 @@ def test_trusted_proxies_setting_is_validated() -> None:
     ],
 )
 def test_cookie_secure_defaults(environment: str, explicit: bool | None, expected: bool) -> None:
-    extra = {"database_url": "postgresql+psycopg://u:p@h/d"} if environment == "production" else {}
+    extra = (
+        {"database_url": "postgresql+psycopg://u:p@h/d", "public_app_url": "https://app.test"}
+        if environment == "production"
+        else {}
+    )
     settings = auth_settings(environment=environment, refresh_cookie_secure=explicit, **extra)
     assert settings.cookie_secure is expected
 
@@ -142,6 +146,7 @@ def test_production_refuses_an_insecure_cookie() -> None:
         auth_settings(
             environment="production",
             database_url="postgresql+psycopg://u:p@h/d",
+            public_app_url="https://app.test",
             refresh_cookie_secure=False,
         )
 

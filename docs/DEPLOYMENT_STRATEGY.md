@@ -55,6 +55,7 @@ graph LR
 | API | **Render Free web service** | Spins down after 15 min without traffic; 750 free instance-hours/month per workspace; may restart any time; free background workers are not offered; free Postgres expires after 30 days (we use Neon instead) | Cold start (tens of seconds). Jobs run in-process (`inline`). RAM is small (verify: 512 MB), so no torch on this host. |
 | Scheduled jobs | **GitHub Actions** cron | Free for public repositories (verify current minute policy for private repos) | Nightly BI + 15-min SLA sweep call a secret-protected internal endpoint. |
 | Redis | *Not used in `lite`* (optional **Upstash Free**: 500K commands/month, 256 MB, 1 database) | An idle polling worker can consume a large share of 500K commands/month | `lite` uses in-memory rate limiting + inline jobs. Upstash stays optional. |
+| Email | No SMTP service on the free plan | — | `RESOLVEAI_SMTP_HOST` stays unset: invitation links are shown once to the inviting admin to share (P2-T5). Any SMTP provider can be configured later without code changes. |
 | Attachments | Local disk is ephemeral on Render | — | `lite` disables uploads or caps them to the demo; S3-compatible storage optional (open decision D-07). |
 
 ### Hugging Face Spaces: **not relied on**

@@ -3,8 +3,8 @@
 FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 
 > **Status:** foundation (P1-T2 to P1-T4), identity schema (P2-T1), authentication core (P2-T2)
-> auth endpoints (P2-T3), and permission/tenant-context dependencies with a scoped repository base
-> (P2-T4). There are no ticket features yet.
+> auth endpoints (P2-T3), permission/tenant-context dependencies with a scoped repository base
+> (P2-T4), and invitations and user management (P2-T5). There are no ticket features yet.
 
 ## What exists now
 
@@ -26,6 +26,7 @@ FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 | IDs | `app/core/ids.py` | `uuid7()`: time-ordered random UUIDv7 primary keys |
 | Authentication core (P2-T2) | `app/modules/auth/{passwords,tokens,throttle,service}.py` | Argon2id, HS256 access JWT, refresh rotation with reuse detection, login throttling |
 | Permissions and tenant context (P2-T4) | `app/modules/auth/{dependencies,permissions}.py`, `app/core/repository.py`, `TenantContext` in `app/core/tenancy.py` | `require()`, `CurrentContext`, `TenantDb`, `TenantRepository`; see below |
+| Invitations and user management (P2-T5) | `app/modules/users/{router,service,repository,schemas}.py`, `app/modules/auth/invitations.py`, `app/core/{mailer,pagination}.py` | see below |
 | Auth endpoints (P2-T3) | `app/modules/auth/{router,registration,schemas,password_policy,rate_limit}.py`, `app/core/client_ip.py` | signup, register, login, refresh, logout, me; see below |
 
 ## Run with Docker (recommended)
@@ -217,6 +218,33 @@ Rules:
   invisible resource is **404**, not 403 (API_DESIGN.md).
 - Repositories never check permissions; routers never touch the ORM.
 - Use `context.has("tickets.read.all")` in services to choose between "all" and "own" scopes.
+
+## Invitations and user management (P2-T5)
+
+Admin endpoints under `/api/v1` require `users.manage`. Security reasoning:
+[SECURITY_DESIGN.md §2.3](../docs/SECURITY_DESIGN.md).
+
+| Method | Path | Result |
+|---|---|---|
+| POST | `/invitations` `{email, role: agent\|admin}` | 201: invitation + `accept_url` (shown once) + `email_sent`; 409 if the email is already a user |
+| GET | `/invitations?limit&cursor` | invitations with `status` pending / expired / accepted |
+| DELETE | `/invitations/{id}` | 204; 409 if already accepted |
+| POST | `/auth/invitations/accept` `{token, password, full_name}` (public) | 201: account created and logged in (tokens + refresh cookie); 400 `invalid-invitation` |
+| GET | `/users?role&status&limit&cursor` | staff (agents, admins) |
+| PATCH | `/users/{id}` `{role?, status?}` | 200; 403 on yourself; 409 if it would leave no active admin; 404 for customers / other orgs |
+| GET | `/roles` | roles with permission keys |
+
+Lists use cursor pagination: `{items, next_cursor}`; pass `cursor=next_cursor` for the next page.
+
+| Setting (`RESOLVEAI_…`) | Default | Notes |
+|---|---|---|
+| `PUBLIC_APP_URL` | `http://localhost:3000` | base of invitation links; https required in production |
+| `INVITATION_TTL_SECONDS` | 259200 (72 h) | 1 h – 30 days |
+| `SMTP_HOST` / `SMTP_PORT` | none / 1025 | no host = email disabled (link shown to the admin once). Compose sets `mailpit` |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_STARTTLS` | none / none / false | for a real SMTP provider |
+| `MAIL_FROM` | `ResolveAI <no-reply@resolveai.localhost>` | |
+
+Locally every invitation email lands in Mailpit: <http://localhost:8025>.
 
 ## Migrations (Alembic)
 

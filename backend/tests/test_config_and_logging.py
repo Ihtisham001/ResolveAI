@@ -15,6 +15,7 @@ def test_settings_read_prefixed_environment_variables(monkeypatch: pytest.Monkey
     monkeypatch.setenv("RESOLVEAI_LOG_LEVEL", "WARNING")
     monkeypatch.setenv("RESOLVEAI_DATABASE_URL", "postgresql+psycopg://u:p@db:5432/resolveai")
     monkeypatch.setenv("RESOLVEAI_JWT_SECRET", secrets.token_hex(32))  # required in production
+    monkeypatch.setenv("RESOLVEAI_PUBLIC_APP_URL", "https://app.test")  # https in production
 
     settings = Settings(_env_file=None)
 
@@ -42,6 +43,7 @@ def test_api_docs_disabled_in_production(client_factory: Callable[..., TestClien
         environment=Environment.PRODUCTION,
         database_url="postgresql+psycopg://u:p@127.0.0.1:1/unused",  # required in production
         jwt_secret=secrets.token_hex(32),  # required in production
+        public_app_url="https://app.test",  # https in production
     )
 
     assert client.get("/docs").status_code == 404

@@ -152,10 +152,15 @@ expect_eq "GET /health/ready -> 200 (database ok, redis ok)" \
 # (database + JWT secret); it would be 503 otherwise.
 expect_eq "GET /api/v1/auth/me without token -> 401 problem+json (auth configured)" \
   "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$api/api/v1/auth/me")" "401 application/problem+json"
+expect_eq "GET /api/v1/users without token -> 401 (admin endpoints protected)" \
+  "$(curl -s -o /dev/null -w '%{http_code}' "$api/api/v1/users")" "401"
 
 echo "== Mailpit"
 expect_eq "Mailpit UI reachable" \
   "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${RESOLVEAI_MAILPIT_UI_PORT:-8025}/")" "200"
+# Invitations (P2-T5): the API container sends mail to Mailpit's SMTP port.
+expect_eq "api reaches Mailpit SMTP (invitation email)" \
+  "$(docker compose exec -T api python -c 'import smtplib; s=smtplib.SMTP("mailpit", 1025, timeout=5); print(s.noop()[0]); s.quit()' 2>/dev/null | tr -d '\r')" "250"
 
 echo
 total=$(( passes + fails ))

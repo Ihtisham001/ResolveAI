@@ -401,14 +401,7 @@ class AuthService:
         now = self._clock()
         async with self._db.sessionmaker() as session:
             bind_tenant(session, organization_id)
-            revoked = (
-                await session.execute(
-                    update(AuthSession)
-                    .where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
-                    .values(revoked_at=now)
-                    .returning(AuthSession.id)
-                )
-            ).all()
+            revoked = await self.revoke_user_sessions(session, user_id, now=now)
             _audit(
                 session,
                 action="sessions_revoked",
@@ -418,10 +411,23 @@ class AuthService:
                 entity_id=user_id,
                 now=now,
                 reason=reason,
-                count=len(revoked),
+                count=revoked,
             )
             await session.commit()
-        return len(revoked)
+        return revoked
+
+    @staticmethod
+    async def revoke_user_sessions(
+        session: AsyncSession, user_id: uuid.UUID, *, now: datetime
+    ) -> int:
+        """Revoke a user's active sessions inside the caller's (tenant-bound) transaction."""
+        revoked = await session.execute(
+            update(AuthSession)
+            .where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
+            .values(revoked_at=now)
+            .returning(AuthSession.id)
+        )
+        return len(revoked.all())
 
     # ----------------------------------------------------------------- new sessions / hashing
 
