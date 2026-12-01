@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Authentication core (P2-T2, `backend/app/modules/auth/`): Argon2id password hashing (pwdlib +
+  argon2-cffi, OWASP floor enforced, rehash on login), HS256 access JWTs with strict claim
+  validation (PyJWT), opaque refresh tokens stored as SHA-256 with rotation, row locking and
+  family-wide revocation on reuse, 7-day sliding / 30-day absolute session lifetime, logout and
+  revoke-all primitives, and security audit events. No HTTP endpoints yet (P2-T3).
+- Login throttling (P2-T2): per-account and per-IP failure counters in Redis (HMAC-keyed),
+  exponential backoff capped at 15 minutes, identical behaviour for unknown accounts, and an
+  in-memory fallback when Redis is unavailable.
+- New settings: `RESOLVEAI_JWT_SECRET` (required in production) and the auth/throttling settings
+  listed in `backend/README.md`.
 - Identity and tenancy schema (P2-T1, migration `0002`): `organizations`, `permissions`, `roles`,
   `role_permissions`, `users`, `customers`, `auth_sessions`, `invitations`, `audit_logs`, with
   ORM models and UUIDv7 keys (`app/core/ids.py`).
@@ -69,6 +79,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   privileges, password authentication, pgvector, Redis, the queue round trip, the API and Mailpit.
   (Originally reported as 25 in error; corrected in P1-T4.)
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
+
+### Changed
+- Backend lint: S105/S106 (hard-coded password heuristics) are ignored in `tests/`, which use
+  fake passwords by design (P2-T2).
 
 ### Security
 - Database errors no longer put data values into logs (P1-T4, found in PR #4 review). The engine
