@@ -1,0 +1,88 @@
+# ResolveAI — Zero-Cost Development & Deployment Strategy
+
+> Status: **Phase 0 — approved 2026-12-01**  ·  Phase 0 deliverable 12
+> Free-tier facts were checked on **2026-12-01** (sources at the end). Free tiers change often, so this is re-verified in Phase 13 before deploying.
+
+## 1. Core principle: two runtime profiles
+
+| Profile | Where | What runs | Purpose |
+|---|---|---|---|
+| **`full`** | Your machine via Docker Compose (+ native Ollama) | Everything: API, worker, Redis, Postgres+pgvector, transformer sentiment, sentence embeddings, local LLM RAG | Development, evaluation, screenshots, recorded demo video |
+| **`lite`** | Free hosting | API + in-process jobs, Postgres (Neon), sklearn classifier + sentiment baseline, ONNX/precomputed embeddings, RAG in passages-only mode unless an LLM endpoint is configured | Public clickable demo for recruiters |
+
+The difference is **configuration only** (`APP_PROFILE`, `JOB_BACKEND=arq|inline`,
+`LLM_PROVIDER=ollama|openai_compatible|none`, `SENTIMENT_MODEL=…`). The UI shows exactly which
+capabilities are active (e.g. "AI drafts disabled on the public demo, run locally for full RAG").
+This is the honest way to meet the ₹0 rule, because **no free host offers enough RAM/CPU to run a local LLM.**
+
+## 2. Local development (₹0)
+
+`docker-compose.yml` services:
+
+| Service | Image | Notes |
+|---|---|---|
+| `db` | `pgvector/pgvector:pg17` | Volume-persisted; init script creates app role (non-owner) + extensions |
+| `redis` | `redis:7-alpine` | Queue + rate limiting |
+| `api` | built from `backend/Dockerfile` | `uvicorn --reload` in dev |
+| `worker` | same image | `arq app.worker.WorkerSettings` |
+| `frontend` | built from `frontend/Dockerfile` | `next dev` |
+| `mailpit` | `axllent/mailpit` | Dev-only email catcher (invites/password reset) |
+
+**Ollama runs natively on the host, not in Docker**, on macOS because Docker containers on Mac cannot
+use the Apple GPU (Metal). The worker reaches it at `http://host.docker.internal:11434`.
+On Linux with a GPU, an `ollama` compose service can be enabled via a profile.
+
+ML training runs locally (`uv run python -m ml.train_classifier …`); artifacts go to `models/`.
+
+## 3. Hosted demo architecture (recommended)
+
+```mermaid
+graph LR
+  U[Visitor] --> V[Vercel Hobby<br/>Next.js + /api rewrite]
+  V --> R[Render free web service<br/>FastAPI api, JOB_BACKEND=inline]
+  R --> N[(Neon free<br/>Postgres 17 + pgvector)]
+  GH[GitHub Actions cron] -->|POST /internal/cron/* with secret| R
+  R -.optional.-> L[OpenAI-compatible free LLM endpoint<br/>user-supplied key, off by default]
+```
+
+| Component | Service | Verified free-tier facts (2026-12-01) | Consequence |
+|---|---|---|---|
+| Frontend | **Vercel Hobby** | Free; **personal, non-commercial use only**; functions up to 300 s; account may be paused if limits are exceeded | Fine for a portfolio demo. Only the frontend and the API proxy rewrite run here. |
+| Database | **Neon Free** | 1 GB storage per project; 100 CU-hours compute per project per month; scales to zero after 5 min idle; pgvector supported; no overage billing (writes fail at cap) | Keep the demo dataset ≤ ~20k tickets; first query after idle has a cold-start delay. |
+| API | **Render Free web service** | Spins down after 15 min without traffic; 750 free instance-hours/month per workspace; may restart any time; free background workers are not offered; free Postgres expires after 30 days (we use Neon instead) | Cold start (tens of seconds). Jobs run in-process (`inline`). RAM is small (verify: 512 MB), so no torch on this host. |
+| Scheduled jobs | **GitHub Actions** cron | Free for public repositories (verify current minute policy for private repos) | Nightly BI + 15-min SLA sweep call a secret-protected internal endpoint. |
+| Redis | *Not used in `lite`* (optional **Upstash Free**: 500K commands/month, 256 MB, 1 database) | An idle polling worker can consume a large share of 500K commands/month | `lite` uses in-memory rate limiting + inline jobs. Upstash stays optional. |
+| Attachments | Local disk is ephemeral on Render | — | `lite` disables uploads or caps them to the demo; S3-compatible storage optional (open decision D-07). |
+
+### Hugging Face Spaces: **not relied on**
+Hugging Face's own current docs state that creating a *new* Space running compute (Gradio or Docker)
+now requires a paid plan, while Static Spaces stay free. Community threads disagree, so this is
+unclear, and ResolveAI must not depend on it. *Possible use:* hosting a static model card / evaluation report.
+
+### Other options considered
+| Option | Why not default |
+|---|---|
+| Oracle Cloud Always Free (ARM VM, generous RAM) | Could run the **full** profile incl. a small LLM, but sign-up requires card verification and capacity is often unavailable. Documented as an optional "full hosted" path. |
+| Koyeb / Fly.io / Railway free | Free offerings have changed repeatedly or require cards; re-check in Phase 13. |
+| Supabase free (Postgres + pgvector + 1 GB storage) | A valid alternative to Neon (+ file storage for attachments). Free projects pause after inactivity. Decide in Phase 13. |
+
+## 4. CI/CD (GitHub Actions)
+
+- `ci.yml` on PR/push: backend lint (ruff) + types (mypy) + pytest against a `pgvector/pgvector:pg17` service container; frontend lint + typecheck + Vitest; Playwright E2E against docker compose (on `main` + nightly); gitleaks; dependency audit.
+- `ml-regression.yml`: loads the committed small eval fixture + released model artifact and asserts the metric floor.
+- `deploy.yml` (Phase 13): Vercel and Render deploy from `main` via their Git integrations (free); Alembic migrations run as a release step with the owner role.
+- `cron.yml`: scheduled calls (SLA sweep, nightly aggregation/insights).
+
+## 5. Cost guardrails
+
+- No credit card is entered anywhere. If a provider requires one, it is not used.
+- External LLM disabled unless explicitly configured, and only free tiers are documented.
+- Neon storage monitored by a `/health/ready` field; demo reseed script truncates to the cap.
+- Public demo resets nightly (demo data re-seeded), which also limits abuse.
+
+## Sources (checked 2026-12-01)
+- Neon plans/limits: https://neon.com/docs/introduction/plans , https://neon.com/faqs/free-plan-limits-and-quotas
+- Render free tier: https://render.com/docs/free
+- Vercel Hobby & fair use: https://vercel.com/docs/plans/hobby , https://vercel.com/docs/limits/fair-use-guidelines
+- Upstash Redis pricing: https://upstash.com/pricing/redis , https://upstash.com/docs/redis/overall/billing
+- Hugging Face Spaces: https://huggingface.co/docs/hub/spaces-overview , https://huggingface.co/docs/hub/spaces-gpus

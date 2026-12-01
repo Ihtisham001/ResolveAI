@@ -1,0 +1,65 @@
+# ---- Secrets & environment (never commit) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials*.json
+.claude/settings.local.json
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+dist/
+build/
+.ipynb_checkpoints/
+
+# ---- Node / Next.js ----
+node_modules/
+.next/
+out/
+.pnpm-store/
+npm-debug.log*
+pnpm-debug.log*
+*.tsbuildinfo
+.vercel/
+
+# ---- Testing ----
+playwright-report/
+test-results/
+blob-report/
+
+# ---- Data, models & uploads (large or licence-restricted; fetched by scripts) ----
+data/
+ml/data/raw/
+ml/data/processed/
+models/
+*.joblib
+*.onnx
+*.safetensors
+*.bin
+uploads/
+
+# ---- Logs ----
+*.log
+logs/

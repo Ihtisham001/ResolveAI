@@ -1,0 +1,294 @@
+# ResolveAI — Database Design
+
+> Status: **Phase 0 — approved 2026-12-01**  ·  Phase 0 deliverable 6
+> Target: PostgreSQL 17 (Neon and the `pgvector/pgvector:pg17` Docker image both support it) + `pgvector`, `citext`, `pg_trgm`.
+
+---
+
+## 1. Design conventions
+
+| Convention | Decision | Why |
+|---|---|---|
+| Primary keys | `uuid` (UUIDv7 generated in Python) | Non-enumerable in URLs; v7 is time-ordered, so B-tree inserts stay index-friendly. Human-facing IDs are separate (`tickets.reference`). |
+| Tenancy | `organization_id uuid NOT NULL` on every tenant-owned table | Shared-schema multi-tenancy (see §5). |
+| Cross-table tenant safety | **Composite foreign keys** `(organization_id, x_id) → parent(organization_id, id)` | The database itself makes it impossible for a ticket in org A to reference a customer in org B. |
+| Enums | `text` + `CHECK` constraints (not PG `ENUM`) | Easier Alembic migrations when values change. |
+| Timestamps | `timestamptz`, UTC, `created_at` / `updated_at` | Timezone-correct analytics. |
+| Soft delete | Only where business needs it (`users.status`, `articles.status`). Tickets are never hard-deleted by users. | Audit integrity. |
+| Naming | `snake_case`, plural tables, FK `<entity>_id` | Consistency. |
+| Money/PII | No payment data stored at all. | Scope + security. |
+
+## 2. Entity-relationship diagram
+
+```mermaid
+erDiagram
+  organizations ||--o{ users : has
+  organizations ||--o{ customers : has
+  organizations ||--o{ roles : "defines (custom)"
+  roles ||--o{ role_permissions : grants
+  permissions ||--o{ role_permissions : in
+  roles ||--o{ users : assigned
+  users ||--o{ auth_sessions : has
+  organizations ||--o{ invitations : issues
+  users |o--o| customers : "portal login of"
+  users ||--o| agent_profiles : "agent settings"
+  agent_profiles ||--o{ agent_skills : has
+  ticket_categories ||--o{ agent_skills : covers
+
+  organizations ||--|| ticket_sequences : numbering
+  organizations ||--o{ ticket_categories : has
+  customers ||--o{ tickets : raises
+  users ||--o{ tickets : "assigned to"
+  ticket_categories ||--o{ tickets : classifies
+  sla_policies ||--o{ tickets : governs
+  tickets ||--o{ ticket_messages : contains
+  tickets ||--o{ ticket_events : history
+  tickets ||--o{ attachments : has
+  ticket_messages ||--o{ attachments : carries
+  tickets ||--o{ ticket_ai_analyses : analysed_by
+  ml_models ||--o{ ticket_ai_analyses : produced
+  tickets ||--o| ticket_embeddings : embedded
+  tickets ||--o{ ticket_links : "source/target"
+  tickets ||--o| customer_feedback : rated
+  tickets ||--o{ ai_response_suggestions : drafts
+  ai_response_suggestions |o--o{ ticket_messages : "sent as"
+
+  organizations ||--o{ knowledge_articles : owns
+  knowledge_articles ||--o{ knowledge_chunks : "split into"
+
+  organizations ||--o{ sla_policies : configures
+  organizations ||--o{ priority_rules : configures
+  organizations ||--o{ notifications : has
+  users ||--o{ notifications : receives
+  organizations ||--o{ audit_logs : records
+  organizations ||--o{ import_jobs : runs
+  import_jobs ||--o{ import_row_errors : reports
+  organizations ||--o{ daily_ticket_metrics : aggregates
+  organizations ||--o{ business_insights : surfaces
+```
+
+## 3. Tables
+
+Legend: **PK**, **FK**, **UQ** unique, **IX** index, **CK** check. Every tenant table also has
+`UQ (organization_id, id)` to serve as a composite-FK target.
+
+### 3.1 Identity & tenancy
+
+**organizations**: the tenant
+- `id` PK · `name` · `slug citext` **UQ** (`^[a-z0-9-]{3,40}$`) · `timezone` (default `UTC`)
+- `settings jsonb` (reopen_window_days, ai_confidence_threshold, duplicate_threshold, auto_assign_enabled, auto_apply_ai_category)
+- `created_at`, `updated_at`
+
+**permissions**: global catalogue, seeded by migration
+- `id` PK · `key` **UQ** (e.g. `tickets.read.all`, `tickets.read.own`, `tickets.assign`, `kb.manage`, `analytics.view`, `users.manage`) · `description`
+
+**roles**
+- `id` PK · `organization_id` FK **nullable** (NULL = system role shared by all orgs) · `key` (`customer`, `agent`, `admin`) · `name` · `is_system bool`
+- **UQ** `(organization_id, key)` — `NULLS NOT DISTINCT` (PG15+)
+
+**role_permissions**: `role_id` FK, `permission_id` FK, PK `(role_id, permission_id)`
+
+**users**: everyone who can log in (customers, agents, admins)
+- `id` PK · `organization_id` FK · `email citext` · `password_hash` · `full_name` · `role_id` FK
+- `status` CK in (`active`,`disabled`) · `failed_login_count` · `locked_until` · `last_login_at` · timestamps
+- **UQ** `(organization_id, email)`
+
+**auth_sessions**: refresh-token sessions
+- `id` PK · `organization_id` · `user_id` FK · `refresh_token_hash` **UQ** · `family_id` (rotation/reuse detection) · `expires_at` · `revoked_at` · `user_agent` · `ip inet` · `created_at`
+- IX `(user_id) WHERE revoked_at IS NULL`
+
+**invitations**
+- `id` PK · `organization_id` · `email citext` · `role_id` · `token_hash` **UQ** · `invited_by` FK users · `expires_at` · `accepted_at`
+
+**customers**: the business's customer profile (may exist without a login, e.g. imported)
+- `id` PK · `organization_id` · `user_id` FK users **UQ nullable** · `email citext` · `full_name` · `phone` · `external_ref` · `created_at`
+- **UQ** `(organization_id, email)` · **UQ** `(organization_id, external_ref)`
+
+*Why separate `users` and `customers`?* Historical imports create customers who never log in, and
+customer attributes (external CRM ref, phone) are not login attributes.
+
+**agent_profiles**: `user_id` PK/FK · `organization_id` · `max_open_tickets int` (CK > 0) · `is_available bool`
+**agent_skills**: `(user_id, category_id)` PK · `organization_id` · `proficiency smallint`
+
+### 3.2 Tickets
+
+**ticket_categories**
+- `id` PK · `organization_id` · `key` · `name` · `ml_label` (maps to model output, nullable) · `is_active`
+- **UQ** `(organization_id, key)`. The 8 default categories are seeded per org at creation.
+
+**ticket_sequences**: `organization_id` PK · `prefix` (e.g. `ACME`) · `next_value bigint`
+Reference generation: `UPDATE … SET next_value = next_value + 1 RETURNING` inside the ticket-creation
+transaction. This is gap-free enough and race-safe because of row locking. *Alternative:* one PG `SEQUENCE` per org, which leaves gaps on rollback and makes many sequence objects.
+
+**tickets**
+| Column | Notes |
+|---|---|
+| `id` PK, `organization_id` | |
+| `reference` | **UQ** `(organization_id, reference)` |
+| `customer_id` | composite FK → customers |
+| `subject`, `description` | CK lengths |
+| `status` | CK in (open, in_progress, pending, resolved, closed, escalated) |
+| `priority` | CK in (low, medium, high, critical), default `medium` |
+| `priority_source` | `default` / `ai` / `agent` / `rule` |
+| `category_id` | nullable FK; `category_source` (`ai`/`agent`/`import`) |
+| `assignee_id` | nullable composite FK → users |
+| `sla_policy_id` | nullable FK |
+| `first_response_due_at`, `resolution_due_at` | computed from SLA |
+| `first_response_at`, `first_resolved_at`, `resolved_at`, `closed_at` | denormalised for fast analytics; maintained by the service layer, verifiable from events |
+| `sla_first_response_breached`, `sla_resolution_breached` | bool |
+| `ai_status` | pending / done / failed / skipped |
+| `reopen_count`, `escalated` (bool ever-escalated) | |
+| `source` | portal / import / api |
+| `external_ref` | for imports, **UQ** `(organization_id, external_ref)` |
+| `content_hash` | sha256 of normalised text, for import duplicate checks |
+| `search_vector tsvector` | generated column over subject+description, **GIN IX** |
+| `created_at`, `updated_at` | |
+
+Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, status)`,
+`(organization_id, created_at DESC)`, `(organization_id, category_id, created_at)`,
+`(organization_id, resolution_due_at) WHERE status NOT IN ('resolved','closed')`, trigram GIN on
+`subject` for fuzzy search.
+
+**ticket_messages**
+- `id` PK · `organization_id` · `ticket_id` FK · `author_user_id` FK nullable (null = system/import) · `author_type` CK (customer, agent, system)
+- `visibility` CK (`public`, `internal`) — **internal notes are messages with `visibility='internal'`**
+- `body` · `ai_suggestion_id` FK nullable · `was_ai_edited bool` · `sentiment_label`, `sentiment_score` (for customer messages) · `created_at`
+- IX `(ticket_id, created_at)`
+
+**attachments**
+- `id` PK · `organization_id` · `ticket_id` · `message_id` nullable · `storage_key` **UQ** (random) · `original_filename` · `content_type` · `size_bytes` CK ≤ limit · `sha256` · `uploaded_by` · `created_at`
+
+**ticket_events**: append-only history (FR-2.6)
+- `id` PK · `organization_id` · `ticket_id` · `actor_user_id` nullable · `actor_type` (user/ai/system) · `event_type` (created, status_changed, priority_changed, category_changed, assigned, escalated, reopened, sla_breached, duplicate_linked, ai_analysis_completed, …) · `from_value jsonb` · `to_value jsonb` · `metadata jsonb` · `created_at`
+- IX `(ticket_id, created_at)`, IX `(organization_id, event_type, created_at)` (analytics)
+- The app DB role gets `INSERT, SELECT` only (no UPDATE/DELETE), so the table is append-only at the privilege level.
+
+**ticket_links**: duplicates/related (FR-5.4)
+- `id` PK · `organization_id` · `source_ticket_id` · `target_ticket_id` · `link_type` (duplicate, related) · `status` (suggested, confirmed, rejected) · `similarity real` · `method` (embedding/tfidf) · `decided_by` · `decided_at` · `created_at`
+- **UQ** `(source_ticket_id, target_ticket_id, link_type)` · CK `source <> target`
+
+**customer_feedback**
+- `id` PK · `organization_id` · `ticket_id` **UQ** · `customer_id` · `rating smallint` CK 1–5 · `comment` · `created_at`
+
+### 3.3 AI / ML
+
+**ml_models**: model registry (global, not tenant-owned)
+- `id` PK · `task` (classification, sentiment, embedding, llm) · `name` · `version` · `artifact_uri` · `sha256` · `metrics jsonb` · `dataset_ref` · `training_config jsonb` · `is_active` · `created_at`
+- **UQ** `(task, name, version)`; partial **UQ** `(task) WHERE is_active`
+
+**ticket_ai_analyses**: one row per analysis run (re-runs keep history)
+- `id` PK · `organization_id` · `ticket_id`
+- `category_label`, `category_confidence`, `category_top_k jsonb`, `classifier_model_id`
+- `sentiment_label`, `sentiment_score`, `sentiment_model_id`
+- `priority_suggested`, `priority_score`, `priority_reasons jsonb`, `priority_rules_version`
+- `needs_review bool` · `status` (success/partial/failed) · `error` · `latency_ms` · `created_at`
+- IX `(ticket_id, created_at DESC)`
+
+**ticket_embeddings**
+- `ticket_id` PK/FK · `organization_id` · `model_id` · `embedding vector(384)` · `created_at`
+- **HNSW** index `vector_cosine_ops`. Queries always filter on `organization_id`. (See risk R-07 on filtered HNSW recall: use `hnsw.iterative_scan` (pgvector ≥ 0.8), or exact search at small scale.)
+
+**knowledge_articles**
+- `id` PK · `organization_id` · `title` · `body_markdown` · `category_id` nullable · `status` (draft, published, archived) · `version int` · `index_status` (not_indexed, queued, indexed, failed) · `author_id` · `published_at` · timestamps
+
+**knowledge_chunks** *(the brief's `knowledge_embeddings`)*
+- `id` PK · `organization_id` · `article_id` FK ON DELETE CASCADE · `article_version` · `chunk_index` · `heading_path` · `content` · `token_count` · `embedding vector(384)` · `model_id` · `content_tsv tsvector` (generated, GIN)
+- **UQ** `(article_id, article_version, chunk_index)` · HNSW on `embedding`
+
+**ai_response_suggestions**: audit of every RAG draft (FR-6.6)
+- `id` PK · `organization_id` · `ticket_id` · `requested_by` · `query_text` · `retrieved jsonb` (chunk ids + scores) · `llm_model` · `prompt_version` · `draft` · `outcome` (answered, insufficient_context, llm_unavailable) · `status` (generated, used, discarded) · `latency_ms` · `created_at`
+
+### 3.4 Operations
+
+**sla_policies**
+- `id` PK · `organization_id` · `name` · `priority` · `category_id` nullable · `first_response_minutes` CK > 0 · `resolution_minutes` CK > first_response · `is_active`
+- Partial **UQ** `(organization_id, priority, COALESCE(category_id, '00000000-…'))` among active policies. Matching: category-specific policy first, then the priority-only policy.
+
+**priority_rules** (ENH, but the table is created with M4)
+- `id` PK · `organization_id` · `rule_type` (category_base, keyword, threshold) · `config jsonb` · `weight` · `is_active` · `version`
+
+**notifications**
+- `id` PK · `organization_id` · `user_id` · `type` · `payload jsonb` · `read_at` · `created_at` · IX `(user_id, read_at NULLS FIRST, created_at DESC)`
+
+**audit_logs**: security/admin events, separate from ticket history
+- `id` PK · `organization_id` nullable (pre-auth events) · `actor_user_id` · `action` (login_success, login_failed, user_invited, role_changed, sla_policy_updated, export_downloaded, …) · `entity_type` · `entity_id` · `ip inet` · `metadata jsonb` · `created_at`. Append-only privileges.
+
+**import_jobs**
+- `id` PK · `organization_id` · `uploaded_by` · `original_filename` · `storage_key` · `status` (uploaded, mapping, validating, ready, importing, completed, failed, cancelled) · `dry_run bool` · `column_mapping jsonb` · `total_rows`, `valid_rows`, `imported_rows`, `duplicate_rows`, `error_rows` · `started_at`, `finished_at` · `created_at`
+
+**import_row_errors**
+- `id` PK · `import_job_id` FK CASCADE · `organization_id` · `row_number` · `errors jsonb` · `raw_row jsonb`
+
+### 3.5 Analytics / BI
+
+**daily_ticket_metrics**: rebuilt nightly (idempotent upsert)
+- PK `(organization_id, metric_date, category_id)` (category `NULL` → use a sentinel "all" row via a separate `scope` column)
+- `tickets_created`, `tickets_resolved`, `negative_share`, `avg_first_response_min`, `median_resolution_min`, `escalations`, `csat_avg`, `csat_count`
+
+**business_insights**
+- `id` PK · `organization_id` · `insight_type` (volume_spike, sentiment_shift, resolution_time_increase, recurring_issue, multivariate_anomaly) · `scope jsonb` (category, etc.) · `metric` · `current_value` · `baseline_value` · `change_pct` · `score` (z-score / anomaly score) · `current_period tstzrange` · `baseline_period tstzrange` · `evidence jsonb` · `narrative` · `narrative_source` (template/llm) · `detector_version` · `status` (new, acknowledged, dismissed) · `created_at`
+- **UQ** `(organization_id, insight_type, metric, scope, current_period)`, so re-runs do not create duplicates
+
+## 4. Relationship notes (why it is shaped this way)
+
+- **Organisation → everything.** All tenant data hangs off `organizations`. Composite FKs make
+  cross-tenant references a constraint violation rather than an application bug.
+- **User vs customer** (1 : 0..1): a customer may have a login; an agent has no customer row.
+- **Ticket ↔ messages/events** are 1 : N and append-mostly. Status lives on `tickets` for fast
+  filtering, and **history lives on `ticket_events`**. The service layer writes both in one transaction.
+- **AI outputs are advisory and versioned.** `ticket_ai_analyses` never overwrites `tickets` fields
+  directly. When AI values are applied, an event with `actor_type='ai'` records it. This enables override-rate metrics.
+- **Embeddings are 1 : 1 with tickets** and 1 : N with articles (chunks). Each row stores `model_id`
+  so a model change triggers re-embedding rather than silently mixing vector spaces.
+- **ticket_links** is a self-referencing N : M on tickets. Merging is a *link*, never a delete.
+
+## 5. Multi-tenancy strategy
+
+| Option | Isolation | Ops cost | Verdict |
+|---|---|---|---|
+| Database per tenant | Strongest | High; impossible on free tiers | ✗ |
+| Schema per tenant | Strong | Migrations × N schemas | ✗ |
+| **Shared schema + `organization_id` + RLS** | Strong if done right | Low | **✓ Recommended** |
+
+**Defence in depth:**
+1. **App layer:** every repository method takes `TenantContext`. There is no unscoped query
+   helper. The base repository adds `WHERE organization_id = :org` automatically.
+2. **Database layer:** PostgreSQL Row-Level Security on every tenant table:
+   ```sql
+   ALTER TABLE tickets ENABLE ROW LEVEL SECURITY;
+   ALTER TABLE tickets FORCE ROW LEVEL SECURITY;
+   CREATE POLICY tenant_isolation ON tickets
+     USING (organization_id = current_setting('app.org_id')::uuid)
+     WITH CHECK (organization_id = current_setting('app.org_id')::uuid);
+   ```
+   Each request/job transaction runs `SET LOCAL app.org_id = …`. The application connects as a
+   **non-owner role without BYPASSRLS**. Migrations use a separate owner role.
+3. **Schema layer:** composite FKs (above).
+4. **Tests:** a parametrised test hits every endpoint as an org-B user with org-A IDs and expects 404.
+
+*Caveat:* `SET LOCAL` requires a transaction per request and is compatible with Neon's pooled
+(PgBouncer transaction-mode) connections. We must never use a session-level `SET`.
+
+## 6. Transactions and consistency
+
+- Ticket creation: reference increment + ticket + first message + `created` event + SLA due times in **one** transaction.
+- Status change: row lock (`SELECT … FOR UPDATE`) → validate transition → update → event → notification, all in one transaction.
+- Jobs are enqueued **after commit** (to avoid jobs for rolled-back rows). Lost enqueues are recovered by the `ai_status='pending'` sweeper.
+- Optimistic concurrency on ticket edits via `updated_at` / `version` check: stale update returns `409`.
+
+## 7. Storage budget (hosted demo on a 1 GB free database)
+
+| Item | Est. size per 10k tickets |
+|---|---|
+| Tickets + messages (avg 3 msgs, ~600 B each) | ~30 MB |
+| Events | ~10 MB |
+| Embeddings 384-d float4 (~1.6 KB) + HNSW | ~30 MB |
+| Indexes (B-tree, GIN, trigram) | ~30–50 MB |
+
+The hosted demo keeps ≤ 20k tickets. That fits comfortably under 1 GB. Local development has no limit.
+
+## 8. Migration plan
+
+Alembic, one migration per roadmap task that changes schema. RLS policies, roles and grants are
+created in migrations. Seed data (permissions, system roles) lives in data migrations; demo data
+lives in a separate `scripts/seed_demo.py`, never in migrations.

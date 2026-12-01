@@ -1,0 +1,114 @@
+# ResolveAI — Development Roadmap
+
+> Status: **Phase 0 — approved 2026-12-01**  ·  Phase 0 deliverable 13
+> Every task follows the A–H workflow (explain → files → approach → implement → test → report → docs → status) and needs approval before the next task starts.
+> Task IDs: `P<phase>-T<n>`. "DoD" = Definition of Done (tests that must pass).
+
+Legend: 🔵 core · 🟣 enhancement
+
+## Phase 0 — Planning & architecture *(current)*
+- P0-T1 Planning documents (this set) 🔵
+- P0-T2 Resolve open decisions (see PHASE_0_SUMMARY.md) 🔵
+- P0-T3 Approval
+
+## Phase 1 — Repository & dev environment
+- P1-T1 `git init`, monorepo layout (`backend/`, `frontend/`, `ml/`, `docs/`, `infra/`), `.gitignore`, `.editorconfig`, licence, README skeleton, move these docs. DoD: clean `git status`, no secrets.
+- P1-T2 Backend skeleton: uv project, FastAPI app factory, settings, structured logging, error handler, `/health`. DoD: pytest smoke test passes.
+- P1-T3 Docker Compose: db (pgvector) + redis + api + worker + mailpit; DB init script (roles, extensions). DoD: `docker compose up` → health green; extension check test.
+- P1-T4 Alembic setup + first empty migration; SQLAlchemy 2.0 async session + `SET LOCAL` tenant hook. DoD: migration up/down in CI.
+- P1-T5 Frontend skeleton: Next.js + TS strict + Tailwind + shadcn/ui + theme toggle + API proxy rewrite. DoD: lint/typecheck/build pass.
+- P1-T6 GitHub Actions CI (backend + frontend + gitleaks). DoD: green pipeline.
+
+## Phase 2 — Auth, organisations, RBAC
+- P2-T1 Schema: organizations, users, roles, permissions, role_permissions, auth_sessions, invitations, customers, audit_logs + RLS policies + seed permissions.
+- P2-T2 Password hashing, JWT, refresh rotation, login throttling.
+- P2-T3 Endpoints: org signup, customer register, login/refresh/logout/me.
+- P2-T4 Permission dependency + tenant context + scoped repository base.
+- P2-T5 Invitations + user management.
+- P2-T6 **Isolation & permission test harness** (reused by every later phase).
+- P2-T7 Frontend: auth pages, session handling, route guards, app shell.
+DoD: auth unit tests, API tests, RLS tests, cross-tenant tests, Playwright login flow per role.
+
+## Phase 3 — Customer portal & ticket management
+- P3-T1 **Wireframes for 6 key screens → approval** (UI gate).
+- P3-T2 Schema: categories (+ defaults seeding), ticket_sequences, tickets, messages, events, attachments, feedback, notifications.
+- P3-T3 Ticket service: creation (reference generation), status state machine, events, optimistic locking.
+- P3-T4 List/filter/search (FTS + trigram) + cursor pagination.
+- P3-T5 Attachments with storage abstraction + validation.
+- P3-T6 Customer portal pages (list, new, detail, reply, reopen, rating).
+DoD: state-machine unit tests (all valid/invalid transitions), concurrency test for reference generation, attachment validation tests, "customer never sees internal notes" test, E2E create-and-track.
+
+## Phase 4 — Agent workspace & conversations
+- P4-T1 Agent inbox with saved views & filters.
+- P4-T2 Ticket workspace (3-pane) with conversation, internal notes, status/priority/category/assignee controls, history timeline.
+- P4-T3 Manual assignment, escalation, customer profile panel.
+- P4-T4 In-app notifications.
+DoD: API + component tests; E2E agent reply → customer sees it.
+
+## Phase 5 — ML classification & sentiment
+- P5-T1 **Dataset acquisition + licence verification + data card** (D1–D4).
+- P5-T2 EDA notebook/report (class balance, lengths, duplicates, leakage check).
+- P5-T3 Labelling guide + gold-set labelling (with agreement measurement). *Your manual effort is needed here.*
+- P5-T4 Preprocessing module + tests.
+- P5-T5 Classifier training/comparison/tuning script → evaluation report.
+- P5-T6 Sentiment: pretrained vs trained baseline evaluation.
+- P5-T7 Model registry table, artifact loading, `ml_runtime` predict API.
+- P5-T8 Worker job `analyse_ticket` + `ticket_ai_analyses` + sweeper + AI triage panel (category, sentiment, needs-review, apply/override).
+DoD: reproducible training run, MODEL_EVALUATION.md section from generated reports, inference unit tests, metric-floor regression test, graceful-degradation test (worker down → ticket flow works).
+
+## Phase 6 — Duplicate detection & priority
+- P6-T1 Embedder (pinned model) + ticket_embeddings + HNSW index.
+- P6-T2 Labelled pair set + TF-IDF vs embedding evaluation + threshold selection.
+- P6-T3 Similar-tickets API + duplicate suggestions + confirm/reject links + UI.
+- P6-T4 Priority scorer with reasons + evaluation set + UI.
+DoD: evaluation reports; tenant isolation test for similarity; priority unit tests per rule.
+
+## Phase 7 — Knowledge base & RAG
+- P7-T1 KB schema + CRUD + Markdown editor + publish workflow.
+- P7-T2 Chunking + indexing job + hybrid retrieval + KB search UI.
+- P7-T3 Demo KB authoring (25 articles) + RAG eval set.
+- P7-T4 LLM provider abstraction (Ollama / OpenAI-compatible / none) + grounded prompt + sufficiency gate + citation validator.
+- P7-T5 Reply-suggestion API + composer integration + audit.
+DoD: retrieval recall@5/MRR report, abstention tests, "never sends without approval" E2E, LLM-down fallback test, cross-tenant retrieval test.
+
+## Phase 8 — Analytics
+- P8-T0 Minimal demo-data seeding script (realistic history via the import service layer) — needed for meaningful charts.
+- P8-T1 Metric query layer implementing the definitions in PRODUCT_REQUIREMENTS §6.
+- P8-T2 Analytics API with filters + period comparison + CSV export.
+- P8-T3 Dashboard UI (KPI cards, charts, agent table).
+DoD: **SQL metric tests against hand-computed fixtures** (exact expected values), export test, chart empty/loading states.
+
+## Phase 9 — SLA & smart assignment
+- P9-T1 SLA policies CRUD + due-time computation + recompute on priority change.
+- P9-T2 Breach/at-risk sweep job + events + notifications + inbox indicators.
+- P9-T3 Agent profiles/skills + workload view + auto-assignment.
+- P9-T4 🟣 Escalation rules.
+DoD: time-frozen unit tests (`time-machine`) for SLA math, assignment fairness tests.
+
+## Phase 10 — AI business intelligence
+- P10-T1 Daily aggregation job (idempotent).
+- P10-T2 Z-score/rolling and trend detectors + injected-anomaly evaluation.
+- P10-T3 Insight storage, template narratives, insights UI with evidence links.
+- P10-T4 🟣 Isolation Forest detector.
+- P10-T5 🟣 LLM narrative rephrase + number validator.
+DoD: detector precision/recall on injected anomalies; narrative-number validator tests.
+
+## Phase 11 — Historical data import
+- P11-T1 Upload + header sniffing + mapping suggestion.
+- P11-T2 Streaming validation/cleaning pipeline (Pandas chunked) + dry run + error report.
+- P11-T3 Duplicate checks + batch insert (COPY / executemany) + progress + post-import enrichment.
+- P11-T4 Import wizard UI.
+DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, duplicates), 100k-row performance check locally.
+
+## Phase 12 — Testing, security, optimisation
+- Coverage gaps, full permission matrix tests, OWASP checklist review, rate-limit tests, query plans (`EXPLAIN ANALYZE`) for heavy endpoints, load test with Locust (local, optional), accessibility audit (axe in Playwright).
+
+## Phase 13 — Docker, CI/CD, deployment
+- Production Dockerfiles (multi-stage, non-root), `lite` profile build, re-verify free tiers, deploy Vercel + Render + Neon, GitHub Actions cron, demo reseed, smoke tests against the deployed demo.
+
+## Phase 14 — Documentation & portfolio
+- README (problem, solution, features, architecture, screenshots/GIFs, setup), finalise all docs, MODEL_EVALUATION.md, recorded demo video of the `full` profile, CHANGELOG, CONTRIBUTING, release tag v1.0.
+
+## MVP cut line
+If time is limited, **Phases 1–8 + P9-T1/T2** form a complete, demonstrable v1.0-core. Phases 10–11
+(BI and full import UI) are still strongly recommended because they show the data-engineering and analytics skills this portfolio is meant to demonstrate.

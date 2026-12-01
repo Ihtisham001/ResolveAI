@@ -1,0 +1,89 @@
+# ResolveAI — UI/UX Page & Navigation Specification
+
+> Status: **Phase 0 — approved 2026-12-01**  ·  Phase 0 deliverable 10
+> Wireframes/high-fidelity mockups are produced at the start of Phase 3 (task P3-T1), before any frontend code.
+
+## 1. Design direction
+
+- **Feel:** calm, dense-but-readable enterprise tool (Linear / Front / Intercom inbox class). Data before decoration.
+- **Typography:** Inter (UI) + JetBrains Mono (references, IDs). Base 14 px in agent workspace, 16 px in customer portal.
+- **Colour:** neutral greys (shadcn `zinc`) + one brand accent (indigo). Semantic colours used *only* for meaning: priority (Critical red, High orange, Medium amber, Low slate), SLA state (on-track / at-risk / breached), sentiment (muted, never alarming red for customers).
+- **AI affordance:** every AI-generated value has a consistent "sparkle" marker, a confidence indicator and a tooltip with the model version. AI suggestions are visually *suggestions* (dashed border / "Suggested" label) until accepted.
+- **Themes:** light + dark via CSS variables; all charts are theme-aware.
+- **Accessibility:** WCAG 2.1 AA, full keyboard support (agent shortcuts: `j/k` next/prev ticket, `r` reply, `n` note, `e` escalate, `/` search), visible focus rings, colour never the only signal.
+- **States:** every data view defines loading (skeletons), empty (explains *why* + primary action), error (what happened + retry + request ID), and partial (AI unavailable) states.
+
+## 2. Information architecture
+
+### 2.1 Public
+| Route | Page |
+|---|---|
+| `/` | Product landing (what ResolveAI is, demo login buttons per role) |
+| `/signup` | Create organisation |
+| `/login` | Staff login (org slug + email + password) |
+| `/invite/[token]` | Accept invitation |
+
+### 2.2 Customer portal: `/portal/[orgSlug]`
+Top bar: org name · My tickets · New ticket · avatar menu. Single column, mobile-first.
+
+| Route | Page | Key elements |
+|---|---|---|
+| `/portal/[org]/login`, `/register` | Auth | |
+| `/portal/[org]` | My tickets | Status tabs (Active / Resolved / All), cards with reference, subject, status, last update |
+| `/portal/[org]/tickets/new` | New ticket | Subject, description (with guidance text), attachments dropzone, KB article suggestions while typing (ENH: deflection) |
+| `/portal/[org]/tickets/[ref]` | Ticket detail | Status timeline, public conversation, reply box, Reopen button (if eligible), rating widget after resolution |
+| `/portal/[org]/profile` | Profile | Name, password change |
+
+### 2.3 Staff app: `/app` (agents + admins)
+Left sidebar (collapsible), items shown by permission:
+
+```
+Inbox                 (Ag, Ad)
+  ├ Mine · Unassigned · At risk · Escalated · All
+Customers             (Ag, Ad)
+Knowledge base        (Ag read, Ad manage)
+──────────
+Dashboard             (Ad)
+Insights              (Ad)  ● badge with new count
+Reports / Agents      (Ad)
+──────────
+Settings              (Ad)
+  ├ Organisation · Team & invitations · Categories · SLA policies
+  ├ Assignment · Priority rules (ENH) · AI & models · Imports · Audit log
+```
+
+Top bar: global search (tickets by reference/text), notifications bell, theme toggle, user menu.
+
+| Route | Page | Key elements |
+|---|---|---|
+| `/app/inbox?view=mine` | Inbox | Filter bar (status, priority, category, assignee, SLA, date), dense table/list with SLA countdown chips, bulk assign (ENH) |
+| `/app/tickets/[ref]` | **Ticket workspace** (3-pane) | **Left:** ticket meta (status, priority, category, assignee, SLA timers, customer card). **Centre:** conversation + internal notes interleaved (notes yellow-tinted), composer with Reply / Note tabs and "Suggest reply". **Right (AI panel, tabs):** *Triage* (category + confidence + needs-review, sentiment, priority + reasons, Apply buttons), *Similar* (similar tickets, duplicate confirm/reject), *Knowledge* (KB suggestions, RAG draft with citations), *History* (events timeline) |
+| `/app/customers`, `/app/customers/[id]` | Customers | Search, profile, ticket history, CSAT |
+| `/app/kb`, `/app/kb/[id]`, `/app/kb/new` | Knowledge base | List with status + index status; Markdown editor with preview; Publish |
+| `/app/dashboard` | Analytics | Filter bar (date range presets, compare toggle, category, priority, agent); KPI cards with delta vs previous period and definition tooltip; charts: tickets created vs resolved (line), category distribution (bar), sentiment over time (stacked area), priority mix, SLA compliance; agent table; Export CSV |
+| `/app/insights` | Insights | Cards: headline, metric current vs baseline (mini chart with highlighted window), periods, score, "View tickets" link, acknowledge/dismiss |
+| `/app/settings/*` | Admin settings | Forms with inline validation; SLA policy matrix (priority × first response / resolution) |
+| `/app/settings/imports`, `/imports/[id]` | Import wizard | 1 Upload → 2 Map columns (preview grid, auto-suggested mapping) → 3 Validate (counts + sample errors) → 4 Import (progress) → 5 Report (download errors CSV) |
+| `/app/settings/ai` | AI & models | Active versions, offline metrics, override rate, low-confidence trend, LLM/embedding health, thresholds |
+
+## 3. Major workflows
+
+1. **Customer raises issue:** portal → New ticket → submit → confirmation with reference → email-less tracking in "My tickets".
+2. **Agent triage:** Inbox (sorted by SLA) → open ticket → read AI triage → Apply/override category & priority → check Similar → link duplicate or continue.
+3. **Agent reply with AI:** Knowledge tab → Suggest reply → review draft + citations → edit → Send (explicit) → optionally set Pending/Resolved.
+4. **Escalation:** Escalate → reason dialog → status Escalated → admins notified.
+5. **Admin setup (first run):** Signup → onboarding checklist (invite agents, review categories, set SLA, add 3 KB articles, optionally import history).
+6. **Admin insight loop:** Insights badge → card → View tickets (pre-filtered inbox) → act → acknowledge.
+7. **Import:** wizard as above; can leave the page; notification on completion.
+
+## 4. Component inventory (shadcn/ui base)
+
+AppShell (sidebar + topbar), DataTable (TanStack Table), FilterBar, StatusBadge, PriorityBadge,
+SlaTimer, AIValue (value + confidence + model tooltip), ConfidenceMeter, ConversationThread,
+Composer, CitationList, KpiCard (value, delta, tooltip), ChartCard (Recharts wrapper, theme-aware,
+empty/loading states), EmptyState, ErrorState, Stepper (import), ConfirmDialog, Toasts.
+
+## 5. Gate before frontend coding
+
+Before Phase 3 frontend tasks start: low-fidelity wireframes of the 6 key screens (portal ticket
+list, portal ticket detail, agent inbox, agent ticket workspace, dashboard, import wizard) are reviewed and approved.

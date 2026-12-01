@@ -1,0 +1,173 @@
+# ResolveAI — AI/ML Implementation Strategy & Dataset Plan
+
+> Status: **Phase 0 — approved 2026-12-01**  ·  Phase 0 deliverables 7 and 8
+> This document is the precursor of `MODEL_EVALUATION.md`. **No metrics appear here because no models have been trained yet.**
+
+---
+
+## 1. Guiding rules
+
+1. Every model is **trained or evaluated by us on documented data** and reports metrics on a held-out test set we never tune on.
+2. A rule-based component is called a rule-based component. (The priority scorer is a transparent
+   rules + signals model and is labelled that way.)
+3. Every prediction stored in the database carries the `ml_models.id` that produced it.
+4. Synthetic datasets inflate accuracy. **We report performance on a realistic, hand-labelled evaluation set separately from the synthetic test split.**
+5. Offline code (`ml/`) and online code (`ml_runtime/`) are separate. Online code only loads
+   versioned artifacts.
+
+## 2. Dataset strategy
+
+### 2.1 Candidate datasets
+
+Licences listed are **my current understanding and must be verified and recorded in Phase 5, Task 1**
+before any data is used. Datasets whose licence turns out to be incompatible are dropped.
+
+| # | Dataset | Source | What it gives us | Licence (to verify) | Caveats |
+|---|---|---|---|---|---|
+| D1 | **Bitext Customer Support LLM Chatbot Training Dataset** (~27k utterances, 27 intents in 11 categories such as ORDER, REFUND, PAYMENT, DELIVERY, ACCOUNT, SHIPPING_ADDRESS, INVOICE, CANCELLATION_FEE, NEWSLETTER, CONTACT, FEEDBACK) | Hugging Face: `bitext/Bitext-customer-support-llm-chatbot-training-dataset` | Labelled customer-support text that maps to most of our categories | CDLA-Sharing-1.0 | **Synthetic and templated**, so it will score unrealistically high. No *Technical Problems* or *Product Complaints* classes. Short, single-sentence texts. |
+| D2 | **Customer Support on Twitter** (~3M tweets, brands ↔ customers) | Kaggle: `thoughtvector/customer-support-on-twitter` | Real, messy customer complaints; realistic eval text; sentiment and duplicate realism; demo ticket seed | CC BY-NC-SA 4.0 | Unlabelled; non-commercial (fine for a portfolio, must be stated); contains user handles, which we strip. |
+| D3 | **CFPB Consumer Complaint Database** | consumerfinance.gov (public API/CSV) | Millions of real complaints with *product*/*issue* labels and long narratives; dates allow time-series/BI demos | US Government public data | Financial-services domain; narratives are partly redacted (`XXXX`). |
+| D4 | **TweetEval: sentiment** (3-class) | Hugging Face: `cardiffnlp/tweet_eval` (subset `sentiment`) | Labelled positive/neutral/negative, for training the sentiment baseline | Per-subset licence (to verify) | Twitter domain, which matches D2 well. |
+| D5 | Kaggle *Customer Support Ticket Dataset* (suraj520) | Kaggle | Has `Ticket Type` (technical issue, billing, refund, cancellation, product inquiry), dates, CSAT, resolution time | To verify | Widely reported as synthetic with templated descriptions. **Inspect before deciding; likely excluded for training.** |
+| D6 | Banking77 | Hugging Face: `PolyAI/banking77` | Real-ish fine-grained intents (card, transfer, top-up) | CC BY 4.0 | Banking only; possible auxiliary set for payment/account sub-intents. |
+
+### 2.2 Recommended combination
+
+| Purpose | Data |
+|---|---|
+| **Classifier training** | D1 relabelled into our 8 categories + **~1,500 hand-/LLM-assisted-labelled D2 tweets** (with human verification) to supply *Technical Problems*, *Product Complaints* and realistic language. |
+| **Classifier evaluation** | (a) D1 held-out split (reported, flagged as optimistic); (b) **Gold set: ~600 D2 tweets hand-labelled, never trained on**. This is the headline metric. |
+| **Sentiment** | Pretrained `cardiffnlp/twitter-roberta-base-sentiment-latest` (3-class) evaluated on D4 test + gold set; plus a trained TF-IDF+LR baseline on D4 for low-memory hosting. |
+| **Duplicate detection eval** | ~500 hand-labelled ticket pairs drawn from D2/D1 (same issue / different issue), using hard negatives from the same category. |
+| **RAG eval** | Self-authored demo KB (~25 articles for a fictional company) + ~60 question → expected-article pairs. |
+| **Demo data & BI** | Tickets built from D2 conversations (customer text) and/or D3 complaints (real timestamps → genuine time series), imported through the M10 pipeline. Injected anomalies are documented as injected. |
+
+**Category mapping draft (D1 → ResolveAI)**
+
+| ResolveAI category | D1 categories/intents |
+|---|---|
+| Payment Issues | PAYMENT (check_payment_methods, payment_issue), INVOICE |
+| Delivery Issues | DELIVERY, SHIPPING_ADDRESS, ORDER (track_order) |
+| Refund Requests | REFUND, CANCELLATION_FEE, ORDER (cancel_order)? *(decide during EDA)* |
+| Account Access | ACCOUNT (recover_password, registration_problems, edit/delete/switch account) |
+| Subscription Issues | NEWSLETTER (newsletter_subscription); supplement from D2 |
+| General Enquiries | CONTACT, FEEDBACK |
+| Technical Problems | **none in D1**: from labelled D2 |
+| Product Complaints | **none in D1**: from labelled D2 |
+
+Labelling protocol: written label guide with examples per class → label in a spreadsheet/CSV →
+second pass on 15% to measure agreement (Cohen's κ, reported). LLM-assisted pre-labels are
+allowed **only** with human verification, and this is disclosed.
+
+### 2.3 Data handling
+
+- Raw data is never committed. `ml/data/README.md` lists source URLs, versions/download dates, licences, and checksums. A `make data` script downloads it.
+- PII scrubbing: replace `@handles`, emails, phone numbers, URLs and order-number patterns with tokens (`<USER>`, `<EMAIL>`, …).
+- Stratified splits with fixed seed; deduplicate near-identical texts *across* splits (templated data leaks otherwise).
+
+## 3. Component designs
+
+### 3.1 Ticket classification (M3)
+
+**Pipeline:** normalise → `TfidfVectorizer` (word 1–2-grams + char 3–5-grams via `FeatureUnion`, sublinear tf, min_df tuned) → classifier.
+
+**Candidates:** Logistic Regression (multinomial), Multinomial NB, LinearSVC (with
+`CalibratedClassifierCV` so it produces probabilities). *Stretch:* sentence-embedding + LR (reuses the
+M5 embedder), which is often stronger on short noisy text. It is compared, not assumed.
+
+**Protocol**
+- `GridSearchCV` / `RandomizedSearchCV`, 5-fold stratified CV on train, scoring = **macro-F1** (classes are imbalanced, so accuracy alone misleads).
+- Final model chosen on CV, evaluated once on test and once on the gold set.
+- Report: accuracy, macro and per-class precision/recall/F1, confusion matrix (PNG + JSON), calibration curve, and coverage-vs-accuracy at various confidence thresholds (this justifies the 0.60 review threshold rather than guessing it).
+- Artifact: `joblib` pipeline + `metadata.json` (version, data hashes, params, metrics, sklearn version). Version scheme `clf-tfidf-lr-YYYYMMDD-<shortsha>`.
+
+**Serving:** worker loads the active artifact at startup (verifying its sha256); predict cost is a few ms on CPU; memory is a few tens of MB. **This runs comfortably on free hosting.**
+
+**Tests:** artifact loads; deterministic output for fixed inputs; minimum-performance regression test on a small frozen fixture (fails CI if macro-F1 drops below a recorded floor); behavioural tests (e.g. "my card was charged twice" → Payment in top-2).
+
+### 3.2 Sentiment (M4)
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Pretrained `cardiffnlp/twitter-roberta-base-sentiment-latest`** | Strong, 3-class, matches tweet-like text | ~500 MB model, ~1 GB RAM with torch: too heavy for free hosting |
+| **B. TF-IDF + LR trained on TweetEval** | Tiny, fast, genuinely trained by us | Weaker on negation/sarcasm |
+| C. VADER lexicon | No training | Rule-based; only as a reference baseline |
+
+**Plan:** evaluate A, B (and C as reference) on the same test sets and report all of them. Serve A locally
+and B on the hosted demo (profile setting). The model version shown in the UI makes the difference visible.
+
+### 3.3 Priority recommendation (M4): transparent scoring model
+
+```
+score = base[category]                                  # e.g. Account Access 30, Payment 30, General 5
+      + security_signal * 40                            # lexicon: hacked, unauthorised, fraud, stolen, breach, phishing
+      + urgency_signal * 15                             # urgent, asap, immediately, deadline, cannot access, outage
+      + negative_sentiment ? min(10, 10*score) : 0      # capped: sentiment cannot push past Medium alone
+      + repeat_contacts_7d * 8 (cap 24)                 # same customer, open tickets in 7 days
+      + duplicate_cluster_size_24h * 5 (cap 20)         # many customers reporting the same thing → incident
+      + low_classifier_confidence ? 0 : 0               # no effect; flagged for review instead
+→ Low < 25 ≤ Medium < 50 ≤ High < 75 ≤ Critical
+```
+
+- Output includes every contributing term (`priority_reasons`).
+- Weights live in `priority_rules` (org-configurable in ENH) and are versioned.
+- **Evaluation:** a hand-labelled set of ~300 tickets with expected priority; report agreement and confusion. Weights are tuned on a dev half and reported on the other half.
+- *Future:* a learned urgency classifier as one more signal, but only if we have labelled data for it.
+
+### 3.4 Duplicate / similar detection (M5)
+
+- **Embedder:** `sentence-transformers/all-MiniLM-L6-v2` (384-d, Apache-2.0, ~90 MB). Alternative to compare: `BAAI/bge-small-en-v1.5` (384-d, MIT).
+- **Baseline:** TF-IDF cosine on the same pairs.
+- **Retrieval:** pgvector cosine distance, `WHERE organization_id = :org AND created_at > now() - interval ':window days' AND id <> :self`, top-K.
+- **Thresholds:** chosen from the labelled pair set's precision-recall curve (target precision ≥ 0.85 for "possible duplicate"). The numbers come from data, not a guess. Configurable per org.
+- **Metrics:** PR-AUC, precision/recall at the chosen threshold, recall@5 for "similar tickets" retrieval.
+- **Hosting note:** torch + sentence-transformers needs ~400–600 MB RAM. For the hosted profile, export
+  the model to ONNX and run with `onnxruntime`, or precompute demo embeddings locally. Open decision D-06.
+
+### 3.5 RAG response assistant (M6)
+
+| Stage | Choice | Why |
+|---|---|---|
+| Chunking | Markdown-heading-aware splitter, ~400 tokens, 60-token overlap, heading path prefixed to chunk | Policies are sectioned; headings add context |
+| Embedding | Same embedder as M5 (one model to host) | Simplicity |
+| Retrieval | Hybrid: pgvector top-20 + Postgres FTS top-20 → Reciprocal Rank Fusion → top-5 | Keyword matches (e.g. "30-day refund") matter; FTS is free inside Postgres |
+| Re-ranking (ENH) | Cross-encoder `ms-marco-MiniLM-L-6-v2` locally | Better precision; optional |
+| Sufficiency gate | If top cosine < τ (tuned on eval set) → "insufficient information" | Requirement: no invented policy |
+| Generation | Local **Ollama** model, temperature 0.2, strict grounded prompt with numbered sources, mandatory `[n]` citations, "If the sources don't contain the answer, say so" | ₹0, private |
+| Post-validation | Reject/flag drafts whose citations reference non-existent sources, or that contain sentences with policy-like content (numbers, durations, money) without a citation | Cheap hallucination guard |
+| Human approval | Draft → composer → explicit Send | Requirement |
+
+**Candidate local LLMs (decide by hardware, D-05):** `llama3.2:3b` (Llama 3.2 Community licence),
+`qwen2.5:3b`/`qwen2.5:7b` (verify licence per size), `phi3.5` (MIT), `mistral:7b` (Apache-2.0).
+3–4B models need ~4 GB RAM (4-bit); 7B needs ~8 GB.
+
+**Prompt versioning:** prompts live in `ml_runtime/prompts/*.md` with a version ID stored on every suggestion.
+
+**RAG evaluation (offline script):**
+- Retrieval: recall@5 and MRR on the question → expected-article set.
+- Generation: citation validity rate; "insufficient" correctness on out-of-scope questions (abstention precision/recall); manual faithfulness review of ~30 answers using a written rubric. No unvalidated "LLM-as-judge" scores are presented as fact.
+
+### 3.6 Business intelligence & anomaly detection (M9)
+
+1. **Aggregation:** nightly SQL → `daily_ticket_metrics` per org × (all, each category).
+2. **Univariate detector:** for each series, a 28-day rolling mean/std excluding the current window; flag when
+   z ≥ 3 (volume) or the change exceeds both an absolute and a relative minimum (avoids "100% increase from 1 to 2"). Day-of-week seasonality is handled by comparing to the same weekday or using a 7-day sum.
+3. **Trend detector:** compare the last 7 days vs the previous 28 days for resolution time and negative share, using a Mann-Whitney U test for significance.
+4. **Multivariate (ENH):** `IsolationForest` on daily vectors (volume, negative share, FRT, resolution time, escalations). Contamination is tuned on history with injected anomalies; reported as "unusual day" with feature contributions.
+5. **Evaluation:** inject synthetic anomalies into real historical series (documented) and measure detection precision/recall and detection delay.
+6. **Narrative:** deterministic template first (*"Payment Issues tickets rose to 84 in the last 7 days, 2.9× the previous 28-day weekly average of 29 (z = 4.1)."*). Optional LLM rephrase **must** pass a validator that extracts all numbers from the output and checks each against `evidence`; otherwise the template text is used.
+
+## 4. ML operations (lightweight, ₹0)
+
+- **Registry:** `ml_models` table + artifacts in `models/` (git-ignored). Published as GitHub Release assets for reproducibility. Large artifacts (roberta) are referenced by Hugging Face model ID + revision hash instead.
+- **Monitoring in-app:** override rate per category, share below the confidence threshold, prediction distribution drift vs training (population stability index), weekly.
+- **Retraining:** manual script that includes agent-corrected labels; a new version must beat the old one on the gold set before it can be activated.
+
+## 5. What can genuinely be claimed
+
+Allowed to claim: "trained and compared three classical models", "evaluated pretrained vs trained sentiment",
+"embedding-based duplicate detection with data-chosen thresholds", "RAG with abstention and citations",
+"statistical anomaly detection with an evaluated detector". Each claim is backed by a report in
+`MODEL_EVALUATION.md`, generated by scripts.
+
+Not to claim: production-grade accuracy on real customer data; that the LLM never hallucinates; fine-tuned LLMs.
