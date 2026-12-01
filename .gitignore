@@ -50,15 +50,20 @@ test-results/
 blob-report/
 
 # ---- Data, models & uploads (large or licence-restricted; fetched by scripts) ----
-data/
-ml/data/raw/
-ml/data/processed/
-models/
+# Anchored paths on purpose: an unanchored `data/` or `models/` would also hide
+# documentation (ml/data/README.md) and any source package named `models`.
+/data/
+/ml/data/*
+!/ml/data/README.md
+/ml/artifacts/
+/ml/reports/tmp/
+/models/
 *.joblib
 *.onnx
 *.safetensors
 *.bin
-uploads/
+/uploads/
+/backend/uploads/
 
 # ---- Logs ----
 *.log
