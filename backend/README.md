@@ -59,8 +59,8 @@ async def create_thing(session: DbSession) -> ...:
   pre-ping on checkout, recycled every 30 min) and are rolled back when returned to it.
 - The runtime URL (`RESOLVEAI_DATABASE_URL`) uses the `resolveai_app` role. Database URLs are
   `SecretStr` settings, so passwords never appear in logs or reprs.
-- **No data values in logs.** The engine sets `hide_parameters=True`, so bound values never appear
-  in exception messages or SQL logs. Unhandled database errors are logged as structured fields
+- **No data values in logs.** Both the application engine and the Alembic migration engine set
+  `hide_parameters=True`, so bound values never appear in exception messages or SQL logs. Unhandled database errors are logged as structured fields
   (`sqlstate`, `db_error`, `constraint`, `table`, `column`, `sql` with placeholders, `stack`), never
   as raw exception text. PostgreSQL messages can quote values, e.g.
   `DETAIL: Key (email)=(...) already exists`. Example log entry:

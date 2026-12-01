@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import StatementError
 
-from app.core.database import Database, DbSession
+from app.core.database import Database, DbSession, create_migration_engine
 from app.main import create_app
 from tests.conftest import make_settings
 from tests.integration.conftest import StackUrls, libpq_dsn
@@ -190,3 +190,20 @@ async def test_sqlalchemy_statement_logging_hides_parameters(
     logged = "\n".join(record.getMessage() for record in caplog.records)
     assert "SELECT CAST(%(v)s AS text)" in logged
     assert TEST_EMAIL not in logged
+
+
+@pytest.mark.anyio
+async def test_migration_engine_hides_parameters(urls: StackUrls) -> None:
+    """The Alembic (owner role) engine must hide values too: data migrations can fail on rows."""
+    engine = create_migration_engine(urls.owner_db)
+    try:
+        async with engine.connect() as conn:
+            with pytest.raises(StatementError) as caught:
+                await conn.execute(text("SELECT CAST(:v AS text), 1/0"), {"v": TEST_EMAIL})
+    finally:
+        await engine.dispose()
+
+    message = str(caught.value)
+    assert TEST_EMAIL not in message
+    assert "[SQL parameters hidden due to hide_parameters=True]" in message
+    assert "SELECT CAST(%(v)s AS text), 1/0" in message

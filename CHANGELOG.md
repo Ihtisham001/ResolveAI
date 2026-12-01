@@ -47,6 +47,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   database errors are logged as structured fields (SQLSTATE, constraint, table, column, SQL with
   placeholders, stack frames) instead of the raw exception text, because PostgreSQL messages
   can quote values (e.g. `DETAIL: Key (email)=(...) already exists`).
+  The Alembic migration engine (owner role) also sets `hide_parameters=True`, so a failing data
+  migration cannot print row values into migration output or CI logs.
 - The runtime app role can no longer modify `alembic_version` (default privileges had granted it
   INSERT/UPDATE/DELETE) (P1-T4).
 - The Postgres image trusts passwordless TCP connections on 127.0.0.1 inside the container by default.

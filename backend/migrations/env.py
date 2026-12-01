@@ -11,12 +11,10 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import get_settings
-from app.core.database import Base
+from app.core.database import Base, create_migration_engine
 
 # Models are imported here as they are added (P2-T1 onwards), so autogenerate can see them.
 
@@ -60,7 +58,7 @@ def _run_sync(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(_database_url(), poolclass=pool.NullPool)
+    engine = create_migration_engine(_database_url())
     try:
         async with engine.connect() as connection:
             await connection.run_sync(_run_sync)

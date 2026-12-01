@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy import MetaData
+from sqlalchemy import MetaData, pool
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -40,6 +40,15 @@ class Base(DeclarativeBase):
     """Declarative base for all ORM models (none exist yet; first tables arrive in P2-T1)."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def create_migration_engine(url: str) -> AsyncEngine:
+    """Engine used by Alembic (owner role). Single-use, so no pool.
+
+    ``hide_parameters=True`` as for the application engine: a failing data migration must not
+    print row values (customer emails, ticket text) into the migration output or CI logs.
+    """
+    return create_async_engine(url, poolclass=pool.NullPool, hide_parameters=True)
 
 
 class DatabaseUnavailableError(AppError):
