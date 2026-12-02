@@ -39,7 +39,7 @@ Permission column legend: **C** customer (own resources only) · **Ag** agent ·
 | POST | `/invitations` | Ad | Invite agent/admin |
 | GET / DELETE | `/invitations`, `/invitations/{id}` | Ad | List / revoke |
 | PATCH | `/users/{id}` | Ad | Change role, deactivate |
-| GET/PATCH | `/users/{id}/agent-profile` | Ad | Capacity, availability, skills |
+| GET/PATCH | `/users/{id}/agent-profile` | Ad | Capacity, availability, skills *(Phase 4, with `agent_profiles`)* |
 | GET | `/roles` | Ad | Roles + permissions |
 
 ### Customers (M2)
@@ -161,6 +161,32 @@ Generic client error (400).
 ### validation-error
 Request body, query or path failed validation (422). `errors[]` lists `loc`, `msg`, `type` for each
 problem. Rejected input values are never echoed back.
+
+### invalid-credentials
+Login failed (401). One message for every cause (unknown organisation or email, wrong password,
+disabled account), so the response never reveals whether an account exists.
+
+### invalid-session
+The refresh cookie is missing, unknown, expired, revoked or was reused (401). The cookie is cleared.
+
+### not-authenticated
+No valid access token (401, with `WWW-Authenticate: Bearer`). Also returned when the token's
+session was revoked, the user was deactivated or their role/permissions changed.
+
+### forbidden
+Authenticated, but not allowed (403): a missing permission, a missing `X-Requested-With` header on
+a cookie-authenticated endpoint, or an admin changing their own role or status.
+
+### invalid-invitation
+The invitation link is unknown, expired, revoked, already used or malformed (400). One answer for
+all of these.
+
+### too-many-requests
+Rate limit or login throttle reached (429). `Retry-After` gives the seconds to wait.
+
+### service-unavailable
+A required backend service is not configured (503), e.g. authentication without a database or JWT
+secret.
 
 ### not-found
 The resource does not exist **or is not visible to the caller** (404). Resources belonging to another

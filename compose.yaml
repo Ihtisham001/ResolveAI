@@ -97,6 +97,10 @@ services:
       <<: *backend-env
       # Access-token signing key: the API needs it, the worker does not (least privilege).
       RESOLVEAI_JWT_SECRET: ${RESOLVEAI_JWT_SECRET:?Set RESOLVEAI_JWT_SECRET in .env (openssl rand -hex 32)}
+      # Outgoing email (invitations) is caught by Mailpit: open http://localhost:8025 to read it.
+      RESOLVEAI_SMTP_HOST: mailpit
+      RESOLVEAI_SMTP_PORT: "1025"
+      RESOLVEAI_PUBLIC_APP_URL: ${RESOLVEAI_PUBLIC_APP_URL:-http://localhost:3000}
     ports:
       - "127.0.0.1:${RESOLVEAI_API_PORT:-8000}:8000"
     healthcheck:

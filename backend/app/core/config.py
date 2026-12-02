@@ -84,6 +84,21 @@ class Settings(BaseSettings):
     # Per-client-IP request limit on the public auth endpoints (SECURITY_DESIGN.md §5).
     auth_rate_limit_per_minute: int = Field(default=10, ge=1)
 
+    # ---- Email and invitations (P2-T5) ----
+    # Base URL of the web app, used to build links in emails (e.g. invitation acceptance).
+    public_app_url: str = "http://localhost:3000"
+    # Invitations are single use and expire after 72 hours (US-M1).
+    invitation_ttl_seconds: int = Field(default=72 * 3600, ge=3600, le=30 * 24 * 3600)
+    # Outgoing email. No host = email disabled: the admin gets the invitation link once in the API
+    # response instead (approved 2026-12-02). Locally Docker Compose points this at Mailpit.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = False
+    smtp_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
+    mail_from: str = "ResolveAI <no-reply@resolveai.localhost>"
+
     # ---- Health checks ----
     readiness_timeout_seconds: float = 2.0
     # RFC 9457 "type" URIs resolve to the documented error catalogue (a location we control).
@@ -114,6 +129,12 @@ class Settings(BaseSettings):
             raise ValueError("refresh_session_max_seconds must be >= refresh_token_ttl_seconds")
         if self.login_block_max_seconds < self.login_block_base_seconds:
             raise ValueError("login_block_max_seconds must be >= login_block_base_seconds")
+        if not self.public_app_url.startswith(("http://", "https://")):
+            raise ValueError("RESOLVEAI_PUBLIC_APP_URL must start with http:// or https://")
+        if self.environment is Environment.PRODUCTION and not self.public_app_url.startswith(
+            "https://"
+        ):
+            raise ValueError("RESOLVEAI_PUBLIC_APP_URL must use https in production")
         try:
             _ = self.trusted_proxy_networks
         except ValueError as error:
@@ -135,6 +156,10 @@ class Settings(BaseSettings):
         if self.refresh_cookie_secure is not None:
             return self.refresh_cookie_secure
         return self.environment is not Environment.LOCAL
+
+    @property
+    def app_base_url(self) -> str:
+        return self.public_app_url.rstrip("/")
 
     @property
     def is_production(self) -> bool:

@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Invitations and user management (P2-T5): `POST/GET /invitations`, `DELETE /invitations/{id}`,
+  public `POST /auth/invitations/accept`, `GET /users`, `PATCH /users/{id}`, `GET /roles`.
+  Single-use 72-hour invitation tokens (SHA-256 stored), staff roles only; acceptance creates the
+  account and logs in. Role changes and deactivation apply immediately (deactivation revokes all
+  sessions); admins cannot change themselves and the last active admin cannot be removed.
+- Outgoing email (P2-T5): SMTP mailer (Mailpit locally) with a disabled mode; without SMTP the
+  invitation link is returned once to the inviting admin. Settings `RESOLVEAI_PUBLIC_APP_URL`,
+  `RESOLVEAI_INVITATION_TTL_SECONDS`, `RESOLVEAI_SMTP_*`, `RESOLVEAI_MAIL_FROM`.
+- Cursor pagination helper (`{items, next_cursor}`) for list endpoints (P2-T5).
+- Stack checks: the API reaches Mailpit's SMTP port; `/api/v1/users` requires authentication.
 - Authorisation and tenant context (P2-T4): `require(*permissions)` dependency (401 / 403, unknown
   keys rejected at route definition), `CurrentContext` (`TenantContext` with the role's permission
   keys, checked against the database on every request), `TenantDb` (request session bound to the
@@ -99,6 +109,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
 
 ### Changed
+- Error catalogue (API_DESIGN.md §4) now documents every error type the API returns
+  (`invalid-credentials`, `invalid-session`, `not-authenticated`, `forbidden`,
+  `invalid-invitation`, `too-many-requests`, `service-unavailable`); the first six were missing.
+- Invitation links are no longer planned to be logged when SMTP is absent (SYSTEM_ARCHITECTURE.md
+  §7); they are shown once to the inviting admin instead (P2-T5, approved 2026-12-02).
 - `GET /api/v1/auth/me` uses the shared `CurrentContext` dependency (P2-T4); `Principal` was
   replaced by `TenantContext`. No API change.
 - Backend lint: S105/S106 (hard-coded password heuristics) are ignored in `tests/`, which use

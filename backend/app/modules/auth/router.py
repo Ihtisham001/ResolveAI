@@ -18,16 +18,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
 
-from app.core.client_ip import client_ip
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
 from app.core.errors import problem_response
-from app.modules.auth.dependencies import Auth, CurrentContext
+from app.modules.auth.dependencies import Auth, ClientIp, CurrentContext
 from app.modules.auth.errors import (
     AuthUnavailableError,
     CsrfHeaderMissingError,
     InvalidSessionError,
     RateLimitedError,
 )
+from app.modules.auth.invitations import InvitationAcceptance
 from app.modules.auth.rate_limit import AuthRateLimiter
 from app.modules.auth.registration import RegistrationService
 from app.modules.auth.schemas import (
@@ -38,12 +38,12 @@ from app.modules.auth.schemas import (
     TokenResponse,
 )
 from app.modules.auth.service import AuthService, AuthTokens
+from app.modules.users.schemas import InvitationAccept
 
 REFRESH_COOKIE = "resolveai_refresh"
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 # ------------------------------------------------------------------------------ dependencies
@@ -56,11 +56,6 @@ def get_registration_service(request: Request) -> RegistrationService:
     return service
 
 
-def request_client_ip(request: Request, settings: SettingsDep) -> str | None:
-    return client_ip(request, settings.trusted_proxy_networks)
-
-
-ClientIp = Annotated[str | None, Depends(request_client_ip)]
 Registration = Annotated[RegistrationService, Depends(get_registration_service)]
 
 
@@ -242,6 +237,37 @@ async def logout(request: Request, service: Auth, ip: ClientIp) -> Response:
     response = Response(status_code=status.HTTP_204_NO_CONTENT, headers=NO_STORE)
     _clear_refresh_cookie(response, service.settings)
     return response
+
+
+def get_invitation_acceptance(request: Request) -> InvitationAcceptance:
+    service: InvitationAcceptance | None = getattr(request.app.state, "invitations", None)
+    if service is None:
+        raise AuthUnavailableError()
+    return service
+
+
+@router.post(
+    "/invitations/accept",
+    status_code=status.HTTP_201_CREATED,
+    response_model=TokenResponse,
+    dependencies=[RateLimited],
+    summary="Accept an invitation: create the staff account and log in (FR-1.5)",
+)
+async def accept_invitation(
+    body: InvitationAccept,
+    request: Request,
+    acceptance: Annotated[InvitationAcceptance, Depends(get_invitation_acceptance)],
+    service: Auth,
+    ip: ClientIp,
+) -> JSONResponse:
+    tokens = await acceptance.accept(
+        token=body.token,
+        password=body.password,
+        full_name=body.full_name,
+        client_ip=ip,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return _token_response(tokens, service, status.HTTP_201_CREATED)
 
 
 @router.get("/me", response_model=MeResponse, summary="The authenticated principal")

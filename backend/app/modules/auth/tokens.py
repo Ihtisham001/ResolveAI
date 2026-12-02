@@ -152,16 +152,25 @@ def _parse_claims(claims: dict[str, Any]) -> AccessClaims:
     )
 
 
-def new_refresh_token() -> tuple[str, bytes]:
-    """Return ``(token for the client, SHA-256 digest for the database)``."""
+def new_opaque_token() -> tuple[str, bytes]:
+    """Return ``(256-bit URL-safe token for the client, SHA-256 digest for the database)``.
+
+    Used for refresh tokens and invitation tokens. Only the digest is ever stored.
+    """
     token = secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
-    return token, hash_refresh_token(token)
+    return token, hash_opaque_token(token)
 
 
-def hash_refresh_token(token: str) -> bytes:
+def hash_opaque_token(token: str) -> bytes:
     return hashlib.sha256(token.encode("ascii")).digest()
 
 
-def is_well_formed_refresh_token(token: str) -> bool:
+def is_well_formed_opaque_token(token: str) -> bool:
     """Cheap shape check before any hashing or database work."""
     return bool(_REFRESH_TOKEN.fullmatch(token))
+
+
+# Refresh-token names used by the session code (same format).
+new_refresh_token = new_opaque_token
+hash_refresh_token = hash_opaque_token
+is_well_formed_refresh_token = is_well_formed_opaque_token

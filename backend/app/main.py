@@ -12,13 +12,16 @@ from app.core.config import Settings, get_settings
 from app.core.database import Database
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.mailer import create_mailer
 from app.core.middleware import RequestContextMiddleware
 from app.core.redis import create_redis
+from app.modules.auth.invitations import InvitationAcceptance
 from app.modules.auth.rate_limit import AuthRateLimiter
 from app.modules.auth.registration import RegistrationService
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import AuthService
 from app.modules.health.router import router as health_router
+from app.modules.users.router import router as users_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -35,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.auth = AuthService(app.state.db, settings, redis=app.state.redis)
             app.state.registration = RegistrationService(app.state.auth, app.state.db)
             app.state.auth_rate_limiter = AuthRateLimiter(settings, app.state.redis)
+            app.state.invitations = InvitationAcceptance(app.state.auth, app.state.db)
         try:
             yield
         finally:
@@ -57,6 +61,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.auth = None
     app.state.registration = None
     app.state.auth_rate_limiter = None
+    app.state.invitations = None
+    app.state.mailer = create_mailer(settings)
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)
@@ -64,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Health is unversioned (used by hosting platforms); domain routers mount under api_v1_prefix.
     app.include_router(health_router)
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
+    app.include_router(users_router, prefix=settings.api_v1_prefix)
 
     return app
 
