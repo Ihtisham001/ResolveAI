@@ -105,6 +105,11 @@ DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, dupli
 
 ## Phase 13 — Docker, CI/CD, deployment
 - Production Dockerfiles (multi-stage, non-root), `lite` profile build, re-verify free tiers, deploy Vercel + Render + Neon, GitHub Actions cron, demo reseed, smoke tests against the deployed demo.
+- HSTS and CSP `upgrade-insecure-requests` on the hosted (HTTPS) frontend; trusted-proxy verification before setting `RESOLVEAI_TRUSTED_PROXIES` (SECURITY_DESIGN.md §2.2).
+
+### Security follow-ups (each needs its own approval)
+- **SEC-FU-1 Strict script CSP**: remove `'unsafe-inline'` from `script-src` (nonces or hashes), stricter `style-src`, Trusted Types, violation reporting; must be reconciled with partial prerendering. See SECURITY_DESIGN.md §5.
+- **SEC-FU-2 Backend security headers**: FastAPI middleware for API response headers (`X-Content-Type-Options: nosniff` and others). See SECURITY_DESIGN.md §5.
 
 ## Phase 14 — Documentation & portfolio
 - README (problem, solution, features, architecture, screenshots/GIFs, setup), finalise all docs, MODEL_EVALUATION.md, recorded demo video of the `full` profile, CHANGELOG, CONTRIBUTING, release tag v1.0.
