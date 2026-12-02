@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Frontend test and E2E foundation (P2-T7.1): Vitest component tests in jsdom with React Testing
+  Library (`*.test.tsx`; `*.test.ts` stay in Node), Playwright (Chromium, one worker, no retries)
+  against `next start` and the Compose stack, with a fixture that fails tests on console errors or
+  CSP violations, and three smoke tests (page renders, `/api` proxy reaches the backend, CI-only
+  rate limit active). New blocking `e2e` job in `ci.yml` on every pull request and push to `main`
+  (read-only token, pinned actions, no secrets, artifacts only on failure for 3 days).
+  `RESOLVEAI_AUTH_RATE_LIMIT_PER_MINUTE` is now passed to the API container by Docker Compose
+  (default unchanged at 10; the E2E job sets 10000 in its throwaway `.env`). Dev dependencies only:
+  `@playwright/test`, `@testing-library/react`, `@testing-library/dom`, `@vitejs/plugin-react`,
+  `jsdom` (pinned).
 - Isolation & permission test harness (P2-T6, `backend/tests/integration/security/`): a registry
   of every route and every relation (tables, views, materialized views, foreign tables; all
   non-system schemas) that CI enforces (undeclared objects, unsafe views, or route dependencies

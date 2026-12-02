@@ -14,16 +14,17 @@ Next.js (App Router) + TypeScript (strict) + Tailwind CSS v4 + shadcn/ui fronten
 
 Run from `frontend/`:
 
-| Command             | What it does                                                       |
-| ------------------- | ------------------------------------------------------------------ |
-| `pnpm install`      | Install dependencies from `pnpm-lock.yaml`                         |
-| `pnpm dev`          | Dev server on http://localhost:3000                                |
-| `pnpm lint`         | ESLint (Next.js core-web-vitals + TypeScript rules), zero warnings |
-| `pnpm typecheck`    | Generate Next.js route types, then `tsc --noEmit` (strict)         |
-| `pnpm format:check` | Prettier check (`pnpm format` to fix)                              |
-| `pnpm test`         | Vitest unit tests                                                  |
-| `pnpm build`        | Production build                                                   |
-| `pnpm check`        | All of the above in order (lint, typecheck, format, tests, build)  |
+| Command             | What it does                                                                     |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `pnpm install`      | Install dependencies from `pnpm-lock.yaml`                                       |
+| `pnpm dev`          | Dev server on http://localhost:3000                                              |
+| `pnpm lint`         | ESLint (Next.js core-web-vitals + TypeScript rules), zero warnings               |
+| `pnpm typecheck`    | Generate Next.js route types, then `tsc --noEmit` (strict)                       |
+| `pnpm format:check` | Prettier check (`pnpm format` to fix)                                            |
+| `pnpm test`         | Vitest: unit tests (`*.test.ts`, Node) and component tests (`*.test.tsx`, jsdom) |
+| `pnpm build`        | Production build                                                                 |
+| `pnpm check`        | All of the above in order (lint, typecheck, format, tests, build)                |
+| `pnpm e2e`          | Playwright browser tests (needs the Compose stack and a build; see below)        |
 
 ## API proxy
 
@@ -60,7 +61,45 @@ src/
 │   ├── ui/             # shadcn/ui components (added with `pnpm dlx shadcn@<version> add`)
 │   └── theme-toggle.tsx
 └── lib/                # api-proxy.ts, theme.ts, utils.ts (+ *.test.ts)
+e2e/                    # Playwright specs (*.spec.ts); support/: fixtures, credentials, API helper
 ```
+
+## Tests
+
+- **Unit and component tests** (Vitest, `pnpm test`): `*.test.ts` run in Node; `*.test.tsx` run in
+  jsdom with React Testing Library (setup in `vitest.setup.ts`).
+- **End-to-end tests** (Playwright, `pnpm e2e`): Chromium only, one worker, no retries, against
+  `next start` (a production build) whose `/api` proxy reaches the real backend of the Compose
+  stack. Every test fails on browser console errors, uncaught exceptions or CSP violations
+  (`e2e/support/fixtures.ts`). Traces and screenshots are kept only for failing tests.
+- **E2E helpers** (`e2e/support/`): `newOrganisation()` / `newUser()` give unique random test
+  identities (no hard-coded credentials); `apiRequest()` calls the backend **only** through the
+  same-origin `/api` proxy and rejects paths that could bypass it. Their own unit tests
+  (`*.test.ts`) run with Vitest.
+
+### End-to-end tests
+
+The tests make more than 10 auth requests per minute from one IP, which the backend's default
+per-IP auth rate limit (10/min) would reject with 429. Raise it **for your local stack only**:
+
+1. In the repository root `.env`, set `RESOLVEAI_AUTH_RATE_LIMIT_PER_MINUTE=10000`, then
+   (re)start the API: `docker compose up -d --wait api`. Alternatively, without editing `.env`:
+   `RESOLVEAI_AUTH_RATE_LIMIT_PER_MINUTE=10000 docker compose up -d --wait api`.
+2. Once per machine: `pnpm exec playwright install chromium`.
+3. Build with the backend origin set (rewrites are fixed at build time), then run the tests:
+
+   ```bash
+   RESOLVEAI_API_URL=http://127.0.0.1:8000 pnpm build
+   pnpm e2e
+   ```
+
+Playwright starts `next start` on http://127.0.0.1:3100 (`E2E_PORT` to change), or reuses a
+server already running there (not in CI). Reports go to `playwright-report/` and
+`test-results/` (git-ignored). Afterwards, restore the default limit by removing the line from
+`.env` (or dropping the variable) and running `docker compose up -d --wait api` again.
+
+CI runs the same steps in the `e2e` job of `.github/workflows/ci.yml`, with the raised limit
+only in its throwaway `.env` (CONTRIBUTING.md "Continuous integration").
 
 `AGENTS.md` is written by Next.js itself (`next dev` re-creates it). It is committed so the working
 tree stays clean.
@@ -69,16 +108,19 @@ tree stays clean.
 
 See [UI_UX_SPECIFICATION.md](../docs/UI_UX_SPECIFICATION.md):
 
-| Route group                                 | Audience                             |
-| ------------------------------------------- | ------------------------------------ |
-| `/`, `/login`, `/signup`, `/invite/[token]` | Public                               |
-| `/portal/[orgSlug]/…`                       | Customers                            |
-| `/app/…`                                    | Agents and admins (permission-gated) |
+| Route group                                     | Audience                             |
+| ----------------------------------------------- | ------------------------------------ |
+| `/`, `/login`, `/signup`, `/invitations/accept` | Public                               |
+| `/portal/[orgSlug]/…`                           | Customers                            |
+| `/app/…`                                        | Agents and admins (permission-gated) |
+
+Invitation links have the form `/invitations/accept#token=…` (the backend's link format, P2-T5).
+The token is in the URL fragment, so the browser never sends it to any server or in a `Referer`
+header; the page will read it in the browser and remove it from the address bar (P2-T7.5).
 
 ## Not in this task
 
 - Docker: the frontend runs on the host (`pnpm dev`); it is not part of the Compose stack.
 - CI for these checks: P1-T6.
-- Component (DOM) tests and Playwright E2E: added with the first real screens.
 - Security headers / CSP: with the auth pages (P2-T7). The inline theme script will then need a
   CSP hash or nonce.
