@@ -2,5 +2,8 @@
 node_modules/
 pnpm-lock.yaml
 next-env.d.ts
+test-results/
+playwright-report/
+blob-report/
 # Written by Next.js itself (see the file); keep it byte-identical.
 AGENTS.md

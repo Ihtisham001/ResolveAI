@@ -57,13 +57,14 @@ Examples: `feat(tickets): add status transition validation` · `ml(classifier): 
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request to `main` and
-every push to `main`. A pull request should only be merged when all three jobs are green, and,
+every push to `main`. A pull request should only be merged when all four jobs are green, and,
 when it ran, the security mutation workflow below as well.
 
 | Job | What it runs | Reproduce locally (repo root) |
 |---|---|---|
 | **Backend** | `uv sync --frozen`, `ruff check`, `ruff format --check`, `mypy app tests migrations` (strict), then the full Docker Compose stack, `infra/scripts/test-backend.sh` (unit + integration on the isolated `resolveai_test` database and Redis db 15) and `infra/scripts/check-stack.sh` | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests migrations && cd ..`, then `docker compose up -d --build --wait`, `infra/scripts/test-backend.sh`, `infra/scripts/check-stack.sh` |
 | **Frontend** | `pnpm install --frozen-lockfile`, `pnpm check` (ESLint, typecheck, Prettier, Vitest, production build) on Node.js 24 | `cd frontend && pnpm install --frozen-lockfile && pnpm check` |
+| **E2E** | The API and its dependencies via Docker Compose (random secrets, auth rate limit raised to 10000 in the throwaway `.env` only), `pnpm install --frozen-lockfile`, Playwright Chromium, `pnpm build`, `pnpm e2e` against `next start`. On failure: Playwright report/traces uploaded (3-day retention) and service logs printed; the stack is always removed (`down -v`) | See [frontend/README.md](frontend/README.md#end-to-end-tests) |
 | **Secret scan** | gitleaks 8.30.1 over the full git history, default rules, values redacted | `gitleaks git --redact --no-banner .` (e.g. `brew install gitleaks`) |
 
 A second workflow, [`.github/workflows/security-mutation.yml`](.github/workflows/security-mutation.yml),
@@ -75,8 +76,10 @@ backend and fails unless the harness catches every one. Reproduce locally (stack
 
 How CI provides the stack: it copies `.env.example` to `.env` and replaces the three passwords
 with random values generated for that run (masked in logs). No repository secrets are used.
-The backend job therefore uses the same Compose file, init scripts and test scripts as a
-developer machine, not a separate CI-only database setup.
+The backend and E2E jobs therefore use the same Compose file, init scripts and test scripts as a
+developer machine, not a separate CI-only database setup. The E2E job also appends
+`RESOLVEAI_AUTH_RATE_LIMIT_PER_MINUTE=10000` to its `.env`; the default (10) is unchanged everywhere
+else.
 
 Workflow rules (keep them when editing the workflow):
 - Triggers are `pull_request` and `push` only. Never `pull_request_target`.

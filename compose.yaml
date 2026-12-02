@@ -101,6 +101,9 @@ services:
       RESOLVEAI_SMTP_HOST: mailpit
       RESOLVEAI_SMTP_PORT: "1025"
       RESOLVEAI_PUBLIC_APP_URL: ${RESOLVEAI_PUBLIC_APP_URL:-http://localhost:3000}
+      # Requests per minute per client IP on the public auth endpoints. Keep the default (10);
+      # raise it only to run the browser end-to-end tests (frontend/README.md "End-to-end tests").
+      RESOLVEAI_AUTH_RATE_LIMIT_PER_MINUTE: ${RESOLVEAI_AUTH_RATE_LIMIT_PER_MINUTE:-10}
     ports:
       - "127.0.0.1:${RESOLVEAI_API_PORT:-8000}:8000"
     healthcheck:
