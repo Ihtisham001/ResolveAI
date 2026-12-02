@@ -60,7 +60,8 @@ src/
 ├── components/
 │   ├── ui/             # shadcn/ui components (added with `pnpm dlx shadcn@<version> add`)
 │   └── theme-toggle.tsx
-└── lib/                # api-proxy.ts, theme.ts, utils.ts (+ *.test.ts)
+└── lib/                # api-proxy.ts, security-headers.ts, theme.ts, utils.ts (+ *.test.ts)
+    └── api/            # API client, ApiError, generated OpenAPI types (see below)
 e2e/                    # Playwright specs (*.spec.ts); support/: fixtures, credentials, API helper
 ```
 
@@ -103,6 +104,26 @@ only in its throwaway `.env` (CONTRIBUTING.md "Continuous integration").
 
 `AGENTS.md` is written by Next.js itself (`next dev` re-creates it). It is committed so the working
 tree stays clean.
+
+## API client
+
+`src/lib/api/` (P2-T7.3) is how the browser talks to the backend:
+
+- `createApiClient({ getAccessToken })` returns `apiFetch<T>(path, options)`. Paths are relative
+  to `/api/v1` (e.g. `/auth/me`) and are refused if they could leave the origin or `/api/v1`
+  (absolute or protocol-relative URLs, backslashes, `..` including `%2e`). Requests are
+  same-origin, `cache: "no-store"` and `redirect: "error"`; the access token (if the hook returns
+  one) is sent as `Authorization: Bearer`, never in a URL. Browser only.
+- Errors are `ApiError` (`problem.ts`): `kind` (`problem`, `http`, `network`,
+  `invalid-response`), `status`, `code` (the API_DESIGN.md §4 error code), `requestId`,
+  `retryAfterSeconds` and `fieldErrors`. Messages never contain bodies or tokens.
+- Types: `types.ts` names the generated `schema.d.ts`, which `openapi-typescript` builds from
+  `openapi.json`, a committed snapshot of the backend's OpenAPI document. Both are generated: do
+  not edit them. After a backend API change run `infra/scripts/export-openapi.sh` (repo root)
+  and commit both files. CI fails while either is stale (`pnpm api:types:check` in `pnpm check`;
+  `backend/tests/test_openapi_snapshot.py`).
+- Error responses are not in the OpenAPI document, so `problem.ts` follows the catalogue in
+  docs/API_DESIGN.md §4 by hand.
 
 ## Security headers
 

@@ -2,6 +2,9 @@
 node_modules/
 pnpm-lock.yaml
 next-env.d.ts
+# Generated API files (P2-T7.3): byte-for-byte as generated, checked for drift instead.
+src/lib/api/openapi.json
+src/lib/api/schema.d.ts
 test-results/
 playwright-report/
 blob-report/
