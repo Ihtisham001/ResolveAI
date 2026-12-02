@@ -1,0 +1,24 @@
+diff --git a/backend/migrations/versions/20261203_0003_tickets.py b/backend/migrations/versions/20261203_0003_tickets.py
+index 1e791c8..1e457e4 100644
+--- a/backend/migrations/versions/20261203_0003_tickets.py
++++ b/backend/migrations/versions/20261203_0003_tickets.py
+@@ -370,10 +370,6 @@ def upgrade() -> None:
+         "CREATE TRIGGER bump_version BEFORE UPDATE ON tickets "
+         "FOR EACH ROW EXECUTE FUNCTION bump_ticket_version()"
+     )
+-    op.execute(
+-        "CREATE TRIGGER ticket_events_append_only BEFORE UPDATE OR DELETE ON ticket_events "
+-        "FOR EACH ROW EXECUTE FUNCTION reject_ticket_event_change()"
+-    )
+     op.execute(
+         "CREATE TRIGGER ticket_events_no_truncate BEFORE TRUNCATE ON ticket_events "
+         "FOR EACH STATEMENT EXECUTE FUNCTION reject_ticket_event_change()"
+@@ -388,7 +384,7 @@ def upgrade() -> None:
+     # Default privileges (DB init script) grant the app SELECT, INSERT, UPDATE, DELETE.
+     for table in ("ticket_categories", "ticket_sequences", "tickets", "customer_feedback"):
+         op.execute(f"REVOKE DELETE ON {table} FROM {APP_ROLE}")
+-    for table in ("ticket_messages", "ticket_events"):  # immutable once written
++    for table in ("ticket_messages",):  # MUTANT
+         op.execute(f"REVOKE UPDATE, DELETE ON {table} FROM {APP_ROLE}")
+     for function in ("bump_ticket_version()", "reject_ticket_event_change()"):
+         op.execute(f"REVOKE ALL ON FUNCTION {function} FROM PUBLIC")

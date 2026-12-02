@@ -1,0 +1,9 @@
+diff --git a/backend/migrations/versions/20261203_0003_tickets.py b/backend/migrations/versions/20261203_0003_tickets.py
+index 0d55b97..7d7c066 100644
+--- a/backend/migrations/versions/20261203_0003_tickets.py
++++ b/backend/migrations/versions/20261203_0003_tickets.py
+@@ -382,3 +382,3 @@ def upgrade() -> None:
+     # ------------------------------------------------------------------ row-level security
+-    for table in TABLES:
++    for table in (t for t in TABLES if t != "tickets"):  # MUTANT
+         for statement in tenant_rls_statements(table):

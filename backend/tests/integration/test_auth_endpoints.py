@@ -1,6 +1,7 @@
 """P2-T3 auth endpoints over HTTP against the real database (RLS) and Redis."""
 
 import secrets
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from http.cookies import SimpleCookie
@@ -11,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.modules.tickets.defaults import DEFAULT_CATEGORIES, reference_prefix
 from tests.auth_support import auth_settings
 from tests.integration.conftest import StackUrls
 from tests.integration.identity import as_app, scalar
@@ -115,6 +117,21 @@ def test_signup_creates_organisation_admin_and_session(client: TestClient) -> No
     assert me.json()["user"]["role"] == "admin"
     assert len(me.json()["permissions"]) == 17
     assert me.json()["organization"]["id"] == body["organization_id"]
+
+
+def test_signup_seeds_ticket_categories_and_numbering(client: TestClient, urls: StackUrls) -> None:
+    """P3-T2 (D-P3T2-3, D-P3T2-4): in the signup transaction, the 8 default categories and the
+    ticket sequence, whose prefix comes from the slug."""
+    slug = f"seed-co-{secrets.token_hex(3)}"
+    response = signup(client, organization_slug=slug, email=f"owner@{slug}.test")
+    assert response.status_code == 201
+    org = uuid.UUID(response.json()["organization_id"])
+    with as_app(urls, org) as conn:
+        keys = {row[0] for row in conn.execute("SELECT key FROM ticket_categories")}
+        sequence = conn.execute("SELECT prefix, next_value FROM ticket_sequences").fetchall()
+    assert keys == {key for key, _ in DEFAULT_CATEGORIES}
+    assert sequence == [(reference_prefix(slug), 1)]
+    assert sequence[0][0] == ("SEEDCO" + slug[-6:]).upper()[:10]
 
 
 def test_signup_rejects_a_taken_slug(client: TestClient) -> None:
@@ -281,7 +298,15 @@ def test_login_throttling_returns_retry_after(
     assert 1 <= int(blocked.headers["retry-after"]) <= 30
 
 
+def wait_for_fresh_rate_window(margin: float = 2.0) -> None:
+    """The limiter counts in fixed calendar minutes; the test's requests must not straddle one."""
+    remaining = 60 - time.time() % 60
+    if remaining < margin:
+        time.sleep(remaining + 0.05)
+
+
 def test_public_auth_endpoints_are_rate_limited_per_ip(make_client: ClientFactory) -> None:
+    wait_for_fresh_rate_window()
     client = make_client(auth_rate_limit_per_minute=3)
     codes = [login(client, "acme", "a@example.test", "x").status_code for _ in range(4)]
     assert codes == [401, 401, 401, 429]

@@ -341,7 +341,9 @@ def served_routes(app: FastAPI) -> tuple[list[ServedRoute], set[str]]:
 class TableKind(Enum):
     TENANT = "tenant"  # full RLS: rows of the bound organisation only, for every command
     CATALOGUE = "catalogue"  # roles: system rows (no org) + own org's rows; app role read-only
-    APPEND_ONLY = "append_only"  # audit_logs: insert own org or pre-auth, read own, never change
+    # Insert and read own organisation, never change (audit_logs also takes pre-auth inserts;
+    # ticket messages and events are immutable once written).
+    APPEND_ONLY = "append_only"
 
 
 @dataclass(frozen=True)
@@ -349,6 +351,8 @@ class Table:
     name: str
     kind: TableKind
     org_column: str = "organization_id"
+    # Column that identifies one row (ticket_sequences is keyed by its organisation).
+    key_column: str = "id"
     # A harmless column the app may legitimately update (for cross-org UPDATE probes).
     update_set: str | None = None
     # The app role must not have DELETE (soft delete / append-only).
@@ -364,6 +368,19 @@ TABLES: tuple[Table, ...] = (
     Table("invitations", TableKind.TENANT, update_set="expires_at = now() + interval '1 hour'"),
     Table("roles", TableKind.CATALOGUE, update_set="name = 'Hacked'", app_may_delete=False),
     Table("audit_logs", TableKind.APPEND_ONLY, app_may_delete=False),
+    # P3-T2 (migration 0003, D-P3T2-5)
+    Table("ticket_categories", TableKind.TENANT, update_set="name = 'Hacked'",
+          app_may_delete=False),
+    Table("ticket_sequences", TableKind.TENANT, key_column="organization_id",
+          update_set="next_value = next_value + 1", app_may_delete=False),
+    Table("tickets", TableKind.TENANT, update_set="subject = 'Hacked subject'",
+          app_may_delete=False),
+    Table("ticket_messages", TableKind.APPEND_ONLY, app_may_delete=False),
+    Table("attachments", TableKind.TENANT, update_set="original_filename = 'hacked.txt'"),
+    Table("ticket_events", TableKind.APPEND_ONLY, app_may_delete=False),
+    Table("customer_feedback", TableKind.TENANT, update_set="comment = 'Hacked'",
+          app_may_delete=False),
+    Table("notifications", TableKind.TENANT, update_set="read_at = now()"),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}
