@@ -1,12 +1,11 @@
 "use client";
 
 /**
- * React binding for the browser session (P2-T7.4). Not mounted anywhere yet: P2-T7.5/P2-T7.6
- * mount it only on routes that need a session (each start costs one `/auth/refresh`, which counts
+ * React binding for the browser session (P2-T7.4). Mounted only on routes that need a session
+ * (`/app`, `/portal/[orgSlug]`; P2-T7.5) (each start costs one `/auth/refresh`, which counts
  * against the per-IP auth rate limit).
  *
- *   const manager = useMemo(() => new SessionManager(), []);
- *   <SessionProvider manager={manager}>...</SessionProvider>
+ *   <SessionProvider manager={getSessionManager()}>...</SessionProvider>
  *   const { status, me } = useSession();
  */
 
