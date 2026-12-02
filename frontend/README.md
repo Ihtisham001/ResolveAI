@@ -59,6 +59,7 @@ src/
 ├── app/                # App Router: layout (fonts, theme script), placeholder page, icon
 ├── components/
 │   ├── ui/             # shadcn/ui components (added with `pnpm dlx shadcn@<version> add`)
+│   ├── shell/          # route guards, staff app and portal shells, nav, RequirePermission
 │   └── theme-toggle.tsx
 └── lib/                # api-proxy.ts, security-headers.ts, theme.ts, utils.ts (+ *.test.ts)
     └── api/            # API client, ApiError, generated OpenAPI types (see below)
@@ -183,10 +184,17 @@ header; the page reads it in the browser and removes it from the address bar (P2
 
 Implemented in P2-T7.5: `/login`, `/signup`, `/invitations/accept`, `/portal/[orgSlug]/login` and
 `/register` (forms in `src/components/auth/`, logic in `src/lib/auth/forms.ts`: zod schemas
-mirroring the API limits, error messages, where users land), plus minimal signed-in placeholders at
-`/app` and `/portal/[orgSlug]` that P2-T7.6 replaces with guards and the real shells. The auth
-pages sign in through `SessionManager.signInWith` and do not restore the session (no
-`/auth/refresh` per visit).
+mirroring the API limits, error messages, where users land). The auth pages sign in through
+`SessionManager.signInWith` and do not restore the session (no `/auth/refresh` per visit).
+
+Implemented in P2-T7.6 (`src/components/shell/`, `src/lib/auth/route-guard.ts`): browser-side
+route guards and the shells. `/app/*` (layout `app/app/layout.tsx`) shows the staff shell
+(collapsible sidebar with items by permission, top bar with organisation, theme toggle, user and
+logout); portal pages in the `(portal)` route group show the portal shell (organisation, My
+tickets, user and logout); login and registration are in the `(auth)` group, outside the guard.
+Signed-out visitors are sent to the area's login page with `next`; each role is sent to its own
+area; a logout in any tab moves every tab to the login page. New pages add their sidebar item to
+`nav.ts` and can wrap their content in `<RequirePermission permissions={[...]}>`.
 
 ## Not in this task
 

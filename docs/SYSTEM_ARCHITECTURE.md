@@ -224,6 +224,12 @@ pre-aggregated daily table so detectors run quickly and reproducibly.
   and retry on 401, cross-tab coordination, fallback mode), `createSessionClient` for authenticated calls, and a
   thin React binding (`SessionProvider`, `useSession`, built on `useSyncExternalStore`). Server rendering sees an
   unknown session; guards and data loading happen in the browser. Protocol: SECURITY_DESIGN.md §2.4.
+- Shells and guards (P2-T7.6): `src/components/shell/`. `app/app/layout.tsx` wraps every `/app`
+  page in `StaffApp` (session, guard, sidebar and top bar); the `(portal)` route group under
+  `/portal/[orgSlug]` wraps the portal pages in `CustomerPortal`, while login and registration
+  sit in the `(auth)` group without a session. Sidebar items are listed in `nav.ts` with the
+  permissions they need; only pages that exist are listed. `useMe()` gives guarded pages the
+  signed-in user; `RequirePermission` shows a "no access" state.
 
 ## 7. Technology additions beyond the brief (and why)
 

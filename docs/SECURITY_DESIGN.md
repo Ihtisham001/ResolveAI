@@ -273,8 +273,17 @@ here), D-7.4-2 (another tab's sign-in as a different identity is adopted and rep
     the per-IP auth rate limit, so the provider is mounted only on routes that need a session
     (`/app` and `/portal/[orgSlug]`). The auth pages (`/login`, `/signup`, the portal login and
     registration, `/invitations/accept`) never restore the session: they only sign in, through
-    `signInWith` (P2-T7.5, D-7.5-1). A signed-in user who opens them sees the form; redirecting
-    them away comes with the route guards (P2-T7.6).
+    `signInWith` (P2-T7.5, D-7.5-1). A signed-in user who opens them sees the form, and signing
+    in again replaces the session. They are not redirected away, because finding out would cost
+    a refresh per visit (kept in P2-T7.6, D-7.6-1(a)).
+- **Route guards (P2-T7.6):** `/app/*` and the portal pages other than login and registration
+  are guarded in the browser (`decideRoute` in `frontend/src/lib/auth/route-guard.ts`), because
+  the token exists only in tab memory. Signed-out visitors go to the area's login page with a
+  `next` that the login page re-checks with `safeNextPath`; customers in `/app` and customers of
+  another organisation go to their own portal; staff in a portal go to `/app`. The decision is
+  re-made on every session change (logout in another tab, refused token, new identity). Guards
+  and `RequirePermission` only decide what is shown: they are not a security boundary. Every
+  API call is still authorised by the backend (`require(...)`, row-level security).
 - **Auth pages (P2-T7.5):** login failures show one generic message (never which field was
   wrong); 429 shows the `Retry-After` wait; after signing in, customers always go to their own
   portal and staff to a `safeNextPath` page under `/app`. The invitation token is read from the URL
