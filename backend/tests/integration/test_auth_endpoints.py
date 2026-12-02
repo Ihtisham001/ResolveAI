@@ -1,6 +1,7 @@
 """P2-T3 auth endpoints over HTTP against the real database (RLS) and Redis."""
 
 import secrets
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from http.cookies import SimpleCookie
@@ -297,7 +298,15 @@ def test_login_throttling_returns_retry_after(
     assert 1 <= int(blocked.headers["retry-after"]) <= 30
 
 
+def wait_for_fresh_rate_window(margin: float = 2.0) -> None:
+    """The limiter counts in fixed calendar minutes; the test's requests must not straddle one."""
+    remaining = 60 - time.time() % 60
+    if remaining < margin:
+        time.sleep(remaining + 0.05)
+
+
 def test_public_auth_endpoints_are_rate_limited_per_ip(make_client: ClientFactory) -> None:
+    wait_for_fresh_rate_window()
     client = make_client(auth_rate_limit_per_minute=3)
     codes = [login(client, "acme", "a@example.test", "x").status_code for _ in range(4)]
     assert codes == [401, 401, 401, 429]
