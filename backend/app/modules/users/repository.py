@@ -61,6 +61,31 @@ class UserRepository(TenantRepository[User]):
         )
         return [user.id for user in await self._all(statement)]
 
+    async def active_staff_member(self, user_id: uuid.UUID) -> User | None:
+        """An active agent or admin (a valid ticket assignee, P3-T3), or None."""
+        return await self._one_or_none(
+            self._staff().where(User.id == user_id, User.status == "active")
+        )
+
+    async def active_admin_ids(self) -> list[uuid.UUID]:
+        """Active admins (recipients of escalation notifications, P3-T3)."""
+        statement = (
+            self._select()
+            .join(User.role)
+            .where(Role.key == "admin", User.status == "active")
+            .order_by(User.id)
+        )
+        return [user.id for user in await self._all(statement)]
+
+    async def names_by_id(self, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Full names of the organisation's users with these ids (authors, assignees)."""
+        if not ids:
+            return {}
+        return {
+            user.id: user.full_name
+            for user in await self._all(self._select().where(User.id.in_(ids)))
+        }
+
     async def email_exists(self, email: str) -> bool:
         return (await self._one_or_none(self._select().where(User.email == email))) is not None
 

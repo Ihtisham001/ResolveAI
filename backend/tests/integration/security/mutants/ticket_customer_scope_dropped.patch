@@ -1,0 +1,10 @@
+diff --git a/backend/app/modules/tickets/repository.py b/backend/app/modules/tickets/repository.py
+--- a/backend/app/modules/tickets/repository.py
++++ b/backend/app/modules/tickets/repository.py
+@@ -43,4 +43,4 @@
+         statement = self._select()
+-        if customer_id is not None:
+-            statement = statement.where(Ticket.customer_id == customer_id)
++        if customer_id is not None:  # MUTANT
++            pass
+         return statement

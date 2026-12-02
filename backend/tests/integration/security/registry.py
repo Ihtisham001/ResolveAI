@@ -22,7 +22,7 @@ from starlette.routing import BaseRoute
 
 from app.modules.auth.dependencies import current_context
 from app.modules.auth.tokens import AccessTokenService
-from tests.integration.security.world import API, Org, add_staff, invite
+from tests.integration.security.world import API, Org, add_staff, create_ticket, invite
 
 # ------------------------------------------------------------------------------ route model
 
@@ -47,6 +47,12 @@ class Call:
     method: str
     path: str
     json: dict[str, Any] | None = None
+    # Request headers besides Authorization (e.g. If-Match on ticket changes, P3-T3).
+    headers: dict[str, str] = field(default_factory=dict)
+
+    def with_auth(self, auth: dict[str, str]) -> dict[str, str]:
+        """This call's headers plus the caller's (``auth`` wins on a clash)."""
+        return {**self.headers, **auth}
 
 
 @dataclass(frozen=True)
@@ -78,8 +84,11 @@ class Route:
     # in the response. A route that returns no tenant data says so with no_tenant_data=True.
     own_ids: Callable[[Org, str], set[uuid.UUID]] | None = None
     no_tenant_data: bool = False
-    # Accepts the shared ``cursor`` pagination parameter (keyset: items with id < cursor).
+    # Accepts the shared ``cursor`` pagination parameter (keyset: the items after the cursor).
     paginated: bool = False
+    # The role whose own call is the positive control in the cross-organisation tests (and who
+    # pages through lists). Customer routes are called by customers.
+    actor: str = "admin"
 
     @property
     def key(self) -> tuple[str, str]:
@@ -125,6 +134,104 @@ def fresh_email() -> str:
 
 
 USERS_MANAGE = frozenset({"users.manage"})
+
+
+# P3-T3 tickets ---------------------------------------------------------------------------
+
+
+def new_ticket(ctx: Ctx) -> uuid.UUID:
+    """A fresh open ticket of ctx.org's customer, at version 1."""
+    return create_ticket(ctx.client, ctx.org)
+
+
+def staff_call(ctx: Ctx, method: str, path: str, json: dict[str, Any], version: int) -> None:
+    response = ctx.client.request(
+        method,
+        f"{API}{path}",
+        json=json,
+        headers={**ctx.org.admin.headers, "If-Match": f'"{version}"'},
+    )
+    assert response.status_code == 200, response.text
+
+
+def resolved_ticket(ctx: Ctx) -> uuid.UUID:
+    ticket_id = new_ticket(ctx)
+    staff_call(ctx, "POST", f"/tickets/{ticket_id}/status", {"status": "in_progress"}, 1)
+    staff_call(ctx, "POST", f"/tickets/{ticket_id}/status", {"status": "resolved"}, 2)
+    return ticket_id
+
+
+def ticket_with_reply(ctx: Ctx) -> uuid.UUID:
+    """A ticket with two messages: the description and a customer reply."""
+    ticket_id = new_ticket(ctx)
+    response = ctx.client.post(
+        f"{API}/portal/tickets/{ticket_id}/messages",
+        json={"body": "Any news on this?"},
+        headers=ctx.org.customer.headers,
+    )
+    assert response.status_code == 201, response.text
+    ctx.org.known_ids.add(uuid.UUID(response.json()["id"]))
+    return ticket_id
+
+
+def ticket_with_history(ctx: Ctx) -> uuid.UUID:
+    """A ticket with two events: created and priority_changed."""
+    ticket_id = new_ticket(ctx)
+    staff_call(ctx, "PATCH", f"/tickets/{ticket_id}", {"priority": "high"}, 1)
+    return ticket_id
+
+
+def ticket_snapshot(ctx: Ctx, ticket_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(f"{API}/tickets/{ticket_id}", headers=ctx.org.admin.headers)
+    if response.status_code == 404:
+        return None
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
+def new_category(ctx: Ctx) -> uuid.UUID:
+    response = ctx.client.post(
+        f"{API}/ticket-categories",
+        json={"key": fresh_category_key(), "name": "Harness category"},
+        headers=ctx.org.admin.headers,
+    )
+    assert response.status_code == 201, response.text
+    category_id = uuid.UUID(response.json()["id"])
+    ctx.org.known_ids.add(category_id)
+    return category_id
+
+
+def category_snapshot(ctx: Ctx, category_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(f"{API}/ticket-categories", headers=ctx.org.admin.headers)
+    assert response.status_code == 200, response.text
+    return next((dict(c) for c in response.json() if c["id"] == str(category_id)), None)
+
+
+def fresh_category_key() -> str:
+    return f"harness_{uuid.uuid4().hex[:12]}"
+
+
+def if_match(version: int) -> dict[str, str]:
+    return {"If-Match": f'"{version}"'}
+
+
+NEW_TICKET = {
+    "subject": "Delivery never arrived",
+    "description": "My parcel was marked delivered but nothing came to my door.",
+}
+READ_OWN = frozenset({"tickets.read.own"})
+READ_ALL = frozenset({"tickets.read.all"})
+UPDATE = frozenset({"tickets.update"})
+SETTINGS = frozenset({"settings.manage"})
+
+
+def _ticket_ids(org: Org, role: str) -> set[uuid.UUID]:
+    return set(org.ticket_ids)
+
+
+def _category_ids(org: Org, role: str) -> set[uuid.UUID]:
+    return set(org.category_ids)
+
 
 # --------------------------------------------------------------- expected role permissions
 
@@ -247,6 +354,241 @@ ROUTES: tuple[Route, ...] = (
             create=new_invitation_id,
             call=lambda invitation_id: Call("DELETE", f"{API}/invitations/{invitation_id}"),
             snapshot=lambda ctx, invitation_id: listed_item(ctx, "/invitations", invitation_id),
+        ),
+    ),
+    # P3-T3 customer portal: one permission per route, called by customers (D-P3T3-1).
+    Route(
+        "POST",
+        f"{API}/portal/tickets",
+        Access.PROTECTED,
+        frozenset({"tickets.create"}),
+        success=201,
+        prepare=lambda ctx: Call("POST", f"{API}/portal/tickets", NEW_TICKET),
+        actor="customer",
+    ),
+    Route(
+        "GET",
+        f"{API}/portal/tickets",
+        Access.PROTECTED,
+        READ_OWN,
+        prepare=lambda ctx: Call("GET", f"{API}/portal/tickets"),
+        own_ids=_ticket_ids,
+        paginated=True,
+        actor="customer",
+    ),
+    Route(
+        "GET",
+        f"{API}/portal/tickets/{{ticket_id}}",
+        Access.PROTECTED,
+        READ_OWN,
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call("GET", f"{API}/portal/tickets/{tid}"),
+            snapshot=ticket_snapshot,
+        ),
+        actor="customer",
+    ),
+    Route(
+        "GET",
+        f"{API}/portal/tickets/{{ticket_id}}/messages",
+        Access.PROTECTED,
+        READ_OWN,
+        resource=Resource(
+            create=ticket_with_reply,
+            call=lambda tid: Call("GET", f"{API}/portal/tickets/{tid}/messages"),
+            snapshot=ticket_snapshot,
+        ),
+        paginated=True,
+        actor="customer",
+    ),
+    Route(
+        "POST",
+        f"{API}/portal/tickets/{{ticket_id}}/messages",
+        Access.PROTECTED,
+        READ_OWN,
+        success=201,
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call(
+                "POST", f"{API}/portal/tickets/{tid}/messages", {"body": "Still broken."}
+            ),
+            snapshot=ticket_snapshot,
+        ),
+        actor="customer",
+    ),
+    Route(
+        "POST",
+        f"{API}/portal/tickets/{{ticket_id}}/reopen",
+        Access.PROTECTED,
+        READ_OWN,
+        resource=Resource(
+            create=resolved_ticket,
+            call=lambda tid: Call(
+                "POST", f"{API}/portal/tickets/{tid}/reopen", {"message": "It broke again."}
+            ),
+            snapshot=ticket_snapshot,
+        ),
+        actor="customer",
+    ),
+    Route(
+        "POST",
+        f"{API}/portal/tickets/{{ticket_id}}/close",
+        Access.PROTECTED,
+        READ_OWN,
+        resource=Resource(
+            create=resolved_ticket,
+            call=lambda tid: Call("POST", f"{API}/portal/tickets/{tid}/close"),
+            snapshot=ticket_snapshot,
+        ),
+        actor="customer",
+    ),
+    Route(
+        "GET",
+        f"{API}/portal/categories",
+        Access.PROTECTED,
+        frozenset({"tickets.create"}),
+        prepare=lambda ctx: Call("GET", f"{API}/portal/categories"),
+        own_ids=_category_ids,
+        actor="customer",
+    ),
+    # P3-T3 staff ticket routes. Changes carry If-Match (D-P3T3-3); fresh tickets are version 1.
+    Route(
+        "GET",
+        f"{API}/tickets",
+        Access.PROTECTED,
+        READ_ALL,
+        prepare=lambda ctx: Call("GET", f"{API}/tickets"),
+        own_ids=_ticket_ids,
+        paginated=True,
+    ),
+    Route(
+        "GET",
+        f"{API}/tickets/{{ticket_id}}",
+        Access.PROTECTED,
+        READ_ALL,
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call("GET", f"{API}/tickets/{tid}"),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "PATCH",
+        f"{API}/tickets/{{ticket_id}}",
+        Access.PROTECTED,
+        UPDATE,
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call(
+                "PATCH", f"{API}/tickets/{tid}", {"priority": "high"}, if_match(1)
+            ),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/status",
+        Access.PROTECTED,
+        UPDATE,
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call(
+                "POST", f"{API}/tickets/{tid}/status", {"status": "in_progress"}, if_match(1)
+            ),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/assign",
+        Access.PROTECTED,
+        frozenset({"tickets.assign.self"}),
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call(
+                "POST", f"{API}/tickets/{tid}/assign", {"assignee_id": "me"}, if_match(1)
+            ),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/escalate",
+        Access.PROTECTED,
+        frozenset({"tickets.escalate"}),
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call(
+                "POST", f"{API}/tickets/{tid}/escalate", {"reason": "VIP customer"}, if_match(1)
+            ),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "GET",
+        f"{API}/tickets/{{ticket_id}}/messages",
+        Access.PROTECTED,
+        READ_ALL,
+        resource=Resource(
+            create=ticket_with_reply,
+            call=lambda tid: Call("GET", f"{API}/tickets/{tid}/messages"),
+            snapshot=ticket_snapshot,
+        ),
+        paginated=True,
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/messages",
+        Access.PROTECTED,
+        UPDATE,
+        success=201,
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call(
+                "POST", f"{API}/tickets/{tid}/messages", {"body": "We are on it."}
+            ),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "GET",
+        f"{API}/tickets/{{ticket_id}}/events",
+        Access.PROTECTED,
+        READ_ALL,
+        resource=Resource(
+            create=ticket_with_history,
+            call=lambda tid: Call("GET", f"{API}/tickets/{tid}/events"),
+            snapshot=ticket_snapshot,
+        ),
+        paginated=True,
+    ),
+    Route(
+        "GET",
+        f"{API}/ticket-categories",
+        Access.PROTECTED,
+        READ_ALL,
+        prepare=lambda ctx: Call("GET", f"{API}/ticket-categories"),
+        own_ids=_category_ids,
+    ),
+    Route(
+        "POST",
+        f"{API}/ticket-categories",
+        Access.PROTECTED,
+        SETTINGS,
+        success=201,
+        prepare=lambda ctx: Call(
+            "POST", f"{API}/ticket-categories", {"key": fresh_category_key(), "name": "Returns"}
+        ),
+    ),
+    Route(
+        "PATCH",
+        f"{API}/ticket-categories/{{category_id}}",
+        Access.PROTECTED,
+        SETTINGS,
+        resource=Resource(
+            create=new_category,
+            call=lambda cid: Call("PATCH", f"{API}/ticket-categories/{cid}", {"name": "Renamed"}),
+            snapshot=category_snapshot,
         ),
     ),
 )

@@ -121,6 +121,35 @@
         "test_rls_tables.py::test_app_role_privileges_match_the_declaration[ticket_events]",
         "test_rls_tables.py::test_cannot_delete_another_organisations_rows[ticket_events]"
       ]
+    },
+    {
+      "name": "ticket_customer_scope_dropped",
+      "weakens": "customer ticket queries lose the own-customer filter (any customer of the organisation sees every ticket)",
+      "detectors": [
+        "test_ticket_access.py::test_another_customers_ticket_is_indistinguishable_from_a_missing_one",
+        "test_ticket_access.py::test_a_customers_list_holds_only_their_own_tickets"
+      ]
+    },
+    {
+      "name": "internal_notes_shown_to_customers",
+      "weakens": "the customer conversation loads internal notes, and the view's second guard is gone",
+      "detectors": [
+        "test_ticket_access.py::test_internal_notes_never_reach_a_customer"
+      ]
+    },
+    {
+      "name": "ticket_version_check_skipped",
+      "weakens": "staff ticket changes ignore If-Match (no optimistic locking)",
+      "detectors": [
+        "test_ticket_access.py::test_a_change_based_on_an_old_version_is_refused"
+      ]
+    },
+    {
+      "name": "ticket_assign_any_not_checked",
+      "weakens": "agents may assign tickets to anyone without tickets.assign.any",
+      "detectors": [
+        "test_ticket_access.py::test_only_assign_any_may_assign_someone_else"
+      ]
     }
   ]
 }

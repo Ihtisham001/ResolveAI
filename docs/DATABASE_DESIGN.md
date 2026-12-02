@@ -133,7 +133,7 @@ transaction. This is gap-free enough and race-safe because of row locking. *Alte
 | `status` | CK in (open, in_progress, pending, resolved, closed, escalated) |
 | `priority` | CK in (low, medium, high, critical), default `medium` |
 | `priority_source` | `default` / `ai` / `agent` / `rule` |
-| `category_id` | nullable FK; `category_source` (`ai`/`agent`/`import`) |
+| `category_id` | nullable FK; `category_source` (`ai`/`agent`/`import`/`customer`; `customer` added in P3-T3, migration 0004) |
 | `assignee_id` | nullable composite FK → users |
 | `sla_policy_id` | nullable FK |
 | `first_response_due_at`, `resolution_due_at` | computed from SLA |
@@ -189,6 +189,11 @@ Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, 
   trigger also rejects UPDATE, DELETE and TRUNCATE on `ticket_events` for every role.
 - **Defaults:** the signup service seeds the 8 categories and the sequence in the organisation's
   creation transaction; migration 0003 backfilled organisations that existed before it.
+- **P3-T3 (migration 0004, D-P3T3-2):** `category_source` also accepts `customer`, for a
+  category the customer chose on the portal. Downgrading records those rows as `agent`.
+  The ticket service takes the row lock first (`SELECT … FOR UPDATE`) on every change, compares
+  `If-Match` with `version` under that lock, and writes event and notification rows in the same
+  transaction.
 
 ### 3.3 AI / ML
 
