@@ -213,6 +213,11 @@ export interface FakeUser {
   organizationId: string;
   email: string;
   active: boolean;
+  /** What `/me` reports (defaults: an admin of "acme"). */
+  role: "admin" | "agent" | "customer";
+  orgSlug: string;
+  orgName: string;
+  permissions: string[];
 }
 
 interface FakeSession {
@@ -291,12 +296,17 @@ export class FakeBackend {
 
   constructor(private readonly sim: Sim) {}
 
-  addUser(n: number): FakeUser {
+  addUser(n: number, profile: Partial<FakeUser> = {}): FakeUser {
     const user: FakeUser = {
       id: uuid(n),
       organizationId: uuid(1000 + n),
       email: `user${n}@example.test`,
       active: true,
+      role: "admin",
+      orgSlug: "acme",
+      orgName: "Acme",
+      permissions: ["users.manage"],
+      ...profile,
     };
     this.users.set(user.id, user);
     return user;
@@ -471,9 +481,9 @@ export class FakeBackend {
       return problem(401, "not-authenticated", "Not authenticated");
     }
     const body: MeResponse = {
-      user: { id: user.id, email: user.email, full_name: "Test User", role: "admin" },
-      organization: { id: user.organizationId, slug: "acme", name: "Acme" },
-      permissions: ["users.manage"],
+      user: { id: user.id, email: user.email, full_name: "Test User", role: user.role },
+      organization: { id: user.organizationId, slug: user.orgSlug, name: user.orgName },
+      permissions: [...user.permissions],
       session_id: session.id,
     };
     return { status: 200, body };

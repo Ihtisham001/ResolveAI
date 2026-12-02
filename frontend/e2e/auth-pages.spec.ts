@@ -24,9 +24,10 @@ async function signUpViaUi(page: Page, org: TestOrganisation, admin: TestUser) {
   await expect(page.getByTestId("signed-in-as")).toHaveText(`${admin.fullName} · ${org.name}`);
 }
 
+/** Logs out; the guard then sends the tab to the area's login page. */
 async function logOut(page: Page) {
   await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page.getByRole("heading", { name: "You are signed out" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login\?next=/);
 }
 
 async function staffLogin(page: Page, slug: string, user: TestUser, path = "/login") {
@@ -193,12 +194,8 @@ test.describe(() => {
 test.describe(() => {
   test.use({ allowedConsole: EXPECTED_HTTP_ERRORS });
 
-  test("signed-out visitors of /app get a login link", async ({ page }) => {
+  test("signed-out visitors of /app are sent to the login page", async ({ page }) => {
     await page.goto("/app");
-    await expect(page.getByRole("heading", { name: "You are signed out" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Log in" })).toHaveAttribute(
-      "href",
-      "/login?next=%2Fapp",
-    );
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp$/);
   });
 });

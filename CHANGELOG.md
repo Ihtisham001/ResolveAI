@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Route guards and shells (P2-T7.6): browser-side guards for `/app/*` and the customer portal
+  (signed-out visitors go to the area's login page with `next`, customers to their own portal,
+  staff to `/app`; re-decided on every session change, so a logout in another tab moves this one
+  too); staff app shell (collapsible sidebar with permission-filtered items, only existing
+  pages; top bar with organisation, theme toggle, user and logout) and portal shell
+  (organisation, My tickets, user and logout); `RequirePermission`; `useMe()`. Logout reports
+  failures and keeps the user signed in. Portal login and registration moved into an `(auth)`
+  route group (URLs unchanged). The P2-T7.5 signed-in placeholders are removed. Unit tests and
+  Playwright tests of the login flow per role (admin, agent, customer) and every redirect.
 - Auth pages (P2-T7.5): `/login`, `/signup`, `/invitations/accept` (token read from the URL
   fragment, then removed from the address bar), `/portal/[orgSlug]/login` and `/register`, built
   with react-hook-form and zod (client checks mirror the API limits). Sign-in runs under the
