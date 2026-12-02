@@ -60,6 +60,7 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
     "integration: needs the local Docker stack (run via infra/scripts/test-backend.sh)",
+    "security: isolation and permission harness (tests/integration/security; mutation-tested)",
 ]
 
 [tool.coverage.run]

@@ -189,6 +189,27 @@ another tenant can never be retrieved, even if the app filter were forgotten.
 - Isolation test: create orgs A and B with data; as B, call every A resource ID → 404; list endpoints never contain A IDs; similarity/KB/RAG endpoints never return A content.
 - RLS test: open a raw DB session with `app.org_id = B` and assert that `SELECT` on A's rows returns 0 and `INSERT` with A's org_id fails.
 
+*Implemented in P2-T6* as a reusable harness in `backend/tests/integration/security/` (see its
+README). A registry declares every route (public, authenticated or protected with its
+permissions) and every relation (tenant table, global table or view) in every non-system schema.
+CI fails when the application serves a route or the database has a table, view, materialized view
+or foreign table that is not declared, when a view is not `security_invoker` (an ordinary view
+runs with the owner's rights and would bypass RLS), when a materialized view or foreign table is
+readable by the app, or when a route's dependency tree (`current_context`, `require(...)`)
+disagrees with its declaration. Expected role permissions are this section's matrix written out
+in the harness, never read back from the application. From the registry, the harness runs: the route x
+role matrix over the real routes (plus alternative path spellings and methods); org B against
+every org A resource id (same 404 as a missing id, nothing changed) and every read response
+(no org A identifier, own data present as a positive control, A's ids as cursors accepted and
+applied but revealing nothing); RLS probes on every tenant table as the app role, with no,
+unknown, malformed and another organisation's context (with a positive control wherever the
+operation is allowed at all); validly signed tokens with mismatched claims; and source scans for
+unbound sessions, identity-map lookups and RLS switches. **Mutation testing**
+(`infra/scripts/security-mutation.sh`, workflow `security-mutation.yml`) applies 14 deliberately
+weakened controls (for example a no-op `require()`, a permissive policy, a skipped `pv` check,
+agents granted `users.manage`) and fails unless each one makes at least one of its declared
+detector tests fail, with no setup errors and the baseline's test count.
+
 ## 5. Input, output and transport
 
 - Pydantic models with strict types, length limits, and `extra="forbid"`.

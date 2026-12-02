@@ -1,0 +1,110 @@
+{
+  "comment": "Deliberately weakened controls. A mutant is CAUGHT when at least one of its 'detectors' (substrings of test ids) fails, with no setup errors and the baseline's test count. Validated by tests/integration/security/mutation_manifest.py. Run with infra/scripts/security-mutation.sh.",
+  "mutants": [
+    {
+      "name": "require_allows_everyone",
+      "weakens": "require() lets every authenticated caller through",
+      "detectors": [
+        "test_route_matrix.py::test_each_role_gets_exactly_what_its_permissions_allow",
+        "test_route_inventory.py::test_dependencies_enforce_the_declared_access"
+      ]
+    },
+    {
+      "name": "router_without_permission",
+      "weakens": "the users router loses its users.manage dependency",
+      "detectors": [
+        "test_route_inventory.py::test_dependencies_enforce_the_declared_access",
+        "test_route_matrix.py::test_each_role_gets_exactly_what_its_permissions_allow"
+      ]
+    },
+    {
+      "name": "repository_without_org_filter",
+      "weakens": "TenantRepository._select() no longer filters on organization_id",
+      "detectors": [
+        "test_tenant_context_contract.py::test_every_repository_query_starts_scoped_to_the_context_organisation"
+      ]
+    },
+    {
+      "name": "rls_not_forced",
+      "weakens": "tenant tables get ENABLE but not FORCE row level security",
+      "detectors": [
+        "test_rls_tables.py::test_row_level_security_is_enabled_and_forced"
+      ]
+    },
+    {
+      "name": "permissive_policy_on_users",
+      "weakens": "an extra permissive SELECT policy USING (true) on users",
+      "detectors": [
+        "test_rls_tables.py::test_a_row_is_visible_only_inside_its_own_organisation[users]",
+        "test_rls_tables.py::test_unfiltered_reads_return_only_own_rows[users]"
+      ]
+    },
+    {
+      "name": "tenant_setting_session_level",
+      "weakens": "app.org_id is set for the whole connection instead of the transaction",
+      "detectors": [
+        "test_tenant_context_contract.py::test_scope_never_outlives_its_transaction_on_a_pooled_connection",
+        "test_static_guards.py::test_the_tenant_setting_is_only_ever_transaction_local"
+      ]
+    },
+    {
+      "name": "tenant_db_not_bound",
+      "weakens": "TenantDb returns the session without binding the caller's organisation",
+      "detectors": [
+        "test_tenant_context_contract.py::test_tenant_db_is_bound_to_the_token_organisation_before_any_sql"
+      ]
+    },
+    {
+      "name": "skip_status_check",
+      "weakens": "access tokens of disabled users keep working",
+      "detectors": [
+        "test_token_boundary.py::test_live_token_stops_working_the_moment_the_database_changes[disabled-user]"
+      ]
+    },
+    {
+      "name": "skip_permissions_version_check",
+      "weakens": "the pv claim is no longer compared with users.permissions_version",
+      "detectors": [
+        "test_token_boundary.py::test_signed_tokens_with_mismatched_claims_are_refused[stale-permissions-version]",
+        "test_token_boundary.py::test_live_token_stops_working_the_moment_the_database_changes[permissions-version-bumped]"
+      ]
+    },
+    {
+      "name": "skip_role_claim_check",
+      "weakens": "the role claim is no longer compared with the user's role",
+      "detectors": [
+        "test_token_boundary.py::test_signed_tokens_with_mismatched_claims_are_refused[role-claim-escalated-to-admin]"
+      ]
+    },
+    {
+      "name": "skip_revoked_session_check",
+      "weakens": "access tokens of revoked sessions keep working",
+      "detectors": [
+        "test_token_boundary.py::test_live_token_stops_working_the_moment_the_database_changes[revoked-session]"
+      ]
+    },
+    {
+      "name": "skip_session_expiry_check",
+      "weakens": "access tokens of expired sessions keep working",
+      "detectors": [
+        "test_token_boundary.py::test_live_token_stops_working_the_moment_the_database_changes[expired-session]"
+      ]
+    },
+    {
+      "name": "app_role_may_delete_users",
+      "weakens": "the migration no longer revokes DELETE on users from the app role",
+      "detectors": [
+        "test_rls_tables.py::test_app_role_privileges_match_the_declaration[users]"
+      ]
+    },
+    {
+      "name": "agent_granted_users_manage",
+      "weakens": "the seed migration grants users.manage to the agent role (privilege escalation)",
+      "detectors": [
+        "test_route_matrix.py::test_seeded_system_roles_match_the_design",
+        "test_route_matrix.py::test_each_principal_holds_exactly_the_designed_permissions",
+        "test_route_matrix.py::test_each_role_gets_exactly_what_its_permissions_allow"
+      ]
+    }
+  ]
+}

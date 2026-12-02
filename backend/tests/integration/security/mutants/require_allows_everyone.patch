@@ -1,0 +1,13 @@
+diff --git a/backend/app/modules/auth/dependencies.py b/backend/app/modules/auth/dependencies.py
+index 70b3def..418bfe2 100644
+--- a/backend/app/modules/auth/dependencies.py
++++ b/backend/app/modules/auth/dependencies.py
+@@ -83,7 +83,7 @@ def require(*permissions: str) -> DependsParam:
+     needed = frozenset(permissions)
+ 
+     async def check(context: CurrentContext) -> TenantContext:
+-        if not needed <= context.permissions:
++        if False:  # MUTANT
+             raise PermissionDeniedError()
+         return context
+ 

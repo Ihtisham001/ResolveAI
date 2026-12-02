@@ -57,13 +57,21 @@ Examples: `feat(tickets): add status transition validation` · `ml(classifier): 
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request to `main` and
-every push to `main`. A pull request should only be merged when all three jobs are green.
+every push to `main`. A pull request should only be merged when all three jobs are green, and,
+when it ran, the security mutation workflow below as well.
 
 | Job | What it runs | Reproduce locally (repo root) |
 |---|---|---|
 | **Backend** | `uv sync --frozen`, `ruff check`, `ruff format --check`, `mypy app tests migrations` (strict), then the full Docker Compose stack, `infra/scripts/test-backend.sh` (unit + integration on the isolated `resolveai_test` database and Redis db 15) and `infra/scripts/check-stack.sh` | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests migrations && cd ..`, then `docker compose up -d --build --wait`, `infra/scripts/test-backend.sh`, `infra/scripts/check-stack.sh` |
 | **Frontend** | `pnpm install --frozen-lockfile`, `pnpm check` (ESLint, typecheck, Prettier, Vitest, production build) on Node.js 24 | `cd frontend && pnpm install --frozen-lockfile && pnpm check` |
 | **Secret scan** | gitleaks 8.30.1 over the full git history, default rules, values redacted | `gitleaks git --redact --no-banner .` (e.g. `brew install gitleaks`) |
+
+A second workflow, [`.github/workflows/security-mutation.yml`](.github/workflows/security-mutation.yml),
+runs security mutation testing (P2-T6) on pull requests that touch the backend, the security
+harness or its scripts, every Monday, and on demand (Actions tab, "Run workflow"). It applies each
+weakened control in `backend/tests/integration/security/mutants/` to a temporary copy of the
+backend and fails unless the harness catches every one. Reproduce locally (stack running):
+`infra/scripts/security-mutation.sh`.
 
 How CI provides the stack: it copies `.env.example` to `.env` and replaces the three passwords
 with random values generated for that run (masked in logs). No repository secrets are used.

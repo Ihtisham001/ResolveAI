@@ -1,0 +1,101 @@
+# Security mutation testing (P2-T6). Applies each deliberately weakened control from
+# backend/tests/integration/security/mutants/ to a temporary copy of the backend and checks that
+# the isolation & permission harness fails (infra/scripts/security-mutation.sh). A mutant that
+# survives, a patch that no longer applies, or an invalid run (setup errors, skipped tests, a
+# different test count) fails this workflow.
+#
+# Runs on PRs that touch the backend or the harness, weekly, and on demand.
+#
+# Security notes (same rules as ci.yml):
+# - `pull_request`, `schedule` and `workflow_dispatch` only (never `pull_request_target`): PR code
+#   runs with a read-only token and no repository secrets.
+# - Token permission is `contents: read`; nothing is written back (no artifacts, no comments).
+# - Third-party actions are pinned to full commit SHAs (tag in the trailing comment).
+# - No repository secrets. Database passwords are random per run, masked, and live only in the
+#   runner's throwaway Docker stack.
+
+name: Security mutation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/app/**"
+      - "backend/migrations/**"
+      - "backend/tests/integration/security/**"
+      - "backend/tests/integration/conftest.py"
+      - "backend/tests/integration/identity.py"
+      - "backend/tests/integration/__init__.py"
+      - "backend/tests/conftest.py"
+      - "backend/tests/__init__.py"
+      - "backend/tests/auth_support.py"
+      - "backend/alembic.ini"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - "infra/scripts/security-mutation.sh"
+      - "infra/scripts/security_mutation.py"
+      - "infra/scripts/test-env.sh"
+      - "infra/scripts/ensure-test-db.sh"
+      - "infra/postgres/**"
+      - "compose.yaml"
+      - ".env.example"
+      - ".github/workflows/security-mutation.yml"
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-mutation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mutation:
+    name: Security mutation testing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv (version as in backend/Dockerfile)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.10"
+          working-directory: backend
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies (locked)
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Create a CI-only .env with random passwords
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          for var in POSTGRES_SUPERUSER_PASSWORD RESOLVEAI_DB_OWNER_PASSWORD RESOLVEAI_DB_APP_PASSWORD RESOLVEAI_JWT_SECRET; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::${value}"
+            sed -i "s/^${var}=.*/${var}=${value}/" .env
+          done
+          if grep -qE '^[A-Z_]+=change-me' .env; then echo "placeholder value left in .env" >&2; exit 1; fi
+
+      - name: Start the database and Redis
+        # The harness needs only PostgreSQL (roles + resolveai_test from the init script) and Redis.
+        run: docker compose up -d --wait db redis
+
+      - name: Run the mutation suite
+        run: infra/scripts/security-mutation.sh
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200 db redis
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v --remove-orphans

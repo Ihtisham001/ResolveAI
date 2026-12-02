@@ -1,0 +1,13 @@
+diff --git a/backend/app/core/tenancy.py b/backend/app/core/tenancy.py
+index a504fee..62f5ee7 100644
+--- a/backend/app/core/tenancy.py
++++ b/backend/app/core/tenancy.py
+@@ -41,7 +41,7 @@ def _apply_tenant_context(
+ ) -> None:
+     org_id: uuid.UUID | None = session.info.get(_TENANT_INFO_KEY)
+     connection.execute(
+-        text("SELECT set_config(:name, :value, true)"),
++        text("SELECT set_config(:name, :value, false)"),
+         {"name": TENANT_SETTING, "value": str(org_id) if org_id else ""},
+     )
+ 

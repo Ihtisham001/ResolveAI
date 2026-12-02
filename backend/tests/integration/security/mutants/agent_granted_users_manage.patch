@@ -1,0 +1,20 @@
+diff --git a/backend/migrations/versions/20261202_0002_identity_and_tenancy.py b/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
+index d2d477a..d248e6e 100644
+--- a/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
++++ b/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
+@@ -73,6 +73,7 @@ _AGENT = [
+     "ai.view",
+     "ai.suggest_reply",
+     "kb.read",
++    "users.manage",  # MUTANT: agents may manage users
+ ]
+ SYSTEM_ROLES: dict[str, tuple[str, list[str]]] = {
+     "customer": ("Customer", ["tickets.create", "tickets.read.own"]),
+@@ -85,7 +86,6 @@ SYSTEM_ROLES: dict[str, tuple[str, list[str]]] = {
+             "kb.manage",
+             "analytics.view",
+             "insights.view",
+-            "users.manage",
+             "settings.manage",
+             "imports.manage",
+             "audit.view",
