@@ -39,6 +39,24 @@ describe("resolveApiPath", () => {
     expect(resolveApiPath(path, ORIGIN)).toBe(expected);
   });
 
+  it.each<Record<string, string>>([
+    { q: "a/b" },
+    { next: "/app/inbox" },
+    { q: "v1.2 ../x" },
+    { q: "back\\slash" },
+    { q: "%2e%2e" },
+  ])("keeps encoded query values built with URLSearchParams: %j", (params) => {
+    const query = new URLSearchParams(params).toString();
+    expect(resolveApiPath(`/tickets?${query}`, ORIGIN)).toBe(`/api/v1/tickets?${query}`);
+  });
+
+  it.each(["/users%2F..?x=1", "/%2e%2e/health?q=1", "/users/%5C..?a=b"])(
+    "still rejects encoded traversal in the path part even with a query: %j",
+    (path) => {
+      expect(() => resolveApiPath(path, ORIGIN)).toThrow(TypeError);
+    },
+  );
+
   it.each([
     "auth/me",
     "",

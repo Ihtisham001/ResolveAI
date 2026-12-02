@@ -43,17 +43,20 @@ const RESERVED_HEADERS = new Set(["authorization", "cookie", "host"]);
 /**
  * Resolve an API path such as `/auth/me` or `/users?limit=20` to a same-origin URL under
  * `/api/v1/`. Anything that could leave the origin or `/api/v1` is rejected: protocol-relative
- * and absolute URLs, backslashes, control characters, fragments, `..` segments and their
- * percent-encoded forms (`%2e`), and encoded slashes. The check is done on the URL the browser
- * would actually request, after normalisation.
+ * and absolute URLs, backslashes, control characters, fragments, `..` segments, and in the path
+ * part also their percent-encoded forms (`%2e`, `%2f`, `%5c`). The query string may contain
+ * those encodings: `URLSearchParams` produces them for ordinary values (e.g. `/` → `%2F`), and a
+ * query cannot change the path. The final check is done on the URL the browser would actually
+ * request, after normalisation.
  */
 export function resolveApiPath(path: string, origin: string): string {
+  const pathPart = typeof path === "string" ? path.split("?", 1)[0] : "";
   const unsafe =
     typeof path !== "string" ||
     !path.startsWith("/") ||
     path.startsWith("//") ||
     /[\\#\u0000-\u001f\u007f]/.test(path) ||
-    /%(2e|2f|5c)/i.test(path);
+    /%(2e|2f|5c)/i.test(pathPart);
   if (!unsafe) {
     const url = new URL(`${API_BASE}${path}`, origin);
     if (url.origin === new URL(origin).origin && url.pathname.startsWith(`${API_BASE}/`)) {
