@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Security headers and a **partial** Content Security Policy for every frontend page (P2-T7.2,
+  `frontend/src/lib/security-headers.ts` via `next.config.ts` `headers()`): CSP (`'unsafe-inline'`
+  scripts still allowed; `eval` only under `next dev`), `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy` (`no-referrer` on `/invitations/accept`),
+  `Permissions-Policy`. `/api/*` proxied responses are unchanged; pages stay prerendered. Unit
+  tests and browser tests (headers present, page works under the policy, `data:` scripts and
+  `eval` blocked with a no-CSP control). Strict CSP (SEC-FU-1), backend headers (SEC-FU-2), HSTS
+  and `upgrade-insecure-requests` (Phase 13) are recorded as follow-ups.
 - Frontend test and E2E foundation (P2-T7.1): Vitest component tests in jsdom with React Testing
   Library (`*.test.tsx`; `*.test.ts` stay in Node), Playwright (Chromium, one worker, no retries)
   against `next start` and the Compose stack, with a fixture that fails tests on console errors or
@@ -134,6 +142,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
 
 ### Changed
+- SECURITY_DESIGN.md §2.2 trusted-proxy guidance corrected (P2-T7.2): the Next.js rewrite proxy
+  forwards client-supplied `X-Forwarded-For` unchanged, so the Next.js server must not be listed
+  in `RESOLVEAI_TRUSTED_PROXIES` unless a verified edge proxy sits in front of it.
 - `infra/scripts/test-backend.sh` reads its test environment from the new shared
   `infra/scripts/test-env.sh` (also used by the mutation runner). No behaviour change (P2-T6).
 - Error catalogue (API_DESIGN.md §4) now documents every error type the API returns

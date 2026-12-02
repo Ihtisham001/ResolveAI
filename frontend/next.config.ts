@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 import { apiProxyRewrite } from "./src/lib/api-proxy";
+import { securityHeaderRules } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -15,6 +16,11 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  headers() {
+    // Security headers and the partial CSP for every page (src/lib/security-headers.ts, P2-T7.2).
+    // Static configuration: pages stay prerendered. `/api/*` (the backend proxy) is excluded.
+    return Promise.resolve(securityHeaderRules({ dev: process.env.NODE_ENV === "development" }));
   },
   rewrites() {
     // `beforeFiles`: the proxy owns `/api/*`. No Next.js page or route handler can shadow it.

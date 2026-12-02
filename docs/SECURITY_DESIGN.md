@@ -87,11 +87,18 @@ Endpoints under `/api/v1/auth` (API_DESIGN.md §2): `POST /organizations`, `POST
   P2-T2 login throttle. 429 responses carry `Retry-After`.
 - **Client IP:** `X-Forwarded-For` is used only when the TCP peer is listed in
   `RESOLVEAI_TRUSTED_PROXIES` (IPs/CIDRs); the chain is walked from the right and the first
-  untrusted hop is the client. **Deployment requirement:** when browsers reach the API through the
-  Next.js `/api` proxy, the Next.js server's address **must** be listed there. Otherwise every user
-  appears to have the proxy's IP and shares one rate-limit bucket and one per-IP login-failure
-  counter (an easy denial of service). The local Docker stack is unaffected (the frontend is not
-  proxied through compose).
+  untrusted hop is the client. *Corrected in P2-T7.2 (verified against Next.js 16.4.6):* the
+  Next.js `/api` rewrite proxy adds **no** `X-Forwarded-For` and passes a client-supplied one
+  through unchanged. Listing the Next.js server in `RESOLVEAI_TRUSTED_PROXIES` is therefore
+  **unsafe while clients can reach Next.js directly**: the header would be entirely
+  attacker-controlled (rate-limit and login-throttle evasion, forged audit IPs). Keep the setting
+  **empty** (local development and CI do). Then every user behind the proxy shares one rate-limit
+  bucket and one per-IP login-failure counter: an availability risk, not a spoofing risk.
+  **Deployment requirement (Phase 13):** list the Next.js server only after verifying that an edge
+  proxy in front of it overwrites or appends the real client IP, that Next.js is not reachable
+  directly, and that a request with a spoofed `X-Forwarded-For` is recorded with the real IP. The
+  shared bucket also limits hard page loads (each one calls `/auth/refresh`); any change to the
+  rate limits needs separate approval.
 - **Tenant context:** signup generates the new organisation id server-side and binds it before
   inserting; registration and login resolve the public slug with the pre-auth resolver; `/me` and
   every later authenticated endpoint use the organisation from the verified token. A tenant id in
@@ -216,6 +223,41 @@ detector tests fail, with no setup errors and the baseline's test count.
 - SQLAlchemy parameterised queries only. Raw SQL (analytics) uses `text()` with bound params, and whitelisted column names for sort/group-by.
 - Markdown (KB, messages) rendered client-side with a sanitising renderer (no raw HTML).
 - Security headers via middleware/Next config: CSP (no inline scripts), HSTS (hosted), `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`.
+
+  *Implemented in P2-T7.2 as a **partial** CSP* (`frontend/src/lib/security-headers.ts`, applied
+  by `next.config.ts` `headers()` to every path except `/api/*`). **This does not meet the "no
+  inline scripts" requirement above**; that remains open as follow-up **SEC-FU-1**.
+
+  | Header | Value (production build) |
+  |---|---|
+  | `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` (`next dev` adds `'unsafe-eval'` to `script-src` only) |
+  | `X-Frame-Options` | `DENY` |
+  | `X-Content-Type-Options` | `nosniff` |
+  | `Referrer-Policy` | `strict-origin-when-cross-origin`; `no-referrer` on `/invitations/accept` |
+  | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` |
+
+  What the partial CSP does: blocks scripts from other origins and `data:` URLs, `eval` and
+  string-to-code (production), plugins (`object-src`), `<base>` hijacking, form posts to other
+  origins, and framing (clickjacking). What it does **not** do: stop an injected **inline**
+  script (`'unsafe-inline'`). Until SEC-FU-1, XSS protection rests on React's output escaping,
+  the sanitising Markdown renderer, access tokens held only in memory and the httpOnly refresh
+  cookie. Browser tests prove the policy is enforced (with a no-CSP control), not just sent.
+
+  Deferred:
+  - **SEC-FU-1 Strict script CSP**: `script-src` without `'unsafe-inline'`, a stricter
+    `style-src`, Trusted Types, violation reporting (`report-to`). Why not now: a nonce-based CSP
+    requires dynamic rendering of every page, which the Next.js 16 documentation states is
+    incompatible with partial prerendering (this app uses `cacheComponents`); Next.js's
+    experimental SRI hashes external script files only, not its inline bootstrap scripts; the
+    theme script in `<head>` is inline too. Options to evaluate: nonces with fully dynamic
+    rendering (performance and hosting cost), hash-based support for inline scripts with
+    prerendering if Next.js adds it, or a report-only strict policy first to measure.
+  - **HSTS and `upgrade-insecure-requests`**: at deployment (Phase 13). Local development and CI
+    are served over plain HTTP, where `upgrade-insecure-requests` would break pages.
+  - **SEC-FU-2 Backend security headers** (approved as a separate backend task, D-7.2-1): the
+    API currently sends no security headers of its own (e.g. `X-Content-Type-Options: nosniff`).
+    Responses proxied under `/api/*` are deliberately left untouched by Next.js so the gap is
+    fixed where it belongs, for direct API access as well.
 - CORS: not needed for the browser (same-origin proxy). The API allows only the configured frontend origin, if any.
 - Rate limiting: auth 10/min/IP, AI endpoints 20/min/user, imports 5/hour/org.
 

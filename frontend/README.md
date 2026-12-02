@@ -104,6 +104,22 @@ only in its throwaway `.env` (CONTRIBUTING.md "Continuous integration").
 `AGENTS.md` is written by Next.js itself (`next dev` re-creates it). It is committed so the working
 tree stays clean.
 
+## Security headers
+
+Every page response carries security headers and a **partial** Content Security Policy
+(`src/lib/security-headers.ts`, applied by `headers()` in `next.config.ts`, P2-T7.2):
+`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+`Referrer-Policy` (`no-referrer` on `/invitations/accept`) and `Permissions-Policy`.
+
+- **Partial:** `script-src` allows `'unsafe-inline'` (the theme script and Next.js bootstrap
+  scripts are inline), so the CSP does not stop injected inline scripts. The strict policy is
+  follow-up SEC-FU-1 (docs/SECURITY_DESIGN.md §5). `next dev` additionally allows `'unsafe-eval'`.
+- The headers are static configuration, so pages stay prerendered (`cacheComponents`).
+- `/api/*` (the backend proxy) is excluded: backend responses pass through unchanged.
+- HSTS and `upgrade-insecure-requests` come with deployment (Phase 13).
+- Adding a resource from another origin (a font CDN, analytics, images) needs a matching CSP
+  change, or the browser blocks it and the E2E console guard fails.
+
 ## Planned route groups
 
 See [UI_UX_SPECIFICATION.md](../docs/UI_UX_SPECIFICATION.md):
@@ -122,5 +138,3 @@ header; the page will read it in the browser and remove it from the address bar 
 
 - Docker: the frontend runs on the host (`pnpm dev`); it is not part of the Compose stack.
 - CI for these checks: P1-T6.
-- Security headers / CSP: with the auth pages (P2-T7). The inline theme script will then need a
-  CSP hash or nonce.
