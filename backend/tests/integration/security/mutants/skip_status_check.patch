@@ -1,0 +1,13 @@
+diff --git a/backend/app/modules/auth/service.py b/backend/app/modules/auth/service.py
+index abc38d4..cd15cbb 100644
+--- a/backend/app/modules/auth/service.py
++++ b/backend/app/modules/auth/service.py
+@@ -499,7 +499,7 @@ class AuthService:
+             )
+             permissions = frozenset(permission_rows.scalars().all())
+         if (
+-            user.status != "active"
++            False  # MUTANT
+             or user.permissions_version != claims.permissions_version
+             or role_key != claims.role
+             or auth_session.revoked_at is not None

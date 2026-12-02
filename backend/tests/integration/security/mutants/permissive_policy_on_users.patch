@@ -1,0 +1,12 @@
+diff --git a/backend/migrations/versions/20261202_0002_identity_and_tenancy.py b/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
+index d2d477a..8606d4a 100644
+--- a/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
++++ b/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
+@@ -395,6 +395,7 @@ def upgrade() -> None:
+         "USING (EXISTS (SELECT 1 FROM roles r WHERE r.id = role_permissions.role_id))"
+     )
+ 
++    op.execute("CREATE POLICY mutant_leak ON users FOR SELECT USING (true)")  # MUTANT
+     # Audit log: read own organisation only; insert for own organisation or pre-auth (NULL);
+     # no UPDATE/DELETE policies at all.
+     op.execute("ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY")

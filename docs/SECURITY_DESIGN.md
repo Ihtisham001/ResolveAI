@@ -189,6 +189,21 @@ another tenant can never be retrieved, even if the app filter were forgotten.
 - Isolation test: create orgs A and B with data; as B, call every A resource ID → 404; list endpoints never contain A IDs; similarity/KB/RAG endpoints never return A content.
 - RLS test: open a raw DB session with `app.org_id = B` and assert that `SELECT` on A's rows returns 0 and `INSERT` with A's org_id fails.
 
+*Implemented in P2-T6* as a reusable harness in `backend/tests/integration/security/` (see its
+README). A registry declares every route (public, authenticated or protected with its
+permissions) and every table (tenant or global). CI fails when the application serves a route or
+has a table that is not declared, or when a route's real dependency tree (`current_context`,
+`require(...)`) disagrees with its declaration. From the registry, the harness runs: the route x
+role matrix over the real routes (plus alternative path spellings and methods); org B against
+every org A resource id (same 404 as a missing id, nothing changed) and every read response
+(no org A identifier, even with A's ids in query parameters); RLS probes on every tenant table as
+the app role, with no, unknown, malformed and another organisation's context, each paired with a
+positive control; validly signed tokens with mismatched claims; and source scans for unbound
+sessions, identity-map lookups and RLS switches. **Mutation testing**
+(`infra/scripts/security-mutation.sh`, workflow `security-mutation.yml`) applies 13 deliberately
+weakened controls (for example a no-op `require()`, a permissive policy, a skipped `pv` check)
+and fails unless each one makes its declared detector tests fail with no setup errors.
+
 ## 5. Input, output and transport
 
 - Pydantic models with strict types, length limits, and `extra="forbid"`.

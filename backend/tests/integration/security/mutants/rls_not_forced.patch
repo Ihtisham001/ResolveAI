@@ -1,0 +1,12 @@
+diff --git a/backend/app/core/tenancy.py b/backend/app/core/tenancy.py
+index a504fee..c741cc7 100644
+--- a/backend/app/core/tenancy.py
++++ b/backend/app/core/tenancy.py
+@@ -109,7 +109,6 @@ def tenant_rls_statements(table: str, column: str = "organization_id") -> list[s
+     scope = f"{column} = NULLIF(current_setting('{TENANT_SETTING}', true), '')::uuid"
+     return [
+         f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
+-        f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY",
+         f"CREATE POLICY tenant_isolation ON {table} USING ({scope}) WITH CHECK ({scope})",
+     ]
+ 

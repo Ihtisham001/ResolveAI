@@ -1,0 +1,13 @@
+diff --git a/backend/migrations/versions/20261202_0002_identity_and_tenancy.py b/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
+index d2d477a..1c5c0fe 100644
+--- a/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
++++ b/backend/migrations/versions/20261202_0002_identity_and_tenancy.py
+@@ -421,7 +421,7 @@ def upgrade() -> None:
+     # Default privileges (DB init script) grant the app SELECT, INSERT, UPDATE, DELETE.
+     for table in ("permissions", "roles", "role_permissions"):
+         op.execute(f"REVOKE INSERT, UPDATE, DELETE ON {table} FROM {APP_ROLE}")
+-    for table in ("organizations", "users"):  # soft delete only (users.status)
++    for table in ("organizations",):  # MUTANT
+         op.execute(f"REVOKE DELETE ON {table} FROM {APP_ROLE}")
+     op.execute(f"REVOKE UPDATE, DELETE ON audit_logs FROM {APP_ROLE}")
+     for function in (

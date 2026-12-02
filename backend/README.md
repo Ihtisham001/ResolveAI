@@ -261,7 +261,9 @@ docker compose run --rm migrate alembic revision -m "add tickets" # new empty re
 
 Without Docker, set `RESOLVEAI_MIGRATION_DATABASE_URL` and run `uv run alembic upgrade head` in
 `backend/`. New tenant tables must apply `tenant_rls_statements("<table>")` in their migration;
-a test fails if any table with an `organization_id` column lacks forced RLS.
+a test fails if any table with an `organization_id` column lacks forced RLS. Every new table and
+every new route must also be declared in the security harness registry
+(`tests/integration/security/registry.py`; see the README there), or CI fails.
 
 ## Health checks
 
@@ -282,6 +284,7 @@ uv run pytest --cov            # unit tests only (integration tests skip without
 uv run ruff check .            # lint
 uv run ruff format --check .   # formatting
 uv run mypy app tests          # strict type checking
+../infra/scripts/security-mutation.sh   # security mutation testing (stack must run, ~2 min)
 ```
 
 ## Planned layout

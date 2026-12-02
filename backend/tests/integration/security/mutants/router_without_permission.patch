@@ -1,0 +1,13 @@
+diff --git a/backend/app/modules/users/router.py b/backend/app/modules/users/router.py
+index 533a4bc..a5dfded 100644
+--- a/backend/app/modules/users/router.py
++++ b/backend/app/modules/users/router.py
+@@ -35,7 +35,7 @@ from app.modules.users.schemas import (
+ )
+ from app.modules.users.service import UserManagementService
+ 
+-router = APIRouter(tags=["users"], dependencies=[require("users.manage")])
++router = APIRouter(tags=["users"])  # MUTANT
+ NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+ 
+ 

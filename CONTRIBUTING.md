@@ -65,6 +65,13 @@ every push to `main`. A pull request should only be merged when all three jobs a
 | **Frontend** | `pnpm install --frozen-lockfile`, `pnpm check` (ESLint, typecheck, Prettier, Vitest, production build) on Node.js 24 | `cd frontend && pnpm install --frozen-lockfile && pnpm check` |
 | **Secret scan** | gitleaks 8.30.1 over the full git history, default rules, values redacted | `gitleaks git --redact --no-banner .` (e.g. `brew install gitleaks`) |
 
+A second workflow, [`.github/workflows/security-mutation.yml`](.github/workflows/security-mutation.yml),
+runs security mutation testing (P2-T6) on pull requests that touch the backend, the security
+harness or its scripts, every Monday, and on demand (Actions tab, "Run workflow"). It applies each
+weakened control in `backend/tests/integration/security/mutants/` to a temporary copy of the
+backend and fails unless the harness catches every one. Reproduce locally (stack running):
+`infra/scripts/security-mutation.sh`.
+
 How CI provides the stack: it copies `.env.example` to `.env` and replaces the three passwords
 with random values generated for that run (masked in logs). No repository secrets are used.
 The backend job therefore uses the same Compose file, init scripts and test scripts as a

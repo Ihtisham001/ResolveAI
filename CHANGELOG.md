@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Isolation & permission test harness (P2-T6, `backend/tests/integration/security/`): a registry
+  of every route and table that CI enforces (undeclared routes/tables, or route dependencies that
+  differ from the declaration, fail the build); route x role matrix over the real routes,
+  alternative path spellings, org A / org B cross-tenant checks for every id route and read
+  response, RLS probes for every tenant table as the app role with positive controls, signed
+  tokens with mismatched claims, tenant-context contracts and source scans. 227 tests, all real
+  PostgreSQL/Redis.
+- Security mutation testing (P2-T6): `infra/scripts/security-mutation.sh` and workflow
+  `security-mutation.yml` (PRs touching the backend, weekly, on demand; read-only token, no
+  secrets). 13 mutants; each run is classified caught / survived / broken patch / invalid.
 - Invitations and user management (P2-T5): `POST/GET /invitations`, `DELETE /invitations/{id}`,
   public `POST /auth/invitations/accept`, `GET /users`, `PATCH /users/{id}`, `GET /roles`.
   Single-use 72-hour invitation tokens (SHA-256 stored), staff roles only; acceptance creates the
@@ -109,6 +119,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
 
 ### Changed
+- `infra/scripts/test-backend.sh` reads its test environment from the new shared
+  `infra/scripts/test-env.sh` (also used by the mutation runner). No behaviour change (P2-T6).
 - Error catalogue (API_DESIGN.md §4) now documents every error type the API returns
   (`invalid-credentials`, `invalid-session`, `not-authenticated`, `forbidden`,
   `invalid-invitation`, `too-many-requests`, `service-unavailable`); the first six were missing.

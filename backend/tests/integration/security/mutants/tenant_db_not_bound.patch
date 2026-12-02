@@ -1,0 +1,14 @@
+diff --git a/backend/app/modules/auth/dependencies.py b/backend/app/modules/auth/dependencies.py
+index 70b3def..89a13fe 100644
+--- a/backend/app/modules/auth/dependencies.py
++++ b/backend/app/modules/auth/dependencies.py
+@@ -94,8 +94,7 @@ def require(*permissions: str) -> DependsParam:
+ 
+ async def get_tenant_session(session: DbSession, context: CurrentContext) -> AsyncSession:
+     """The request's session, bound to the caller's organisation before any SQL runs."""
+-    bind_tenant(session, context.organization_id)
+-    return session
++    return session  # MUTANT
+ 
+ 
+ TenantDb = Annotated[AsyncSession, Depends(get_tenant_session)]

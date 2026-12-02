@@ -1,0 +1,13 @@
+diff --git a/backend/app/core/repository.py b/backend/app/core/repository.py
+index 43e869b..b8fc8a1 100644
+--- a/backend/app/core/repository.py
++++ b/backend/app/core/repository.py
+@@ -67,7 +67,7 @@ class TenantRepository[ModelT]:
+     def _select(self) -> Select[ModelT]:
+         """``SELECT model WHERE organization_id = :org``: the starting point of every query."""
+         statement: Select[ModelT] = select(self.model)
+-        return statement.where(self._organization_column == self._context.organization_id)
++        return statement  # MUTANT
+ 
+     async def _all(self, statement: Select[ModelT]) -> Sequence[ModelT]:
+         return (await self._session.execute(statement)).scalars().all()
