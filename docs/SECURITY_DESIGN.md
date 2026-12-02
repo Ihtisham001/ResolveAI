@@ -271,7 +271,15 @@ here), D-7.4-2 (another tab's sign-in as a different identity is adopted and rep
     answers within the collection window, a new tab can likewise adopt such an older token.
   - Every session start calls `/auth/refresh` (401 for anonymous visitors), which counts against
     the per-IP auth rate limit, so the provider is mounted only on routes that need a session
-    (P2-T7.5/P2-T7.6).
+    (`/app` and `/portal/[orgSlug]`). The auth pages (`/login`, `/signup`, the portal login and
+    registration, `/invitations/accept`) never restore the session: they only sign in, through
+    `signInWith` (P2-T7.5, D-7.5-1). A signed-in user who opens them sees the form; redirecting
+    them away comes with the route guards (P2-T7.6).
+- **Auth pages (P2-T7.5):** login failures show one generic message (never which field was
+  wrong); 429 shows the `Retry-After` wait; after signing in, customers always go to their own
+  portal and staff to a `safeNextPath` page under `/app`. The invitation token is read from the URL
+  fragment in the browser only, then removed from the address bar and history with
+  `history.replaceState`.
 
 ## 3. Authorisation (RBAC)
 

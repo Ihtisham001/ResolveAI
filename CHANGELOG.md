@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Auth pages (P2-T7.5): `/login`, `/signup`, `/invitations/accept` (token read from the URL
+  fragment, then removed from the address bar), `/portal/[orgSlug]/login` and `/register`, built
+  with react-hook-form and zod (client checks mirror the API limits). Sign-in runs under the
+  session lock (`signInWith`); errors are mapped per flow (one generic login error, the
+  `Retry-After` wait on 429, signup disabled, conflicts, password-policy field errors, request id
+  on unexpected errors); customers land on their portal, staff on a safe `next` page under `/app`.
+  Minimal signed-in placeholders at `/app` and `/portal/[orgSlug]` (the first routes that mount
+  the session) with logout that reports failures. Home page links to log in and sign up. shadcn
+  `input`, `label`, `card`, `alert`. Unit, component and Playwright tests.
 - Browser session core (P2-T7.4, `frontend/src/lib/auth/`): `SessionManager` with the access token
   in memory only, restore from the refresh cookie, cross-tab coordination (one Web Lock serialises
   every refresh, sign-in and logout; tokens shared over BroadcastChannel and checked with

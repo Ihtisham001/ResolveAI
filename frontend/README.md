@@ -141,7 +141,8 @@ tree stays clean.
 - `createSessionClient(manager)`: authenticated `apiFetch` with one refresh-and-retry on
   `401 not-authenticated`. Calls made before the provider connects start the restore and wait
   for it.
-- `SessionProvider` / `useSession()`: React binding. Not mounted yet: P2-T7.5/P2-T7.6 mount it
+- `SessionProvider` / `useSession()`: React binding, mounted only on `/app` and `/portal/[orgSlug]`
+  (`getSessionManager()` gives the tab's single manager). P2-T7.6 keeps it
   only on routes that need a session (each start costs one `/auth/refresh`).
 - `safeNextPath()`: validates `?next=` redirects (same-origin, allowed areas only).
 - Use one origin per browser session: Web Locks are per origin but the refresh cookie is per host
@@ -178,7 +179,14 @@ See [UI_UX_SPECIFICATION.md](../docs/UI_UX_SPECIFICATION.md):
 
 Invitation links have the form `/invitations/accept#token=…` (the backend's link format, P2-T5).
 The token is in the URL fragment, so the browser never sends it to any server or in a `Referer`
-header; the page will read it in the browser and remove it from the address bar (P2-T7.5).
+header; the page reads it in the browser and removes it from the address bar (P2-T7.5).
+
+Implemented in P2-T7.5: `/login`, `/signup`, `/invitations/accept`, `/portal/[orgSlug]/login` and
+`/register` (forms in `src/components/auth/`, logic in `src/lib/auth/forms.ts`: zod schemas
+mirroring the API limits, error messages, where users land), plus minimal signed-in placeholders at
+`/app` and `/portal/[orgSlug]` that P2-T7.6 replaces with guards and the real shells. The auth
+pages sign in through `SessionManager.signInWith` and do not restore the session (no
+`/auth/refresh` per visit).
 
 ## Not in this task
 
