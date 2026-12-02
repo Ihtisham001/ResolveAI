@@ -125,6 +125,31 @@ tree stays clean.
 - Error responses are not in the OpenAPI document, so `problem.ts` follows the catalogue in
   docs/API_DESIGN.md §4 by hand.
 
+## Session
+
+`src/lib/auth/` (P2-T7.4; protocol in docs/SECURITY_DESIGN.md §2.4):
+
+- `SessionManager`: the access token in memory only, session restore from the refresh cookie,
+  `acquireToken()` (one refresh, coordinated across tabs with Web Locks + BroadcastChannel),
+  `signInWith(request)` for login/signup/invitation acceptance (runs under the same lock; the
+  request must use the plain `createApiClient`, never `createSessionClient`; disable the form
+  while it submits, since a second sign-in or logout from the same tab during the request throws
+  `SessionLockReentryError`),
+  `logout()` (throws if the server did not confirm; tabs stay signed in), `retry()`, and
+  `identity-changed` events. Without Web Locks or BroadcastChannel it runs in fallback mode and
+  never refreshes.
+- `createSessionClient(manager)`: authenticated `apiFetch` with one refresh-and-retry on
+  `401 not-authenticated`. Calls made before the provider connects start the restore and wait
+  for it.
+- `SessionProvider` / `useSession()`: React binding. Not mounted yet: P2-T7.5/P2-T7.6 mount it
+  only on routes that need a session (each start costs one `/auth/refresh`).
+- `safeNextPath()`: validates `?next=` redirects (same-origin, allowed areas only).
+- Use one origin per browser session: Web Locks are per origin but the refresh cookie is per host
+  (two dev servers on different ports would not coordinate).
+- Tests run deterministic multi-tab simulations (`src/test-support/session-sim.ts`: virtual
+  clock, fake Web Locks, BroadcastChannel and auth backend with rotation, reuse detection, logins
+  and logouts), including a negative control proving the reuse and overlap detectors fire.
+
 ## Security headers
 
 Every page response carries security headers and a **partial** Content Security Policy

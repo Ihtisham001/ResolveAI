@@ -146,6 +146,133 @@ Admin endpoints (`users.manage`): `GET /users`, `PATCH /users/{id}`, `GET /roles
   `invitation_revoked`, `role_changed` (old/new role), `user_deactivated` (sessions revoked),
   `user_reactivated`. No tokens or emails in metadata.
 
+### 2.4 Frontend session handling (P2-T7.4)
+
+Implemented in `frontend/src/lib/auth/` (`session-manager.ts`, `coordination.ts`,
+`session-client.ts`, `next-param.ts`, `session-provider.tsx`). Approved decisions: D-7.4-1 (document
+here), D-7.4-2 (another tab's sign-in as a different identity is adopted and reported).
+
+- **Token storage:** the access token is held in memory only: in the session manager and in
+  same-origin BroadcastChannel messages between tabs. Nothing is written to localStorage,
+  sessionStorage, IndexedDB or JavaScript cookies (tests check both the write APIs and the stored
+  contents). The refresh token stays in the httpOnly cookie, which JavaScript never sees.
+- **Why tabs must coordinate:** every refresh revokes the previous session row, so it also
+  invalidates the access token every other tab holds (they share the session). Uncoordinated tabs
+  would keep invalidating each other, and two tabs refreshing with the same cookie would trigger
+  reuse detection and revoke the whole family.
+- **Safety (no refresh-token reuse, no lost logins):** every request that changes the refresh
+  cookie runs while holding one exclusive Web Lock (`resolveai-refresh`) and waits for the
+  complete response: refreshes, and sign-in through `signInWith()` (login, signup, invitation
+  acceptance), and logout. The next lock holder therefore always presents the newest cookie, and a
+  refresh in one tab can neither delete nor overwrite the cookie of a login in another. A refresh
+  is never aborted by the client while the lock is held. Once work has started under the lock,
+  its errors are passed on as they are; it is never re-run without the lock.
+- **The lock is not re-entrant:** concurrent calls from the same tab wait their turn (a login or
+  logout requested during the start-up restore or a refresh simply runs after it), and concurrent
+  token requests share the acquisition already running. The only code that could call back into
+  the lock is the request given to `signInWith`: while it runs, `acquireToken`, `signInWith` and
+  `logout` in that tab fail at once with `SessionLockReentryError` instead of waiting forever.
+  Sign-in requests therefore use the plain `createApiClient`, never `createSessionClient`, and the
+  sign-in form stays disabled while it is submitting.
+- **Sign-in generations:** every sign-in (a new session family) gets a generation: its sign-in
+  time in milliseconds, raised if needed to one more than the newest generation the tab learned
+  from the other tabs under the lock. Every message except `token-request` carries a generation
+  (a `token-response` carries the generation of the token it offers, not the newest one the tab
+  has heard of), and tabs ignore messages from an older generation. A late message about a
+  previous login therefore cannot undo a newer one, and among the tokens offered a tab adopts the
+  newest login's, never one older than the newest generation it knows. (An older login stays
+  valid server-side, because a new login does not revoke the old family; see the limitations.) Rotations keep their family's
+  generation. Using the time (not a counter) matters: a tab that did not answer (channel closed,
+  frozen, slower than the window) cannot make a later login look older, and two logins whose tabs
+  never heard each other still get different generations. A tab raises its generation from a
+  `token-issued` message only provisionally: if the server refuses that token, it goes back.
+- **Liveness (few rotations, every tab gets the current token):** inside the lock, a tab first
+  uses a token it already holds; otherwise it asks the other tabs (`token-request`, 200 ms
+  window), checks each candidate with `GET /auth/me` (not rate-limited) and adopts the first one
+  the server accepts. Only if none is valid does it refresh, then announces the new token
+  (`token-issued`, with user and organisation id). Tokens are never ordered by their contents (the
+  session id is a UUIDv7 with millisecond precision and `iat` has one-second precision, so neither
+  can order rotations reliably). A token the server refused is not adopted again (the last 64
+  refused tokens are remembered per tab; an older one would simply fail `/me` again). A late
+  `/me` answer never overwrites a newer token or undoes a sign-out (each tab keeps a change
+  counter). Messages are shape-checked; `me` data is never broadcast.
+- **API calls:** `createSessionClient` sends the in-memory token; on `401 not-authenticated` it
+  obtains a token once (shared by concurrent calls) and retries once. A second 401 signs out every
+  tab holding that token (no loops). Rate limits, server and network errors keep the session and
+  are reported. After a transient failure left a tab without a token, the next call first tries to
+  obtain one; a signed-out tab makes no refresh for anonymous calls.
+- **Logout:** `POST /auth/logout` under the lock, after learning the newest generation. The
+  endpoint is rate-limited (429) and can be unavailable (503); **only a confirmed logout (204)
+  signs the tabs out**. On any failure the error is reported and every tab stays signed in,
+  because the session really is still alive: the UI must say the logout failed instead of
+  pretending it succeeded (on a shared computer, a false "signed out" would leave the session to
+  the next person). After the 204 the tab announces the token it holds *then* (another tab may
+  have rotated it while the logout waited for the lock), or none if it has no token.
+- **`signed-out` names its session and generation:** a tab holding exactly the named token signs
+  out at once. Every other tab of that generation re-checks its own token with `/me` and signs out
+  if it is refused (without refreshing: that session's cookie is gone), so tabs whose token
+  diverged (a missed rotation) or a logout from a tab without a token still reach every tab. Tabs
+  of a newer generation ignore the message, so a delayed message cannot sign out a newer login.
+- **Identity changes (D-7.4-2):** if another tab signs in as a different user or organisation,
+  the shared cookie now belongs to that session, so this tab adopts it and emits
+  `identity-changed` for the UI.
+- **Reconnecting:** a tab that stopped listening (its provider unmounted) re-checks its token with
+  `/me` when it reconnects, because it may have missed messages; a tab without a token takes over
+  a session another tab started meanwhile (from the other tabs, without refreshing). While not
+  connected it still takes part in the protocol for any token acquisition it performs.
+- **Start-up:** API calls made while the session is still being restored wait for the restore.
+  If a call comes before the provider has connected (React runs child effects before the
+  parent's), it starts the restore itself; connecting later reuses it.
+- **Resuming:** a page restored from the back/forward cache (`pageshow` with `persisted`) or
+  unfrozen (`resume`) re-checks its session like a reconnecting tab, because it may have missed
+  messages.
+- **Fallback mode:** without a secure context, Web Locks or BroadcastChannel (any one missing),
+  or if a lock request is rejected (`NotSupportedError`/`SecurityError`) or a message cannot be
+  posted at runtime, the tab **never calls `/auth/refresh`**: no session restore on reload, and a
+  401 means signing in again. Sign-in and logout still work (sign-in starts a new session family,
+  which presents no refresh token). `localhost` and HTTPS have both APIs.
+- **Redirects:** `safeNextPath` accepts only same-origin paths under an allowed area (`/app`,
+  `/portal/<slug>`); anything else falls back to the default page (no open redirects).
+- **Verification:** deterministic simulations (fake Web Locks, BroadcastChannel and a backend that
+  models rotation, revocation, reuse detection, logins and logouts over a simulated network) cover
+  simultaneous start-up, lock hand-off with dropped messages, late tabs, stale and failing
+  candidates, reordered messages, tabs closing mid-protocol, refresh and logout failures, logins
+  racing refreshes, stale `signed-out` messages, late `/me` answers and late messages from older
+  logins, logouts reaching tabs with diverged or no tokens, re-entrant lock use, calls from the
+  same tab while it holds the lock, reconnecting and resuming with and without a token, tabs that
+  did not answer holding a higher generation, logins of tabs that never heard each other, forged
+  generations, API calls before the provider connects (real React ordering), identity changes,
+  every fallback trigger, 200 seeded random schedules, and 100 seeded schedules with reordered
+  logins (every tab ends on the cookie's session family). The backend's reuse and
+  overlapping-refresh detectors stay at zero throughout; a negative-control test (a lock without
+  mutual exclusion) shows both detectors do fire. Each fix of the three P2-T7.4 reviews is also
+  proven by re-introducing the defect and seeing its test fail.
+- **Known limitations:**
+  - If a tab closes after the server rotated the token but before the browser stored the new
+    cookie, the next refresh looks like reuse and signs the user out everywhere (inherent to
+    rotation with reuse detection).
+  - Logout and sign-in in fallback mode, or after a runtime lock failure, run without the lock. If
+    another (coordinated) tab rotates at the same moment, a logout can miss the newest session, and
+    the rotation's response can overwrite a sign-in's new cookie. Fallback is normally
+    browser-wide (the APIs are missing everywhere), so no other tab refreshes then.
+  - Web Locks and BroadcastChannel are per origin (scheme, host and port), but the refresh cookie
+    is per host. Two frontends on the same host with different ports (e.g. two dev servers on
+    `localhost:3000` and `localhost:3001`) do not coordinate and can trigger reuse revocation. Use
+    one origin per browser session.
+  - Generations rely on the browser's clock. If the clock is set back between two logins and the
+    tab that knows the higher generation does not answer in time, a tab of that higher generation
+    ignores the later login until its own token is refused (then it re-checks). No reuse results.
+  - A tab that refreshes without having heard the newest generation announces the rotation under
+    its older generation; tabs that know the newer one ignore it and, at their next 401, refresh
+    once more (one extra rotation, under the lock, no reuse).
+  - A tab that missed a newer login while its own older-family token is still valid keeps that
+    older session until the token is refused or expires. Re-checks on reconnect and resume only
+    ask `/me` whether the held token is still valid, which it is. If no tab of the newest login
+    answers within the collection window, a new tab can likewise adopt such an older token.
+  - Every session start calls `/auth/refresh` (401 for anonymous visitors), which counts against
+    the per-IP auth rate limit, so the provider is mounted only on routes that need a session
+    (P2-T7.5/P2-T7.6).
+
 ## 3. Authorisation (RBAC)
 
 - Permission strings (`resource.action[.scope]`), roles = permission sets, checked by a FastAPI dependency: `Depends(require("tickets.assign"))`.

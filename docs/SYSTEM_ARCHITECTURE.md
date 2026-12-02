@@ -112,6 +112,8 @@ sequenceDiagram
 ```
 
 The access token is held in memory only (not in localStorage). The refresh cookie restores the session after a page reload.
+Several tabs share one session; their refreshes are serialised with Web Locks and the current access token is shared over
+BroadcastChannel (P2-T7.4, see SECURITY_DESIGN.md §2.4).
 
 ### 4.2 Ticket processing
 
@@ -218,6 +220,10 @@ pre-aggregated daily table so detectors run quickly and reproducibly.
   script (the Next.js "preventing flash before hydration" pattern). Changed in P1-T5 from the
   planned `next-themes` package, to avoid a dependency for ~40 lines of code.
 - No business logic in the frontend; it never computes metrics.
+- Session (P2-T7.4): `src/lib/auth/`. A framework-free `SessionManager` (in-memory token, restore, one refresh
+  and retry on 401, cross-tab coordination, fallback mode), `createSessionClient` for authenticated calls, and a
+  thin React binding (`SessionProvider`, `useSession`, built on `useSyncExternalStore`). Server rendering sees an
+  unknown session; guards and data loading happen in the browser. Protocol: SECURITY_DESIGN.md §2.4.
 
 ## 7. Technology additions beyond the brief (and why)
 
