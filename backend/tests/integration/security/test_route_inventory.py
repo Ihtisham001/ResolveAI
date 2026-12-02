@@ -12,12 +12,14 @@ from app.main import create_app
 from app.modules.auth.permissions import PERMISSIONS
 from tests.auth_support import auth_settings
 from tests.integration.security.registry import (
+    EXPECTED_PERMISSIONS,
     FRAMEWORK_ROUTES,
     ROUTES,
     ROUTES_BY_KEY,
     Access,
     Route,
     ServedRoute,
+    role_may_call,
     served_routes,
 )
 
@@ -89,7 +91,12 @@ def test_declarations_are_complete(route: Route) -> None:
     assert (route.prepare is None) != (route.resource is None), "exactly one request builder"
     if "{" in route.path:
         assert route.resource is not None, "a route with an id in its path needs a Resource"
-    if route.method == "GET":
+    assert route.actor in EXPECTED_PERMISSIONS, route.actor
+    assert role_may_call(route, route.actor), f"{route.key}: its actor may not call it"
+    if route.method == "GET" and route.resource is not None:
+        # The positive control of a single-resource read is the resource's own id.
+        assert route.own_ids is None and not route.no_tenant_data
+    elif route.method == "GET":
         # The cross-organisation leak check needs a positive control (own ids that must appear)
         # or an explicit statement that the route returns no tenant data.
         assert (route.own_ids is None) == route.no_tenant_data, (

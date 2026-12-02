@@ -35,7 +35,7 @@ ROUTE_IDS = [f"{route.method} {route.path}" for route in GUARDED]
 
 
 def send(client: TestClient, call: Call, headers: dict[str, str]) -> Any:
-    return client.request(call.method, call.path, json=call.json, headers=headers)
+    return client.request(call.method, call.path, json=call.json, headers=call.with_auth(headers))
 
 
 def system_role_grants(conn: psycopg.Connection) -> dict[str, frozenset[str]]:
@@ -144,7 +144,9 @@ def test_the_matrix_has_both_allowed_and_denied_cells() -> None:
     protected = [route for route in GUARDED if route.access is Access.PROTECTED]
     for role in ("customer", "agent"):  # both low-privilege roles are denied somewhere
         assert any(not role_may_call(route, role) for route in protected), role
-    assert all(role_may_call(route, "admin") for route in protected)
+    # Admins may call every staff route; customer-only portal routes have their own actor.
+    assert all(role_may_call(route, "admin") for route in protected if route.actor == "admin")
+    assert all(role_may_call(route, route.actor) for route in protected)
 
 
 def _variants(path: str) -> list[str]:
@@ -173,8 +175,10 @@ def test_alternative_spellings_of_a_route_never_bypass_it(
     attempts += [(method, call.path) for method in ("HEAD", "OPTIONS", "PUT", "TRACE")]
     for method, path in attempts:
         response = ctx_a.client.request(
-            method, path, json=call.json, headers=headers, follow_redirects=follow
+            method, path, json=call.json, headers=call.with_auth(headers), follow_redirects=follow
         )
-        if route.access is Access.AUTHENTICATED and role == "customer":
-            continue  # customers may legitimately reach /auth/me through any spelling
+        if role == "customer" and role_may_call(route, role):
+            # Customers may legitimately reach routes they are allowed to call (/auth/me, their
+            # portal routes) through spellings the HTTP client normalises (dot segments).
+            continue
         assert response.status_code not in range(200, 300), (method, path, response.status_code)

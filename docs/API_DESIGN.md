@@ -12,7 +12,9 @@
 - Pagination: cursor-based for lists (`?limit=25&cursor=…`) → `{items, next_cursor}`; analytics tables use offset paging.
 - Filtering: explicit query params (`status=open&status=pending&priority=high&assignee_id=me&q=refund&created_from=…`).
 - Errors: RFC 9457 problem+json `{type, title, status, detail, errors[], request_id}`.
-- Idempotency: `Idempotency-Key` header supported on `POST /tickets` and `POST /tickets/{id}/messages` (prevents double-submit).
+- Idempotency *(planned; deferred by D-P3T3-6)*: an `Idempotency-Key` header on ticket creation and messages to prevent double-submits.
+- Optimistic locking: staff ticket changes send `If-Match` with the version from the `ETag` (428 without it, 409 when stale).
+- Conversations and histories (`/messages`, `/events`) are paged oldest first; the cursor is the last id of the page.
 - Rate limits: per IP on auth endpoints; per user on AI endpoints (`429` + `Retry-After`).
 
 Permission column legend: **C** customer (own resources only) · **Ag** agent · **Ad** admin · **P** public.
@@ -49,21 +51,51 @@ Permission column legend: **C** customer (own resources only) · **Ag** agent ·
 | GET | `/customers/{id}/tickets` | Ag, Ad | History |
 
 ### Tickets (M2)
+
+*Implemented in P3-T3* (decisions D-P3T3-1 to D-P3T3-6, approved 2026-12-03). Customers and staff
+use separate routes, each needing one permission set (D-P3T3-1): customer routes live under
+`/portal` and return a reduced schema with no internal fields.
+
+**Customer portal** (C)
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| POST | `/portal/tickets` | `tickets.create` | Create `{subject (5–200), description (20–10,000), category_id?}`. Source is always `portal`; an optional category must be active (`category_source = customer`, D-P3T3-2). The description is also the first public message (D-P3T3-5). |
+| GET | `/portal/tickets` | `tickets.read.own` | Own tickets, newest first; `status` (repeatable), `reference` |
+| GET | `/portal/tickets/{id}` | `tickets.read.own` | Detail with `can_reopen` / `reopen_until`; Escalated is shown as `in_progress` |
+| GET | `/portal/tickets/{id}/messages` | `tickets.read.own` | Public messages only, oldest first |
+| POST | `/portal/tickets/{id}/messages` | `tickets.read.own` | Reply `{body}`; Pending → In Progress; 409 on Resolved (reopen instead) or Closed |
+| POST | `/portal/tickets/{id}/reopen` | `tickets.read.own` | `{message}`; Resolved → Open within the window (org setting `reopen_window_days`, default 7), else 409 |
+| POST | `/portal/tickets/{id}/close` | `tickets.read.own` | Resolved → Closed (customer confirms) |
+| GET | `/portal/categories` | `tickets.create` | Active categories for the create form |
+
+**Staff** (Ag, Ad). Changes need `If-Match: "<version>"` from the ticket's `ETag` (D-P3T3-3).
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/tickets` | `tickets.read.all` | Newest first; exact filters `status`, `priority` (repeatable), `category_id`, `assignee_id` (id, `me`, `none`), `customer_id`, `reference`. Search, date ranges and sorting: P3-T4 (D-P3T3-4) |
+| GET | `/tickets/{id}` | `tickets.read.all` | Detail; `ETag` = version |
+| PATCH | `/tickets/{id}` | `tickets.update` | `{priority?, category_id?}` (`null` clears the category) |
+| POST | `/tickets/{id}/status` | `tickets.update` | `{status: in_progress \| pending \| resolved \| closed, reason?}`; transition validated |
+| POST | `/tickets/{id}/assign` | `tickets.assign.self` | `{assignee_id: id \| "me" \| null}`; anyone other than yourself needs `tickets.assign.any` |
+| POST | `/tickets/{id}/escalate` | `tickets.escalate` | `{reason}`; notifies active admins |
+| GET | `/tickets/{id}/messages` | `tickets.read.all` | Thread with internal notes, oldest first |
+| POST | `/tickets/{id}/messages` | `tickets.update` | `{body, visibility}`; `internal` needs `messages.internal`; the first public reply sets `first_response_at` |
+| GET | `/tickets/{id}/events` | `tickets.read.all` | History timeline, oldest first |
+| GET | `/ticket-categories` | `tickets.read.all` | All categories, including inactive ones |
+| POST | `/ticket-categories` | `settings.manage` | `{key, name}`; a duplicate key is 409 |
+| PATCH | `/ticket-categories/{id}` | `settings.manage` | `{name?, is_active?}`; keys never change |
+
+Closed tickets are final: every staff change is 409 (internal notes are still allowed).
+Every change writes a `ticket_events` row (`created`, `status_changed`, `priority_changed`,
+`category_changed`, `assigned`, `escalated`, `reopened`); assignment, customer replies and
+escalation create in-app notification records.
+
+**Planned:**
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| POST | `/tickets` | C (Ag/Ad on behalf of a customer: ENH) | Create |
-| GET | `/tickets` | C (own) · Ag · Ad | List/filter/search |
-| GET | `/tickets/{id}` | C (own) · Ag · Ad | Detail (customers get a reduced schema) |
-| PATCH | `/tickets/{id}` | Ag, Ad | priority, category (with `If-Match` version) |
-| POST | `/tickets/{id}/status` | C (reopen/close own) · Ag · Ad | `{status, reason?}`; transition validated |
-| POST | `/tickets/{id}/assign` | Ag (self-assign), Ad | `{assignee_id}` or `{auto: true}` |
-| POST | `/tickets/{id}/escalate` | Ag, Ad | `{reason}` |
-| GET | `/tickets/{id}/messages` | C (public only) · Ag · Ad | Thread |
-| POST | `/tickets/{id}/messages` | C · Ag · Ad | `{body, visibility, ai_suggestion_id?}`; customers cannot post internal |
-| POST | `/tickets/{id}/attachments` | C · Ag · Ad | Multipart upload |
-| GET | `/attachments/{id}/download` | owner-scoped | Streams the file with `Content-Disposition: attachment` |
-| GET | `/tickets/{id}/events` | Ag, Ad | History timeline |
-| POST | `/tickets/{id}/feedback` | C | Rating once |
+| POST | `/tickets/{id}/attachments` | C · Ag · Ad | Multipart upload *(P3-T5; creating a ticket with attachments in one request, D-3.1)* |
+| GET | `/attachments/{id}/download` | owner-scoped | Streams the file with `Content-Disposition: attachment` *(P3-T5)* |
+| POST | `/tickets/{id}/feedback` | C | Rating once *(P3-T6)* |
+| POST | `/portal/tickets` on behalf of a customer | Ag, Ad | ENH |
 
 ### AI triage & similarity (M3–M5)
 | Method | Path | Who | Purpose |
@@ -137,17 +169,18 @@ All accept `from, to, category_id[], priority[], agent_id[]`; Ad (and Ag for own
 ## 3. Example
 
 ```http
-POST /api/v1/tickets
+POST /api/v1/portal/tickets
 Authorization: Bearer eyJ...
-Idempotency-Key: 6f1c...
 Content-Type: application/json
 
 {"subject": "Payment fails at checkout", "description": "Every time I try to pay with my Visa card the page says 'transaction declined' but my bank says nothing was attempted."}
 ```
 ```http
 HTTP/1.1 201 Created
-{"id": "0193a…", "reference": "ACME-000124", "status": "open", "priority": "medium",
- "category": null, "ai_status": "pending", "created_at": "2026-12-01T10:22:31Z"}
+{"id": "0193a…", "reference": "ACME-000124", "subject": "Payment fails at checkout",
+ "status": "open", "category": null, "created_at": "2026-12-03T10:22:31Z",
+ "updated_at": "2026-12-03T10:22:31Z", "description": "Every time I try …",
+ "resolved_at": null, "closed_at": null, "can_reopen": false, "reopen_until": null}
 ```
 
 ## 4. Error types
@@ -194,6 +227,9 @@ organisation also return this, so that their existence is not revealed.
 
 ### conflict
 The request conflicts with the current state (409), e.g. an invalid ticket status transition or a stale update.
+
+### precondition-required
+A ticket change without `If-Match` (428). Send the version from the ticket's `ETag`, e.g. `If-Match: "3"`.
 
 ### internal-error
 Unexpected server error (500). No internal details are returned. Quote the `request_id` when reporting it.

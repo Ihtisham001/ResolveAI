@@ -43,6 +43,9 @@ class Org:
     id: uuid.UUID
     principals: dict[str, Principal]
     pending_invitation_id: uuid.UUID | None = None
+    # P3-T3: two tickets of the organisation's customer and the organisation's categories.
+    ticket_ids: list[uuid.UUID] = field(default_factory=list)
+    category_ids: set[uuid.UUID] = field(default_factory=set)
     # Every identifier of this organisation that the API has handed out (users, invitations,
     # sessions, the organisation itself). Used to prove another organisation never sees one.
     known_ids: set[uuid.UUID] = field(default_factory=set)
@@ -161,12 +164,36 @@ def add_customer(client: TestClient, tokens: AccessTokenService, org: Org) -> Pr
     return customer
 
 
+def create_ticket(client: TestClient, org: Org, customer: Principal | None = None) -> uuid.UUID:
+    """A portal ticket of ``customer`` (default: the organisation's customer)."""
+    body = expect(
+        client.post(
+            f"{API}/portal/tickets",
+            json={
+                "subject": "Payment fails at checkout",
+                "description": "The card is declined although the bank shows no attempt.",
+            },
+            headers=(customer or org.customer).headers,
+        ),
+        201,
+    )
+    ticket_id = uuid.UUID(body["id"])
+    org.known_ids.add(ticket_id)
+    return ticket_id
+
+
 def build_org(client: TestClient, tokens: AccessTokenService, label: str) -> Org:
     org = signup(client, tokens, label)
     org.principals["agent"] = add_staff(client, tokens, org, "agent")
     org.principals["customer"] = add_customer(client, tokens, org)
     # One pending invitation, so invitation lists are never empty.
     org.pending_invitation_id, _, _ = invite(client, org)
+    # Two tickets, so ticket lists have something to page through (P3-T3).
+    org.ticket_ids = [create_ticket(client, org), create_ticket(client, org)]
+    categories = client.get(f"{API}/ticket-categories", headers=org.admin.headers)
+    assert categories.status_code == 200, categories.text
+    org.category_ids = {uuid.UUID(category["id"]) for category in categories.json()}
+    org.known_ids |= org.category_ids
     return org
 
 

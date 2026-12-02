@@ -316,6 +316,35 @@ here), D-7.4-2 (another tab's sign-in as a different identity is adopted and rep
 | analytics.view, insights.view | | | ✓ |
 | users.manage, settings.manage, imports.manage, audit.view, ml.view | | | ✓ |
 
+### 3.1 Implementation notes (P3-T3: tickets)
+
+Code: `backend/app/modules/tickets/` (router, service, repository, state machine). Decisions
+D-P3T3-1 to D-P3T3-6 (approved 2026-12-03).
+
+- **Separate customer routes (D-P3T3-1).** Customers use `/portal/...`; staff use `/tickets` and
+  `/ticket-categories`. Every route needs exactly one permission set, so the harness's role matrix
+  applies unchanged, and the customer routes return response models that have no internal fields
+  (priority, assignee, version, escalation, internal notes): nothing internal can be serialised
+  for a customer by mistake.
+- **Own tickets only.** Every customer query filters on the caller's customer profile
+  (`customers.user_id`), found from the verified token. Another customer's ticket answers 404
+  with the same body as a missing one, on every portal route, and is not changed by the attempt.
+- **Internal notes.** The customer conversation query loads `visibility = 'public'` rows only,
+  and the customer view refuses an internal row as a second guard. Customers cannot write notes
+  (no `visibility` field on their request; the database check is the backstop). Staff need
+  `messages.internal` to read or write notes. Escalation is internal too: customers see an
+  escalated ticket as In progress (D-3.1).
+- **Assignment.** `tickets.assign.self` may take an unassigned ticket or release their own;
+  assigning anyone else, or taking over someone else's ticket, needs `tickets.assign.any` (403
+  otherwise). Assignees must be active agents or admins of the organisation.
+- **Optimistic locking (D-P3T3-3).** Staff ticket changes require `If-Match` with the version
+  from the ticket's `ETag` (428 without it). The ticket row is locked before the version is
+  compared, so two changes based on one version cannot both succeed (409).
+- **Notifications** store identifiers only (ticket id, reference, actor), never message text.
+- **Mutation tests:** `ticket_customer_scope_dropped`, `internal_notes_shown_to_customers`,
+  `ticket_version_check_skipped` and `ticket_assign_any_not_checked`, detected by
+  `security/test_ticket_access.py`.
+
 ## 4. Multi-tenancy enforcement
 
 Detailed in [DATABASE_DESIGN.md §5](DATABASE_DESIGN.md). Summary of the four layers:
@@ -356,7 +385,7 @@ applied but revealing nothing); RLS probes on every tenant table as the app role
 unknown, malformed and another organisation's context (with a positive control wherever the
 operation is allowed at all); validly signed tokens with mismatched claims; and source scans for
 unbound sessions, identity-map lookups and RLS switches. **Mutation testing**
-(`infra/scripts/security-mutation.sh`, workflow `security-mutation.yml`) applies 14 deliberately
+(`infra/scripts/security-mutation.sh`, workflow `security-mutation.yml`) applies 20 deliberately
 weakened controls (for example a no-op `require()`, a permissive policy, a skipped `pv` check,
 agents granted `users.manage`) and fails unless each one makes at least one of its declared
 detector tests fail, with no setup errors and the baseline's test count.

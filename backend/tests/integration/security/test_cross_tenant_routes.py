@@ -5,6 +5,7 @@
 * Every readable route: B's responses never contain any identifier of A, and do contain the
   identifiers of B's own data that the route is declared to return (positive control: the
   response really carries tenant data, so "no foreign id" is not vacuous).
+* Routes are called by their declared ``actor`` (the admin, or the customer on portal routes).
 * A's identifiers as pagination cursors are accepted (200, not a validation error) and applied
   (proven with an own cursor first), and still reveal nothing. An ``organization_id`` query
   parameter changes nothing. An ``organization_id`` in the body is rejected.
@@ -45,21 +46,23 @@ def test_another_organisations_resource_is_indistinguishable_from_a_missing_one(
     assert before is not None, "the resource must exist in its own organisation"
 
     attempt = route.resource.call(resource_id)
+    foreign_actor = ctx_b.org.principals[route.actor].headers
     foreign = ctx_b.client.request(
-        attempt.method, attempt.path, json=attempt.json, headers=ctx_b.org.admin.headers
+        attempt.method, attempt.path, json=attempt.json, headers=attempt.with_auth(foreign_actor)
     )
     missing_call = route.resource.call(uuid.uuid4())
     missing = ctx_b.client.request(
         missing_call.method, missing_call.path, json=missing_call.json,
-        headers=ctx_b.org.admin.headers,
+        headers=missing_call.with_auth(foreign_actor),
     )  # fmt: skip
     assert_hidden_like_missing(foreign, missing)
     assert route.resource.snapshot(ctx_a, resource_id) == before, "B changed A's resource"
 
-    # Positive control: the same request by A's own admin works.
+    # Positive control: the same request by A's own actor (admin, or customer on portal routes).
     own = ctx_a.client.request(
-        attempt.method, attempt.path, json=attempt.json, headers=ctx_a.org.admin.headers
-    )
+        attempt.method, attempt.path, json=attempt.json,
+        headers=attempt.with_auth(ctx_a.org.principals[route.actor].headers),
+    )  # fmt: skip
     assert_allowed(own, route.success)
 
 
@@ -76,7 +79,7 @@ def test_lower_roles_of_another_organisation_learn_nothing_either(
     for target in (resource_id, uuid.uuid4()):
         call = route.resource.call(target)
         responses.append(ctx_b.client.request(call.method, call.path, json=call.json,
-                                              headers=headers))  # fmt: skip
+                                              headers=call.with_auth(headers)))  # fmt: skip
     foreign, missing = responses
     assert foreign.status_code == missing.status_code
     assert foreign.status_code in (403, 404)
@@ -85,9 +88,15 @@ def test_lower_roles_of_another_organisation_learn_nothing_either(
 @pytest.mark.parametrize("route", READABLE, ids=ids(READABLE))
 @pytest.mark.parametrize("role", ROLES)
 def test_read_responses_carry_own_data_and_never_another_organisations_ids(
-    route: Route, role: str, ctx_b: Ctx, world: World
+    route: Route, role: str, ctx_a: Ctx, ctx_b: Ctx, world: World
 ) -> None:
-    call = route.build(ctx_b)
+    if route.resource is not None:
+        # One resource: its own id is the data the response must carry.
+        resource_id = route.resource.create(ctx_b)
+        call, own = route.resource.call(resource_id), {resource_id}
+    else:
+        call = route.build(ctx_b)
+        own = route.own_ids(world.b, role) if route.own_ids is not None else set()
     response = ctx_b.client.get(call.path, headers=world.b.principals[role].headers)
     if not role_may_call(route, role):
         assert response.status_code == 403, response.text  # covered by the matrix too
@@ -95,14 +104,15 @@ def test_read_responses_carry_own_data_and_never_another_organisations_ids(
     assert response.status_code == 200, response.text
     body = response.json()
     assert_no_foreign_ids(body, world.a.known_ids)
-    if route.own_ids is not None:  # positive control
-        own = route.own_ids(world.b, role)
-        assert own, f"{route.key}: own_ids returned nothing to look for"
-        assert foreign_ids_in(body, own) == own, "the response does not carry B's own data"
+    if route.no_tenant_data:
+        return
+    # Positive control.
+    assert own, f"{route.key}: own_ids returned nothing to look for"
+    assert foreign_ids_in(body, own) == own, "the response does not carry B's own data"
     # Symmetric control: the detector does fire on A's own response for the same route.
-    if route.own_ids is not None:
-        own_a = ctx_b.client.get(call.path, headers=world.a.principals[role].headers).json()
-        assert foreign_ids_in(own_a, world.a.known_ids)
+    call_a = route.resource.call(route.resource.create(ctx_a)) if route.resource else call
+    own_a = ctx_a.client.get(call_a.path, headers=world.a.principals[role].headers).json()
+    assert foreign_ids_in(own_a, world.a.known_ids)
 
 
 def list_ids(response: object) -> list[str]:
@@ -115,7 +125,7 @@ def test_foreign_cursors_are_applied_but_reveal_nothing(
     route: Route, ctx_b: Ctx, world: World
 ) -> None:
     call = route.build(ctx_b)
-    headers = world.b.admin.headers
+    headers = world.b.principals[route.actor].headers
     full = list_ids(ctx_b.client.get(call.path, params=PAGE, headers=headers))
     assert len(full) >= 2, "need at least two own items to prove the cursor is applied"
 
@@ -140,7 +150,7 @@ def test_an_organisation_id_query_parameter_changes_nothing(
     route: Route, ctx_b: Ctx, world: World
 ) -> None:
     call = route.build(ctx_b)
-    headers = world.b.admin.headers
+    headers = world.b.principals[route.actor].headers
     baseline = ctx_b.client.get(call.path, params=PAGE if route.paginated else {}, headers=headers)
     assert baseline.status_code == 200, baseline.text
     for value in (str(world.a.id), str(uuid.uuid4())):

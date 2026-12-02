@@ -37,7 +37,8 @@ from app.core.models import created_at, updated_at, uuid_pk
 TICKET_STATUSES = ("open", "in_progress", "pending", "resolved", "closed", "escalated")
 TICKET_PRIORITIES = ("low", "medium", "high", "critical")
 PRIORITY_SOURCES = ("default", "ai", "agent", "rule")
-CATEGORY_SOURCES = ("ai", "agent", "import")
+# "customer": chosen by the customer at creation (P3-T3, D-P3T3-2; migration 0004).
+CATEGORY_SOURCES = ("ai", "agent", "import", "customer")
 TICKET_SOURCES = ("portal", "import", "api")
 MESSAGE_AUTHOR_TYPES = ("customer", "agent", "system")
 MESSAGE_VISIBILITIES = ("public", "internal")
@@ -318,8 +319,9 @@ class TicketEvent(Base):
     actor_user_id: Mapped[uuid.UUID | None]
     actor_type: Mapped[str] = mapped_column(Text)
     event_type: Mapped[str] = mapped_column(Text)
-    from_value: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    to_value: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # none_as_null: Python None is SQL NULL (the checks reject a JSON 'null' value).
+    from_value: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    to_value: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     metadata_: Mapped[dict[str, Any]] = mapped_column(
         "metadata", JSONB, server_default=text("'{}'::jsonb")
     )

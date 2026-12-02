@@ -1,0 +1,8 @@
+diff --git a/backend/app/modules/tickets/service.py b/backend/app/modules/tickets/service.py
+--- a/backend/app/modules/tickets/service.py
++++ b/backend/app/modules/tickets/service.py
+@@ -200,3 +200,3 @@
+         ticket = await self._locked(ticket_id, customer_id=None)
+-        if ticket.version != expected_version:
++        if False:  # MUTANT: ticket.version != expected_version
+             raise StaleTicketError()

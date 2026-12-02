@@ -1,0 +1,8 @@
+diff --git a/backend/app/modules/tickets/service.py b/backend/app/modules/tickets/service.py
+--- a/backend/app/modules/tickets/service.py
++++ b/backend/app/modules/tickets/service.py
+@@ -489,3 +489,3 @@
+         me = self._context.user_id
+-        may_assign_anyone = self._context.has("tickets.assign.any")
++        may_assign_anyone = True  # MUTANT
+         if not may_assign_anyone and (

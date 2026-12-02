@@ -59,7 +59,8 @@ def test_every_repository_query_starts_scoped_to_the_context_organisation(
 ) -> None:
     table = repository.model.__table__.name
     declared = TABLES_BY_NAME.get(table)
-    assert declared is not None and declared.kind is TableKind.TENANT, (
+    # Append-only tables (ticket messages and events) are tenant data too: same RLS scope.
+    assert declared is not None and declared.kind in (TableKind.TENANT, TableKind.APPEND_ONLY), (
         f"{repository.__qualname__} reads {table!r}, which is not a declared tenant table"
     )
     org = uuid.uuid4()
