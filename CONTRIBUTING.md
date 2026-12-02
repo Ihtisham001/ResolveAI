@@ -81,6 +81,12 @@ developer machine, not a separate CI-only database setup. The E2E job also appen
 `RESOLVEAI_AUTH_RATE_LIMIT_PER_MINUTE=10000` to its `.env`; the default (10) is unchanged everywhere
 else.
 
+**Backend API changes and the frontend types.** The frontend's TypeScript API types are generated
+from a committed snapshot of the backend's OpenAPI document. After changing an endpoint or schema,
+run `infra/scripts/export-openapi.sh` (repo root, no services needed) and commit the regenerated
+`frontend/src/lib/api/openapi.json` and `schema.d.ts`. Otherwise the Backend job
+(`test_openapi_snapshot.py`) and the Frontend job (`pnpm api:types:check`) fail.
+
 Workflow rules (keep them when editing the workflow):
 - Triggers are `pull_request` and `push` only. Never `pull_request_target`.
 - The token is read-only (`permissions: contents: read`). Grant more per job only if needed, and explain why.

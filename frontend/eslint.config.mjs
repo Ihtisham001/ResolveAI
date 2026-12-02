@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated API types (P2-T7.3; regenerate with infra/scripts/export-openapi.sh).
+    "src/lib/api/schema.d.ts",
     // Playwright output (generated reports and traces).
     "test-results/**",
     "playwright-report/**",
