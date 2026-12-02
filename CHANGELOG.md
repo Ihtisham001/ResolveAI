@@ -8,15 +8,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - Isolation & permission test harness (P2-T6, `backend/tests/integration/security/`): a registry
-  of every route and table that CI enforces (undeclared routes/tables, or route dependencies that
-  differ from the declaration, fail the build); route x role matrix over the real routes,
+  of every route and every relation (tables, views, materialized views, foreign tables; all
+  non-system schemas) that CI enforces (undeclared objects, unsafe views, or route dependencies
+  that differ from the declaration fail the build); route x role matrix over the real routes
+  against the role matrix written out from SECURITY_DESIGN.md §3 (not read from the app),
   alternative path spellings, org A / org B cross-tenant checks for every id route and read
-  response, RLS probes for every tenant table as the app role with positive controls, signed
-  tokens with mismatched claims, tenant-context contracts and source scans. 227 tests, all real
-  PostgreSQL/Redis.
+  response (with own-data positive controls), RLS probes for every tenant table as the app role,
+  signed tokens with mismatched claims, tenant-context contracts and source scans. 255 tests, all
+  real PostgreSQL/Redis.
 - Security mutation testing (P2-T6): `infra/scripts/security-mutation.sh` and workflow
-  `security-mutation.yml` (PRs touching the backend, weekly, on demand; read-only token, no
-  secrets). 13 mutants; each run is classified caught / survived / broken patch / invalid.
+  `security-mutation.yml` (PRs touching the backend, the harness or its dependencies, weekly, on
+  demand; read-only token, no secrets). 14 mutants, including a role-grant escalation; a mutant
+  counts as caught when at least one of its detector tests fails with no setup errors. The
+  manifest is validated (never empty, every patch listed and present); each run is classified
+  caught / survived / broken patch / invalid.
 - Invitations and user management (P2-T5): `POST/GET /invitations`, `DELETE /invitations/{id}`,
   public `POST /auth/invitations/accept`, `GET /users`, `PATCH /users/{id}`, `GET /roles`.
   Single-use 72-hour invitation tokens (SHA-256 stored), staff roles only; acceptance creates the

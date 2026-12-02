@@ -73,6 +73,13 @@ class Route:
     # Builds a valid request in ctx.org (None for public routes, which have their own tests).
     prepare: Callable[[Ctx], Call] | None = None
     resource: Resource | None = None
+    # Readable (GET) routes must say what tenant data a caller sees, so the cross-organisation
+    # leak check has a positive control: ids of the caller's own organisation that MUST appear
+    # in the response. A route that returns no tenant data says so with no_tenant_data=True.
+    own_ids: Callable[[Org, str], set[uuid.UUID]] | None = None
+    no_tenant_data: bool = False
+    # Accepts the shared ``cursor`` pagination parameter (keyset: items with id < cursor).
+    paginated: bool = False
 
     @property
     def key(self) -> tuple[str, str]:
@@ -119,6 +126,46 @@ def fresh_email() -> str:
 
 USERS_MANAGE = frozenset({"users.manage"})
 
+# --------------------------------------------------------------- expected role permissions
+
+# SECURITY_DESIGN.md §3, written out by hand. The matrix tests compare the application and the
+# database against THIS, never against what the application reports about itself, so a seed or
+# code change that grants a role more (or less) than the design is a test failure.
+_AGENT_PERMISSIONS = frozenset(
+    {
+        "tickets.read.all",
+        "tickets.update",
+        "tickets.assign.self",
+        "tickets.escalate",
+        "messages.internal",
+        "ai.view",
+        "ai.suggest_reply",
+        "kb.read",
+    }
+)
+EXPECTED_PERMISSIONS: dict[str, frozenset[str]] = {
+    "customer": frozenset({"tickets.create", "tickets.read.own"}),
+    "agent": _AGENT_PERMISSIONS,
+    "admin": _AGENT_PERMISSIONS
+    | {
+        "tickets.assign.any",
+        "kb.manage",
+        "analytics.view",
+        "insights.view",
+        "users.manage",
+        "settings.manage",
+        "imports.manage",
+        "audit.view",
+        "ml.view",
+    },
+}
+
+
+def role_may_call(route: "Route", role: str) -> bool:
+    """Whether ``role`` may call ``route`` according to the design (not the application)."""
+    return route.permissions <= EXPECTED_PERMISSIONS[role]
+
+
 # ------------------------------------------------------------------------------ the routes
 
 ROUTES: tuple[Route, ...] = (
@@ -138,6 +185,7 @@ ROUTES: tuple[Route, ...] = (
         f"{API}/auth/me",
         Access.AUTHENTICATED,
         prepare=lambda ctx: Call("GET", f"{API}/auth/me"),
+        own_ids=lambda org, role: {org.id, org.principals[role].user_id},
     ),
     # P2-T5 user management (users.manage).
     Route(
@@ -146,6 +194,8 @@ ROUTES: tuple[Route, ...] = (
         Access.PROTECTED,
         USERS_MANAGE,
         prepare=lambda ctx: Call("GET", f"{API}/users"),
+        own_ids=lambda org, role: {org.admin.user_id, org.agent.user_id},
+        paginated=True,
     ),
     Route(
         "PATCH",
@@ -164,6 +214,7 @@ ROUTES: tuple[Route, ...] = (
         Access.PROTECTED,
         USERS_MANAGE,
         prepare=lambda ctx: Call("GET", f"{API}/roles"),
+        no_tenant_data=True,  # system roles only until custom roles exist (FR-1.10)
     ),
     Route(
         "POST",
@@ -181,6 +232,10 @@ ROUTES: tuple[Route, ...] = (
         Access.PROTECTED,
         USERS_MANAGE,
         prepare=lambda ctx: Call("GET", f"{API}/invitations"),
+        own_ids=lambda org, role: (
+            {org.pending_invitation_id} if org.pending_invitation_id else set()
+        ),
+        paginated=True,
     ),
     Route(
         "DELETE",
@@ -313,3 +368,30 @@ TABLES: tuple[Table, ...] = (
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}
 assert len(TABLES_BY_NAME) == len(TABLES), "duplicate table declaration"
+
+# ------------------------------------------------------------------- every other relation
+
+# Every relation (table, partitioned table, view, materialized view, foreign table) in every
+# non-system schema must be declared: in TABLES (tenant data, public schema), GLOBAL_TABLES
+# (no organisation; with the reason) or VIEWS. Names are schema-qualified.
+GLOBAL_TABLES: dict[str, str] = {
+    "public.permissions": "global permission catalogue, read-only for the app",
+    "public.role_permissions": "grants of roles; visibility follows roles (RLS), read-only",
+    "public.alembic_version": "migration bookkeeping, read-only for the app",
+}
+# Views must be created WITH (security_invoker = true): an ordinary view runs with its owner's
+# rights, and the owner has cross-organisation lookup policies (pre-auth resolvers), so a view
+# would hand the app other organisations' rows. Declare each view here with what it is for.
+VIEWS: dict[str, str] = {}
+# Objects created and dropped by specific tests, never by migrations. Only these exact names
+# are ignored; nothing is ignored because of a naming pattern.
+PROBE_OBJECTS = frozenset(
+    {
+        "public._tenant_probe",  # tests/integration/conftest.py (probe_table fixture)
+        "public._log_probe",  # tests/integration/test_sensitive_logging.py
+    }
+)
+
+
+def declared_relations() -> set[str]:
+    return {f"public.{name}" for name in TABLES_BY_NAME} | set(GLOBAL_TABLES) | set(VIEWS)

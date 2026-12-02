@@ -89,3 +89,11 @@ def test_declarations_are_complete(route: Route) -> None:
     assert (route.prepare is None) != (route.resource is None), "exactly one request builder"
     if "{" in route.path:
         assert route.resource is not None, "a route with an id in its path needs a Resource"
+    if route.method == "GET":
+        # The cross-organisation leak check needs a positive control (own ids that must appear)
+        # or an explicit statement that the route returns no tenant data.
+        assert (route.own_ids is None) == route.no_tenant_data, (
+            f"{route.key}: declare own_ids or no_tenant_data=True"
+        )
+    else:
+        assert route.own_ids is None and not route.no_tenant_data and not route.paginated

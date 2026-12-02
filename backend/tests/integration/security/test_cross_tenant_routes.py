@@ -2,8 +2,12 @@
 
 * Every route that addresses a resource by id: B gets the same 404 as for an id that does not
   exist, and A's resource is unchanged afterwards. A's own admin succeeds (positive control).
-* Every readable route: B's responses never contain any identifier of A, including when B puts
-  A's identifiers into query parameters (pagination cursors) or the body.
+* Every readable route: B's responses never contain any identifier of A, and do contain the
+  identifiers of B's own data that the route is declared to return (positive control: the
+  response really carries tenant data, so "no foreign id" is not vacuous).
+* A's identifiers as pagination cursors are accepted (200, not a validation error) and applied
+  (proven with an own cursor first), and still reveal nothing. An ``organization_id`` query
+  parameter changes nothing. An ``organization_id`` in the body is rejected.
 """
 
 import uuid
@@ -14,14 +18,17 @@ from tests.integration.security.assertions import (
     assert_allowed,
     assert_hidden_like_missing,
     assert_no_foreign_ids,
+    foreign_ids_in,
 )
-from tests.integration.security.registry import ROUTES, Access, Ctx, Route
+from tests.integration.security.registry import ROUTES, Access, Ctx, Route, role_may_call
 from tests.integration.security.world import API, ROLES, World
 
 BY_ID = [route for route in ROUTES if route.resource is not None]
 READABLE = [
     route for route in ROUTES if route.access is not Access.PUBLIC and route.method == "GET"
 ]
+PAGINATED = [route for route in READABLE if route.paginated]
+PAGE = {"limit": "100"}  # larger than any list in the test world: one page is everything
 
 
 def ids(routes: list[Route]) -> list[str]:
@@ -77,37 +84,70 @@ def test_lower_roles_of_another_organisation_learn_nothing_either(
 
 @pytest.mark.parametrize("route", READABLE, ids=ids(READABLE))
 @pytest.mark.parametrize("role", ROLES)
-def test_read_responses_never_contain_another_organisations_ids(
+def test_read_responses_carry_own_data_and_never_another_organisations_ids(
     route: Route, role: str, ctx_b: Ctx, world: World
 ) -> None:
     call = route.build(ctx_b)
     response = ctx_b.client.get(call.path, headers=world.b.principals[role].headers)
-    if response.status_code == 200:
+    if not role_may_call(route, role):
+        assert response.status_code == 403, response.text  # covered by the matrix too
+        return
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert_no_foreign_ids(body, world.a.known_ids)
+    if route.own_ids is not None:  # positive control
+        own = route.own_ids(world.b, role)
+        assert own, f"{route.key}: own_ids returned nothing to look for"
+        assert foreign_ids_in(body, own) == own, "the response does not carry B's own data"
+    # Symmetric control: the detector does fire on A's own response for the same route.
+    if route.own_ids is not None:
+        own_a = ctx_b.client.get(call.path, headers=world.a.principals[role].headers).json()
+        assert foreign_ids_in(own_a, world.a.known_ids)
+
+
+def list_ids(response: object) -> list[str]:
+    assert getattr(response, "status_code", None) == 200, getattr(response, "text", response)
+    return [item["id"] for item in response.json()["items"]]  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("route", PAGINATED, ids=ids(PAGINATED))
+def test_foreign_cursors_are_applied_but_reveal_nothing(
+    route: Route, ctx_b: Ctx, world: World
+) -> None:
+    call = route.build(ctx_b)
+    headers = world.b.admin.headers
+    full = list_ids(ctx_b.client.get(call.path, params=PAGE, headers=headers))
+    assert len(full) >= 2, "need at least two own items to prove the cursor is applied"
+
+    # Positive control: an own cursor really changes the page (keyset: ids below the cursor).
+    after_first = list_ids(
+        ctx_b.client.get(call.path, params={**PAGE, "cursor": full[0]}, headers=headers)
+    )
+    assert after_first == full[1:]
+
+    for foreign_id in sorted(world.a.known_ids, key=str):
+        response = ctx_b.client.get(
+            call.path, params={**PAGE, "cursor": str(foreign_id)}, headers=headers
+        )
+        assert response.status_code == 200, response.text  # accepted, not a validation error
+        page = list_ids(response)
+        assert set(page) <= set(full), "a foreign cursor returned rows B cannot otherwise see"
         assert_no_foreign_ids(response.json(), world.a.known_ids)
 
 
 @pytest.mark.parametrize("route", READABLE, ids=ids(READABLE))
-def test_foreign_ids_in_query_parameters_reveal_nothing(
+def test_an_organisation_id_query_parameter_changes_nothing(
     route: Route, ctx_b: Ctx, world: World
 ) -> None:
     call = route.build(ctx_b)
-    for foreign_id in sorted(world.a.known_ids, key=str):
-        response = ctx_b.client.get(
-            call.path,
-            params={"cursor": str(foreign_id), "organization_id": str(foreign_id)},
-            headers=world.b.admin.headers,
-        )
-        assert response.status_code in (200, 400, 422), response.text
-        assert_no_foreign_ids(response.json(), world.a.known_ids)
-
-
-def test_own_reads_do_contain_own_ids(ctx_a: Ctx, world: World) -> None:
-    """Positive control for the leak detector: A's admin sees A's agent and invitations."""
-    users = ctx_a.client.get(f"{API}/users", headers=world.a.admin.headers).json()
-    invitations = ctx_a.client.get(f"{API}/invitations", headers=world.a.admin.headers).json()
-    listed = {item["id"] for item in users["items"] + invitations["items"]}
-    assert str(world.a.agent.user_id) in listed
-    assert len(listed & {str(value) for value in world.a.known_ids}) >= 2
+    headers = world.b.admin.headers
+    baseline = ctx_b.client.get(call.path, params=PAGE if route.paginated else {}, headers=headers)
+    assert baseline.status_code == 200, baseline.text
+    for value in (str(world.a.id), str(uuid.uuid4())):
+        params = {**(PAGE if route.paginated else {}), "organization_id": value}
+        response = ctx_b.client.get(call.path, params=params, headers=headers)
+        assert response.status_code == 200, response.text
+        assert response.json() == baseline.json()
 
 
 @pytest.mark.parametrize(

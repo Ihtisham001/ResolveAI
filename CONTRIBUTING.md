@@ -57,7 +57,8 @@ Examples: `feat(tickets): add status transition validation` · `ml(classifier): 
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request to `main` and
-every push to `main`. A pull request should only be merged when all three jobs are green.
+every push to `main`. A pull request should only be merged when all three jobs are green, and,
+when it ran, the security mutation workflow below as well.
 
 | Job | What it runs | Reproduce locally (repo root) |
 |---|---|---|

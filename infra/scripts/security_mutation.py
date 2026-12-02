@@ -24,6 +24,7 @@ security-mutation.sh):  python3 infra/scripts/security_mutation.py --python back
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import shutil
@@ -31,18 +32,21 @@ import subprocess
 import sys
 import tempfile
 import time
-import xml.etree.ElementTree as ET  # noqa: S405 - parses pytest's own report, never input
+import xml.etree.ElementTree as ET  # parses pytest's own JUnit report, never external input
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 BACKEND = REPO / "backend"
 HARNESS = "tests/integration/security"
 MANIFEST = BACKEND / HARNESS / "mutants" / "manifest.json"
+VALIDATOR = BACKEND / HARNESS / "mutation_manifest.py"
 IGNORE = shutil.ignore_patterns(
     ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "htmlcov", ".coverage*"
 )
 TIMEOUT_SECONDS = 900
+GIT = shutil.which("git") or "git"
 
 
 @dataclass
@@ -64,15 +68,17 @@ def copy_backend(root: Path) -> Path:
 
 def node_id(case: ET.Element) -> str:
     classname = case.get("classname", "")
-    module, _, cls = classname.rpartition(".") if "Test" in classname.rsplit(".", 1)[-1] else (
-        classname, "", ""
+    module, _, cls = (
+        classname.rpartition(".") if "Test" in classname.rsplit(".", 1)[-1] else (classname, "", "")
     )
     path = module.replace(".", "/") + ".py"
     return "::".join(part for part in (path, cls, case.get("name", "")) if part)
 
 
 def run_harness(python: str, backend: Path, report: Path) -> Run:
-    probe = subprocess.run(  # the copy, not the editable install, must provide `app`
+    # Every subprocess below runs a fixed argument list (our interpreter, pytest, git) on paths
+    # this script created; nothing comes from external input.
+    probe = subprocess.run(  # noqa: S603 - the copy, not the editable install, must provide `app`
         [python, "-c", "import app, sys; sys.stdout.write(app.__file__)"],
         cwd=backend, capture_output=True, text=True, check=False,
         env={**os.environ, "PYTHONPATH": str(backend)},
@@ -83,7 +89,7 @@ def run_harness(python: str, backend: Path, report: Path) -> Run:
     command = [python, "-m", "pytest", HARNESS, "-q", "-p", "no:cacheprovider",
                f"--junitxml={report}", "-o", "junit_family=xunit2"]  # fmt: skip
     try:
-        completed = subprocess.run(
+        completed = subprocess.run(  # noqa: S603 - fixed pytest command line
             command, cwd=backend, env=env, capture_output=True, text=True,
             timeout=TIMEOUT_SECONDS, check=False,
         )  # fmt: skip
@@ -120,6 +126,17 @@ def invalid_reason(run: Run, baseline_tests: int | None) -> str | None:
     return None
 
 
+def load_validated_manifest() -> list[dict[str, Any]]:
+    """The manifest, validated by the harness's own module (shared with its tests)."""
+    spec = importlib.util.spec_from_file_location("mutation_manifest", VALIDATOR)
+    if spec is None or spec.loader is None:
+        raise ValueError(f"cannot load {VALIDATOR}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    mutants: list[dict[str, Any]] = module.load_manifest(MANIFEST.parent)
+    return mutants
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--python", required=True, help="interpreter with the backend deps")
@@ -131,16 +148,18 @@ def main() -> int:
         parser.error(f"interpreter not found: {args.python}")
     args.python = str(Path(python).absolute())  # not resolve(): keep the venv symlink
 
-    manifest = json.loads(MANIFEST.read_text())["mutants"]
-    if args.only:
+    try:
+        manifest = load_validated_manifest()
+    except ValueError as error:  # ManifestError: empty, unregistered or missing patches
+        print(f"MANIFEST INVALID: {error}", file=sys.stderr)
+        return 2
+    if args.only is not None:
+        if not args.only:
+            parser.error("--only needs at least one mutant name")
         unknown = set(args.only) - {m["name"] for m in manifest}
         if unknown:
             parser.error(f"unknown mutants: {sorted(unknown)}")
         manifest = [m for m in manifest if m["name"] in args.only]
-    for mutant in manifest:
-        if not (MANIFEST.parent / f"{mutant['name']}.patch").is_file():
-            print(f"missing patch file for {mutant['name']}", file=sys.stderr)
-            return 2
 
     results: list[dict[str, object]] = []
     with tempfile.TemporaryDirectory(prefix="resolveai-mutation-") as tmp:
@@ -148,7 +167,8 @@ def main() -> int:
         started = time.monotonic()
         baseline = run_harness(args.python, copy_backend(base_dir), base_dir / "junit.xml")
         reason = invalid_reason(baseline, None) or (
-            f"{baseline.failures} failure(s): {baseline.failed_ids[:5]}" if baseline.failures
+            f"{baseline.failures} failure(s): {baseline.failed_ids[:5]}"
+            if baseline.failures
             else None
         )
         print(f"baseline: {baseline.tests} tests, {time.monotonic() - started:.0f}s", flush=True)
@@ -162,8 +182,8 @@ def main() -> int:
             backend = copy_backend(work)
             patch = MANIFEST.parent / f"{name}.patch"
             started = time.monotonic()
-            applied = subprocess.run(
-                ["git", "apply", "-p1", "--whitespace=nowarn", str(patch)],
+            applied = subprocess.run(  # noqa: S603 - fixed git command, our own patch file
+                [GIT, "apply", "-p1", "--whitespace=nowarn", str(patch)],
                 cwd=work, capture_output=True, text=True, check=False,
             )  # fmt: skip
             if applied.returncode != 0:
@@ -193,6 +213,9 @@ def main() -> int:
     if args.report:
         args.report.write_text(json.dumps({"baseline_tests": baseline.tests,
                                            "results": results}, indent=2))  # fmt: skip
+    if not results:  # never report success for a run that tested nothing
+        print("no mutants were run", file=sys.stderr)
+        return 2
     return 0 if caught == len(results) else 1
 
 

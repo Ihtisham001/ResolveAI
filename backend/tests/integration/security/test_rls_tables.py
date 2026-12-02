@@ -1,8 +1,15 @@
 """PostgreSQL Row-Level Security for every declared table, as the real app role (no mocks).
 
-Every negative probe has a positive control in the same shape: the same statement in the row's
-own organisation succeeds, so a rejection is caused by isolation and not by a broken statement.
-All probes run in transactions that are rolled back, so they leave no data behind.
+Where the app is allowed to do something, each negative probe has a positive control in the
+same shape (the same statement in the row's own organisation succeeds), so a rejection is caused
+by isolation and not by a broken statement. Where the app is never allowed to do something
+(DELETE on soft-delete tables, writes to the role catalogue, moving a row to another
+organisation), there is no success case to show: those probes assert the specific SQLSTATE of a
+privilege/RLS rejection, in every organisation context. Probes run in rolled-back transactions.
+
+Relation inventory: every table, partitioned table, view, materialized view and foreign table in
+every non-system schema must be declared in registry.py. Views must be security_invoker, and
+materialized views and foreign tables (which cannot have RLS) must not be readable by the app.
 """
 
 import secrets
@@ -25,18 +32,19 @@ from tests.integration.identity import (
     system_role,
     token_hash,
 )
-from tests.integration.security.registry import TABLES, TABLES_BY_NAME, Table, TableKind
+from tests.integration.security.registry import (
+    GLOBAL_TABLES,
+    PROBE_OBJECTS,
+    TABLES,
+    VIEWS,
+    Table,
+    TableKind,
+    declared_relations,
+)
 
 APP_ROLE = "resolveai_app"
 INSUFFICIENT_PRIVILEGE = "42501"  # both "permission denied" and "violates row-level security"
 INVALID_TEXT = "22P02"  # invalid input syntax for type uuid
-
-# Tables without an organisation, and why they are not tenant data.
-GLOBAL_TABLES = {
-    "permissions": "global permission catalogue, read-only for the app",
-    "role_permissions": "grants of roles; visibility follows roles (RLS), read-only for the app",
-    "alembic_version": "migration bookkeeping, read-only for the app",
-}
 
 IDS = [table.name for table in TABLES]
 
@@ -141,28 +149,147 @@ def insert_for(
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 
 
-# ------------------------------------------------------------------ registry completeness
+# ------------------------------------------------------------------ relation inventory
+
+SYSTEM_SCHEMAS = (
+    "n.nspname NOT IN ('pg_catalog', 'information_schema') "
+    "AND n.nspname NOT LIKE 'pg\\_toast%%' AND n.nspname NOT LIKE 'pg\\_temp\\_%%'"
+)
+RELATION_KINDS = {"r": "table", "p": "partitioned table", "v": "view",
+                  "m": "materialized view", "f": "foreign table"}  # fmt: skip
 
 
-def test_every_table_is_declared_as_tenant_or_global(urls: StackUrls, migrated: None) -> None:
+@dataclass(frozen=True)
+class Relation:
+    kind: str  # pg_class.relkind
+    has_organization_column: bool
+    security_invoker: bool  # views only
+    app_can_select: bool
+
+
+def relation_inventory(conn: psycopg.Connection) -> dict[str, Relation]:
+    """Every relation outside the system schemas, by schema-qualified name (no name filters)."""
+    rows = conn.execute(
+        "SELECT n.nspname || '.' || c.relname, c.relkind::text, "
+        "EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid "
+        "        AND a.attname = 'organization_id' AND NOT a.attisdropped), "
+        "COALESCE('security_invoker=true' = ANY (c.reloptions) "
+        "      OR 'security_invoker=on' = ANY (c.reloptions), false), "
+        "has_table_privilege(%s, c.oid, 'SELECT') "
+        "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+        f"WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND {SYSTEM_SCHEMAS}",
+        (APP_ROLE,),
+    ).fetchall()
+    return {name: Relation(kind, has_org, invoker, select)
+            for name, kind, has_org, invoker, select in rows}  # fmt: skip
+
+
+def inventory_problems(relations: dict[str, Relation]) -> dict[str, str]:
+    """Every rule violation, by relation name. Empty means the database is fully declared."""
+    problems: dict[str, str] = {}
+    present = {name: rel for name, rel in relations.items() if name not in PROBE_OBJECTS}
+    for name, rel in present.items():
+        kind = RELATION_KINDS[rel.kind]
+        if name not in declared_relations():
+            problems[name] = f"undeclared {kind}"
+        elif name in VIEWS and rel.kind != "v":
+            problems[name] = f"declared as a view but is a {kind}"
+        elif name not in VIEWS and rel.kind not in ("r", "p"):
+            problems[name] = f"{kind} declared as a table"
+        elif name in GLOBAL_TABLES and rel.has_organization_column:
+            problems[name] = "has organization_id but is declared global"
+        if rel.kind == "v" and not rel.security_invoker:
+            problems[name] = "view without security_invoker (runs with the owner's rights)"
+        if rel.kind in ("m", "f") and rel.app_can_select:
+            problems[name] = f"{kind} readable by the app role (it cannot have RLS)"
+    for name in sorted(declared_relations() - set(relations)):
+        problems[name] = "declared but does not exist"
+    return problems
+
+
+def test_every_relation_in_every_schema_is_declared_and_safe(
+    urls: StackUrls, migrated: None
+) -> None:
     with as_owner(urls) as conn:
-        rows = conn.execute(
-            "SELECT c.relname, EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid "
-            "AND a.attname = 'organization_id' AND NOT a.attisdropped) "
-            "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-            "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') "
-            "AND left(c.relname, 1) <> '_'"  # test-only probe tables
-        ).fetchall()
-    tables = {name: has_org for name, has_org in rows}
-    undeclared = sorted(set(tables) - set(TABLES_BY_NAME) - set(GLOBAL_TABLES))
-    assert not undeclared, (
-        f"tables missing from tests/integration/security/registry.py: {undeclared}. "
-        "Declare tenant tables in TABLES (or global ones in GLOBAL_TABLES with a reason)."
+        problems = inventory_problems(relation_inventory(conn))
+    assert not problems, (
+        f"{problems}. Declare tenant tables in TABLES, global ones in GLOBAL_TABLES (with a "
+        "reason) and views in VIEWS (tests/integration/security/registry.py; see its README)."
     )
-    stale = sorted((set(TABLES_BY_NAME) | set(GLOBAL_TABLES)) - set(tables))
-    assert not stale, f"declared tables that do not exist: {stale}"
-    misfiled = sorted(name for name in GLOBAL_TABLES if tables[name])
-    assert not misfiled, f"tables with an organization_id cannot be global: {misfiled}"
+
+
+def test_probe_exclusions_are_exact_names() -> None:
+    assert all("." in name and "%" not in name and "*" not in name for name in PROBE_OBJECTS)
+
+
+def test_hidden_objects_are_discovered(urls: StackUrls, migrated: None) -> None:
+    """Regression: objects the first version of the inventory missed are now reported.
+
+    Created by the owner inside a transaction that is always rolled back. (A foreign table
+    needs a foreign-data wrapper extension, which the stack does not install; relkind 'f' is
+    covered by the same query and rules.)
+    """
+    schema = f"p2t6_hidden_{secrets.token_hex(4)}"
+    names = {
+        "underscore": "public._p2t6_shadow_tickets",
+        "other_schema": f"{schema}.tickets",
+        "view": "public.p2t6_session_orgs",
+        "matview": "public.p2t6_user_counts",
+    }
+    with psycopg.connect(libpq_dsn(urls.owner_db)) as conn:
+        try:
+            conn.execute(f"CREATE TABLE {names['underscore']} (id uuid, organization_id uuid)")
+            conn.execute(f"CREATE SCHEMA {schema}")
+            conn.execute(f"CREATE TABLE {names['other_schema']} (id uuid, organization_id uuid)")
+            conn.execute(
+                f"CREATE VIEW {names['view']} AS SELECT organization_id FROM auth_sessions"
+            )
+            conn.execute(
+                f"CREATE MATERIALIZED VIEW {names['matview']} AS "
+                "SELECT organization_id, count(*) FROM users GROUP BY 1 WITH NO DATA"
+            )
+            problems = inventory_problems(relation_inventory(conn))
+        finally:
+            conn.rollback()
+    assert set(names.values()) <= set(problems), problems
+    assert "security_invoker" in problems[names["view"]]
+    assert "readable by the app role" in problems[names["matview"]]
+    assert problems[names["underscore"]] == "undeclared table"
+    assert problems[names["other_schema"]] == "undeclared table"
+
+
+def test_a_view_without_security_invoker_leaks_across_organisations(
+    urls: StackUrls, tenants: "tuple[Tenant, Tenant]"
+) -> None:
+    """Regression: reproduces the leak the view rule exists for, with a positive control.
+
+    An ordinary view over auth_sessions runs with the owner's rights; the owner has the
+    pre-auth resolver's cross-organisation SELECT policy, so the app role (bound to B) reads A's
+    rows through it. The same view with security_invoker = true shows only B. Both views are
+    dropped in ``finally``.
+    """
+    a, b = tenants
+    suffix = secrets.token_hex(4)
+    leaky, safe = f"public.p2t6_leaky_{suffix}", f"public.p2t6_safe_{suffix}"
+    select = "SELECT organization_id FROM auth_sessions"
+    try:
+        with psycopg.connect(libpq_dsn(urls.owner_db), autocommit=True) as conn:
+            conn.execute(f"CREATE VIEW {leaky} AS {select}")
+            conn.execute(f"CREATE VIEW {safe} WITH (security_invoker = true) AS {select}")
+            problems = inventory_problems(relation_inventory(conn))
+        with app_txn(urls, str(b.id)) as conn:
+            direct = {r[0] for r in conn.execute("SELECT organization_id FROM auth_sessions")}
+            via_leaky = {r[0] for r in conn.execute(f"SELECT organization_id FROM {leaky}")}
+            via_safe = {r[0] for r in conn.execute(f"SELECT organization_id FROM {safe}")}
+    finally:
+        with psycopg.connect(libpq_dsn(urls.owner_db), autocommit=True) as conn:
+            conn.execute(f"DROP VIEW IF EXISTS {leaky}")
+            conn.execute(f"DROP VIEW IF EXISTS {safe}")
+    assert direct == {b.id}  # positive control: RLS on the table itself
+    assert a.id in via_leaky  # the leak, reproduced
+    assert via_safe == {b.id}  # security_invoker keeps RLS
+    assert "security_invoker" in problems[leaky]
+    assert problems[safe] == "undeclared view"  # safe, but still has to be declared
 
 
 @pytest.mark.parametrize("table", TABLES, ids=IDS)

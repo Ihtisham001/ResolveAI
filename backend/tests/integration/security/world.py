@@ -42,6 +42,7 @@ class Org:
     slug: str
     id: uuid.UUID
     principals: dict[str, Principal]
+    pending_invitation_id: uuid.UUID | None = None
     # Every identifier of this organisation that the API has handed out (users, invitations,
     # sessions, the organisation itself). Used to prove another organisation never sees one.
     known_ids: set[uuid.UUID] = field(default_factory=set)
@@ -164,7 +165,8 @@ def build_org(client: TestClient, tokens: AccessTokenService, label: str) -> Org
     org = signup(client, tokens, label)
     org.principals["agent"] = add_staff(client, tokens, org, "agent")
     org.principals["customer"] = add_customer(client, tokens, org)
-    invite(client, org)  # one pending invitation, so invitation lists are never empty
+    # One pending invitation, so invitation lists are never empty.
+    org.pending_invitation_id, _, _ = invite(client, org)
     return org
 
 

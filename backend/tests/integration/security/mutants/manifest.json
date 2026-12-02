@@ -1,5 +1,5 @@
 {
-  "comment": "Deliberately weakened controls. Each must make at least one of its 'detectors' (substrings of failing test ids) fail, with no setup errors. Run with infra/scripts/security-mutation.sh.",
+  "comment": "Deliberately weakened controls. A mutant is CAUGHT when at least one of its 'detectors' (substrings of test ids) fails, with no setup errors and the baseline's test count. Validated by tests/integration/security/mutation_manifest.py. Run with infra/scripts/security-mutation.sh.",
   "mutants": [
     {
       "name": "require_allows_everyone",
@@ -95,6 +95,15 @@
       "weakens": "the migration no longer revokes DELETE on users from the app role",
       "detectors": [
         "test_rls_tables.py::test_app_role_privileges_match_the_declaration[users]"
+      ]
+    },
+    {
+      "name": "agent_granted_users_manage",
+      "weakens": "the seed migration grants users.manage to the agent role (privilege escalation)",
+      "detectors": [
+        "test_route_matrix.py::test_seeded_system_roles_match_the_design",
+        "test_route_matrix.py::test_each_principal_holds_exactly_the_designed_permissions",
+        "test_route_matrix.py::test_each_role_gets_exactly_what_its_permissions_allow"
       ]
     }
   ]
