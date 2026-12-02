@@ -7,6 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Browser session core (P2-T7.4, `frontend/src/lib/auth/`): `SessionManager` with the access token
+  in memory only, restore from the refresh cookie, cross-tab coordination (one Web Lock serialises
+  every refresh, sign-in and logout; tokens shared over BroadcastChannel and checked with
+  `/auth/me` before any refresh), logout that reports failure instead of claiming success,
+  sign-in generations (sign-in times) so late messages from older logins are ignored,
+  `signed-out` messages that make every tab of that session re-check its token, a re-entrancy
+  guard for the sign-in request (other calls from the same tab wait their turn), identity changes
+  propagated to all tabs, a re-check when a page resumes from the back/forward cache,
+  and a fallback mode that never refreshes when either browser API is missing;
+  `createSessionClient` (one refresh-and-retry on `401 not-authenticated`); `safeNextPath` (no
+  open redirects); `SessionProvider` / `useSession` (not mounted yet). Deterministic multi-tab
+  simulation tests, including 300 seeded random schedules (100 with reordered logins) and a
+  negative control for the reuse and overlap detectors. Protocol documented in SECURITY_DESIGN.md §2.4 and
+  SYSTEM_ARCHITECTURE.md §6.
 - Typed API client for the frontend (P2-T7.3, `frontend/src/lib/api/`): `createApiClient` /
   `apiFetch` (same-origin `/api/v1` paths only, encoded `..` and absolute URLs refused,
   `no-store`, `redirect: "error"`, access token from a hook as `Authorization: Bearer`,
