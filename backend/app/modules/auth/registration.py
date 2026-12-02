@@ -32,6 +32,7 @@ from app.modules.auth.password_policy import password_policy_violation
 from app.modules.auth.service import AuthService, AuthTokens
 from app.modules.customers.models import Customer
 from app.modules.organizations.models import Organization
+from app.modules.tickets.defaults import seed_ticket_defaults
 from app.modules.users.models import Role, User
 
 
@@ -87,6 +88,7 @@ class RegistrationService:
                 if _constraint(error) == "uq_organizations_slug":
                     raise ConflictError("This organisation address is already taken.") from None
                 raise
+            seed_ticket_defaults(session, org_id, slug)  # categories + numbering (P3-T2)
             admin = await _system_role(session, "admin")
             user = User(
                 id=uuid7(),

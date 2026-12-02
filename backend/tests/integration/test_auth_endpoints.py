@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.modules.tickets.defaults import DEFAULT_CATEGORIES, reference_prefix
 from tests.auth_support import auth_settings
 from tests.integration.conftest import StackUrls
 from tests.integration.identity import as_app, scalar
@@ -115,6 +116,21 @@ def test_signup_creates_organisation_admin_and_session(client: TestClient) -> No
     assert me.json()["user"]["role"] == "admin"
     assert len(me.json()["permissions"]) == 17
     assert me.json()["organization"]["id"] == body["organization_id"]
+
+
+def test_signup_seeds_ticket_categories_and_numbering(client: TestClient, urls: StackUrls) -> None:
+    """P3-T2 (D-P3T2-3, D-P3T2-4): in the signup transaction, the 8 default categories and the
+    ticket sequence, whose prefix comes from the slug."""
+    slug = f"seed-co-{secrets.token_hex(3)}"
+    response = signup(client, organization_slug=slug, email=f"owner@{slug}.test")
+    assert response.status_code == 201
+    org = uuid.UUID(response.json()["organization_id"])
+    with as_app(urls, org) as conn:
+        keys = {row[0] for row in conn.execute("SELECT key FROM ticket_categories")}
+        sequence = conn.execute("SELECT prefix, next_value FROM ticket_sequences").fetchall()
+    assert keys == {key for key, _ in DEFAULT_CATEGORIES}
+    assert sequence == [(reference_prefix(slug), 1)]
+    assert sequence[0][0] == ("SEEDCO" + slug[-6:]).upper()[:10]
 
 
 def test_signup_rejects_a_taken_slug(client: TestClient) -> None:

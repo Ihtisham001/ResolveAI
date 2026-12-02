@@ -41,6 +41,14 @@ from tests.integration.security.registry import (
     TableKind,
     declared_relations,
 )
+from tests.integration.tickets import (
+    SPARE_TICKET,
+    TICKET_CUSTOMER,
+    create_ticket_rows,
+    reference,
+    sha256,
+    storage_key,
+)
 
 APP_ROLE = "resolveai_app"
 INSUFFICIENT_PRIVILEGE = "42501"  # both "permission denied" and "violates row-level security"
@@ -52,7 +60,7 @@ IDS = [table.name for table in TABLES]
 @dataclass(frozen=True)
 class Tenant:
     id: uuid.UUID
-    rows: dict[str, uuid.UUID]  # table -> id of one row of this organisation
+    rows: dict[str, uuid.UUID]  # table -> key of one row of this organisation
     admin_id: uuid.UUID
 
 
@@ -64,12 +72,20 @@ def make_tenant(urls: StackUrls, label: str) -> Tenant:
             "INSERT INTO roles (id, organization_id, key, name) VALUES (%s, %s, %s, 'Custom')",
             (role_id, org.id, f"custom_{secrets.token_hex(3)}"),
         )
-    return Tenant(org.id, {**row_ids(org), "roles": role_id}, org.admin_id)
+    rows = {**row_ids(org), "roles": role_id, **create_ticket_rows(urls, org)}
+    return Tenant(org.id, rows, org.admin_id)
 
 
 @pytest.fixture(scope="module")
 def tenants(urls: StackUrls, migrated: None) -> tuple[Tenant, Tenant]:
     return make_tenant(urls, "rls-a"), make_tenant(urls, "rls-b")
+
+
+@pytest.fixture(scope="module")
+def bare_org(urls: StackUrls, migrated: None) -> uuid.UUID:
+    """An organisation without a ticket sequence (target of the ticket_sequences INSERT probe,
+    whose key is the organisation)."""
+    return create_org(urls, "rls-bare").id
 
 
 @contextmanager
@@ -97,13 +113,17 @@ def outcome(urls: StackUrls, setting: str, sql: str, params: tuple[object, ...])
 
 
 def count_sql(table: Table) -> str:
-    return f"SELECT count(*) FROM {table.name} WHERE id = %s"
+    return f"SELECT count(*) FROM {table.name} WHERE {table.key_column} = %s"
 
 
 def insert_for(
-    table: Table, org: uuid.UUID, admin: uuid.UUID, conn: psycopg.Connection
+    table: Table,
+    org: uuid.UUID,
+    admin: uuid.UUID,
+    conn: psycopg.Connection,
+    rows: dict[str, uuid.UUID],
 ) -> tuple[str, tuple[object, ...]]:
-    """A valid INSERT of a new row belonging to ``org``."""
+    """A valid INSERT of a new row belonging to ``org`` (``rows``: that organisation's rows)."""
     new = uuid7()
     email = f"probe-{secrets.token_hex(4)}@example.test"
     match table.name:
@@ -145,6 +165,55 @@ def insert_for(
             return (
                 "INSERT INTO audit_logs (id, organization_id, action) VALUES (%s, %s, 'probe')",
                 (new, org),
+            )
+        case "ticket_categories":
+            return (
+                "INSERT INTO ticket_categories (id, organization_id, key, name) "
+                "VALUES (%s, %s, %s, 'Probe')",
+                (new, org, f"probe_{secrets.token_hex(3)}"),
+            )
+        case "ticket_sequences":
+            return (
+                "INSERT INTO ticket_sequences (organization_id, prefix) VALUES (%s, 'PROBE')",
+                (org,),
+            )
+        case "tickets":
+            return (
+                "INSERT INTO tickets (id, organization_id, reference, customer_id, subject, "
+                "description) VALUES (%s, %s, %s, %s, 'Probe', 'Probe description')",
+                (new, org, reference(), rows[TICKET_CUSTOMER]),
+            )
+        case "ticket_messages":
+            return (
+                "INSERT INTO ticket_messages (id, organization_id, ticket_id, author_user_id, "
+                "author_type, visibility, body) VALUES (%s, %s, %s, %s, 'agent', 'internal', "
+                "'Probe note')",
+                (new, org, rows["tickets"], admin),
+            )
+        case "attachments":
+            return (
+                "INSERT INTO attachments (id, organization_id, ticket_id, storage_key, "
+                "original_filename, content_type, size_bytes, sha256) "
+                "VALUES (%s, %s, %s, %s, 'probe.txt', 'text/plain', 1, %s)",
+                (new, org, rows["tickets"], storage_key(), sha256()),
+            )
+        case "ticket_events":
+            return (
+                "INSERT INTO ticket_events (id, organization_id, ticket_id, actor_type, "
+                "event_type) VALUES (%s, %s, %s, 'system', 'probe_event')",
+                (new, org, rows["tickets"]),
+            )
+        case "customer_feedback":
+            return (
+                "INSERT INTO customer_feedback (id, organization_id, ticket_id, customer_id, "
+                "rating) VALUES (%s, %s, %s, %s, 4)",
+                (new, org, rows[SPARE_TICKET], rows[TICKET_CUSTOMER]),
+            )
+        case "notifications":
+            return (
+                "INSERT INTO notifications (id, organization_id, user_id, type) "
+                "VALUES (%s, %s, %s, 'customer_replied')",
+                (new, org, admin),
             )
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 
@@ -349,7 +418,7 @@ def test_unfiltered_reads_return_only_own_rows(
     """An accidental query without a WHERE clause still cannot reach the other organisation."""
     a, b = tenants
     with app_txn(urls, str(b.id)) as conn:
-        visible = {row[0] for row in conn.execute(f"SELECT id FROM {table.name}").fetchall()}
+        visible = {row[0] for row in conn.execute(f"SELECT {table.key_column} FROM {table.name}")}
     assert a.rows[table.name] not in visible
     assert b.rows[table.name] in visible  # positive control
 
@@ -359,12 +428,12 @@ def test_unfiltered_reads_return_only_own_rows(
 
 @pytest.mark.parametrize("table", TABLES, ids=IDS)
 def test_cannot_insert_rows_for_another_organisation(
-    table: Table, urls: StackUrls, tenants: tuple[Tenant, Tenant]
+    table: Table, urls: StackUrls, tenants: tuple[Tenant, Tenant], bare_org: uuid.UUID
 ) -> None:
     a, b = tenants
-    target = uuid7() if table.name == "organizations" else a.id
+    target = {"organizations": uuid7(), "ticket_sequences": bare_org}.get(table.name, a.id)
     with as_owner(urls) as conn:
-        sql, params = insert_for(table, target, a.admin_id, conn)
+        sql, params = insert_for(table, target, a.admin_id, conn, a.rows)
     if table.kind is TableKind.CATALOGUE:
         assert outcome(urls, str(target), sql, params) == INSUFFICIENT_PRIVILEGE  # read-only
     else:
@@ -378,7 +447,7 @@ def test_cannot_update_another_organisations_rows(
     table: Table, urls: StackUrls, tenants: tuple[Tenant, Tenant]
 ) -> None:
     a, b = tenants
-    sql = f"UPDATE {table.name} SET {table.update_set} WHERE id = %s"
+    sql = f"UPDATE {table.name} SET {table.update_set} WHERE {table.key_column} = %s"
     params = (a.rows[table.name],)
     if table.kind is TableKind.CATALOGUE:
         assert outcome(urls, str(a.id), sql, params) == INSUFFICIENT_PRIVILEGE
@@ -393,7 +462,7 @@ def test_cannot_delete_another_organisations_rows(
     table: Table, urls: StackUrls, tenants: tuple[Tenant, Tenant]
 ) -> None:
     a, b = tenants
-    sql = f"DELETE FROM {table.name} WHERE id = %s"
+    sql = f"DELETE FROM {table.name} WHERE {table.key_column} = %s"
     params = (a.rows[table.name],)
     if table.app_may_delete:
         assert outcome(urls, str(a.id), sql, params) == 1  # positive control
@@ -412,5 +481,5 @@ def test_cannot_move_a_row_into_another_organisation(
     table: Table, urls: StackUrls, tenants: tuple[Tenant, Tenant]
 ) -> None:
     a, b = tenants
-    sql = f"UPDATE {table.name} SET {table.org_column} = %s WHERE id = %s"
+    sql = f"UPDATE {table.name} SET {table.org_column} = %s WHERE {table.key_column} = %s"
     assert outcome(urls, str(a.id), sql, (b.id, a.rows[table.name])) == INSUFFICIENT_PRIVILEGE

@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Ticket schema (P3-T2, migration 0003): `ticket_categories`, `ticket_sequences`, `tickets`,
+  `ticket_messages`, `attachments`, `ticket_events`, `customer_feedback`, `notifications`, with
+  forced RLS, composite foreign keys (cross-organisation references are constraint violations),
+  check constraints, full-text and trigram search indexes, and a `version` column raised by a
+  trigger (optimistic locking). Least privilege: no DELETE on tickets, categories, sequences or
+  feedback; messages and events immutable, events also guarded by an append-only trigger.
+  Signup seeds the 8 default categories and the ticket sequence (prefix from the slug, e.g.
+  `ACME-000123`); the migration backfills existing organisations. ORM models; security harness
+  covers all 8 tables; 2 new mutants (16/16 caught); schema, constraint, cross-organisation,
+  trigger, backfill and signup tests.
 - Route guards and shells (P2-T7.6): browser-side guards for `/app/*` and the customer portal
   (signed-out visitors go to the area's login page with `next`, customers to their own portal,
   staff to `/app`; re-decided on every session change, so a logout in another tab moves this one

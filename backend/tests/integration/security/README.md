@@ -75,7 +75,7 @@ with an organisation in the payload, vector search) add their own test files her
 
 `mutants/*.patch` are real source changes that each weaken one control (for example `require()`
 lets everyone through, an RLS policy becomes permissive, the `pv` check is skipped, agents are
-granted `users.manage`). `manifest.json` lists each of the 14 mutants with its detector tests.
+granted `users.manage`). `manifest.json` lists each of the 16 mutants with its detector tests.
 The manifest is validated before anything runs: it must list at least one mutant, every listed
 patch must exist, and every `*.patch` file must be listed.
 

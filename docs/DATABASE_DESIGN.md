@@ -117,6 +117,9 @@ customer attributes (external CRM ref, phone) are not login attributes.
 - **UQ** `(organization_id, key)`. The 8 default categories are seeded per org at creation.
 
 **ticket_sequences**: `organization_id` PK · `prefix` (e.g. `ACME`) · `next_value bigint`
+*Prefix rule (P3-T2, D-P3T2-3):* the organisation slug's letters and digits in upper case, at most
+10 characters (`acme-support` → `ACMESUPPOR`; `TKT` if the slug has none), fixed at creation.
+References are `{prefix}-{number}` with at least 6 digits (`ACME-000123`, then `ACME-1234567`).
 Reference generation: `UPDATE … SET next_value = next_value + 1 RETURNING` inside the ticket-creation
 transaction. This is gap-free enough and race-safe because of row locking. *Alternative:* one PG `SEQUENCE` per org, which leaves gaps on rollback and makes many sequence objects.
 
@@ -142,6 +145,7 @@ transaction. This is gap-free enough and race-safe because of row locking. *Alte
 | `external_ref` | for imports, **UQ** `(organization_id, external_ref)` |
 | `content_hash` | sha256 of normalised text, for import duplicate checks |
 | `search_vector tsvector` | generated column over subject+description, **GIN IX** |
+| `version` | optimistic locking, raised by a trigger on every UPDATE *(added in P3-T2, D-P3T2-2)* |
 | `created_at`, `updated_at` | |
 
 Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, status)`,
@@ -169,6 +173,22 @@ Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, 
 
 **customer_feedback**
 - `id` PK · `organization_id` · `ticket_id` **UQ** · `customer_id` · `rating smallint` CK 1–5 · `comment` · `created_at`
+
+*Implemented in P3-T2 (migration 0003; D-P3T2-1 to D-P3T2-5):* `ticket_categories`,
+`ticket_sequences`, `tickets`, `ticket_messages`, `attachments`, `ticket_events`,
+`customer_feedback` and `notifications`, all under forced RLS with composite foreign keys.
+- **Columns arrive with their phase:** SLA columns (`sla_policy_id`, due times, breach flags, and
+  the due-time partial index) in Phase 9; `tickets.ai_status` and message sentiment in Phase 5;
+  `ticket_messages.ai_suggestion_id` / `was_ai_edited` in Phase 7; `ticket_links` in Phase 6.
+- **Extra index:** `(organization_id, customer_id, created_at DESC)` for the customer's list.
+- **Length checks** are backstops (subject 1–200, description and message body 1–10,000); the
+  API enforces the portal's stricter minimums (US-C2). Attachments: png, jpg, pdf, txt, 1 byte to
+  5 MiB. Customers cannot write internal messages (check constraint).
+- **Privileges:** the app role has no DELETE on categories (deactivate with `is_active`),
+  sequences, tickets and feedback. Messages and events are immutable (no UPDATE or DELETE); a
+  trigger also rejects UPDATE, DELETE and TRUNCATE on `ticket_events` for every role.
+- **Defaults:** the signup service seeds the 8 categories and the sequence in the organisation's
+  creation transaction; migration 0003 backfilled organisations that existed before it.
 
 ### 3.3 AI / ML
 

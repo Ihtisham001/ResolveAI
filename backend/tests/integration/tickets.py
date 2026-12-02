@@ -1,0 +1,102 @@
+"""Test helpers for the P3-T2 ticket tables.
+
+``create_ticket_rows`` writes one row in every ticket table for an organisation made by
+``identity.create_org``, as the runtime app role (RLS and grants apply as in production).
+Organisations made that way bypass the signup service, so they get their category and sequence
+here.
+"""
+
+import hashlib
+import secrets
+import uuid
+
+from app.core.ids import uuid7
+from tests.integration.conftest import StackUrls
+from tests.integration.identity import Org, as_app
+
+# Extra row the harness needs: a ticket without feedback (feedback is one per ticket).
+SPARE_TICKET = "_spare_ticket"
+TICKET_CUSTOMER = "_ticket_customer"
+
+
+def sha256() -> bytes:
+    return hashlib.sha256(secrets.token_bytes(16)).digest()
+
+
+def storage_key() -> str:
+    return f"probe/{secrets.token_hex(16)}"
+
+
+def reference() -> str:
+    return f"PROBE-{secrets.randbelow(10**9):09d}"
+
+
+def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
+    """One row per ticket table (plus a spare ticket); returns table -> row key."""
+    category, ticket, spare, message = uuid7(), uuid7(), uuid7(), uuid7()
+    attachment, event, feedback, notification = uuid7(), uuid7(), uuid7(), uuid7()
+    # The tickets' own customer, so the organisation's fixture customer stays unreferenced
+    # (deletable: the harness's DELETE positive control).
+    customer = uuid7()
+    with as_app(urls, org.id) as conn:
+        conn.execute(
+            "INSERT INTO customers (id, organization_id, email, full_name) "
+            "VALUES (%s, %s, %s, 'Tess Ticket')",
+            (customer, org.id, f"tess-{secrets.token_hex(4)}@example.test"),
+        )
+        conn.execute(
+            "INSERT INTO ticket_categories (id, organization_id, key, name, ml_label) "
+            "VALUES (%s, %s, 'payment_issues', 'Payment Issues', 'payment_issues')",
+            (category, org.id),
+        )
+        conn.execute(
+            "INSERT INTO ticket_sequences (organization_id, prefix) VALUES (%s, 'PROBE')",
+            (org.id,),
+        )
+        for ticket_id in (ticket, spare):
+            conn.execute(
+                "INSERT INTO tickets (id, organization_id, reference, customer_id, subject, "
+                "description, category_id, category_source, assignee_id) "
+                "VALUES (%s, %s, %s, %s, 'Cannot export invoices', "
+                "'Clicking export does nothing at all.', %s, 'agent', %s)",
+                (ticket_id, org.id, reference(), customer, category, org.admin_id),
+            )
+        conn.execute(
+            "INSERT INTO ticket_messages (id, organization_id, ticket_id, author_user_id, "
+            "author_type, body) VALUES (%s, %s, %s, %s, 'customer', 'Any update?')",
+            (message, org.id, ticket, org.customer_user_id),
+        )
+        conn.execute(
+            "INSERT INTO attachments (id, organization_id, ticket_id, message_id, storage_key, "
+            "original_filename, content_type, size_bytes, sha256, uploaded_by) "
+            "VALUES (%s, %s, %s, %s, %s, 'log.txt', 'text/plain', 12, %s, %s)",
+            (attachment, org.id, ticket, message, storage_key(), sha256(), org.customer_user_id),
+        )
+        conn.execute(
+            "INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, "
+            "actor_type, event_type, to_value) VALUES (%s, %s, %s, %s, 'user', 'created', "
+            '\'{"status": "open"}\')',
+            (event, org.id, ticket, org.customer_user_id),
+        )
+        conn.execute(
+            "INSERT INTO customer_feedback (id, organization_id, ticket_id, customer_id, rating) "
+            "VALUES (%s, %s, %s, %s, 5)",
+            (feedback, org.id, ticket, customer),
+        )
+        conn.execute(
+            "INSERT INTO notifications (id, organization_id, user_id, type, payload) "
+            "VALUES (%s, %s, %s, 'ticket_assigned', '{}')",
+            (notification, org.id, org.admin_id),
+        )
+    return {
+        "ticket_categories": category,
+        "ticket_sequences": org.id,  # keyed by organisation
+        "tickets": ticket,
+        "ticket_messages": message,
+        "attachments": attachment,
+        "ticket_events": event,
+        "customer_feedback": feedback,
+        "notifications": notification,
+        SPARE_TICKET: spare,
+        TICKET_CUSTOMER: customer,
+    }

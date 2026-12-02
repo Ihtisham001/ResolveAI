@@ -105,6 +105,22 @@
         "test_route_matrix.py::test_each_principal_holds_exactly_the_designed_permissions",
         "test_route_matrix.py::test_each_role_gets_exactly_what_its_permissions_allow"
       ]
+    },
+    {
+      "name": "tickets_without_rls",
+      "weakens": "migration 0003 skips row level security on tickets",
+      "detectors": [
+        "test_rls_tables.py::test_row_level_security_is_enabled_and_forced[tickets]",
+        "test_rls_tables.py::test_a_row_is_visible_only_inside_its_own_organisation[tickets]"
+      ]
+    },
+    {
+      "name": "ticket_events_mutable",
+      "weakens": "migration 0003 neither revokes UPDATE/DELETE on ticket_events nor adds its append-only trigger",
+      "detectors": [
+        "test_rls_tables.py::test_app_role_privileges_match_the_declaration[ticket_events]",
+        "test_rls_tables.py::test_cannot_delete_another_organisations_rows[ticket_events]"
+      ]
     }
   ]
 }

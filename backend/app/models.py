@@ -7,18 +7,36 @@ from app.core.database import Base
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthSession, Invitation
 from app.modules.customers.models import Customer
+from app.modules.notifications.models import Notification
 from app.modules.organizations.models import Organization
+from app.modules.tickets.models import (
+    Attachment,
+    CustomerFeedback,
+    Ticket,
+    TicketCategory,
+    TicketEvent,
+    TicketMessage,
+    TicketSequence,
+)
 from app.modules.users.models import Permission, Role, User, role_permissions
 
 __all__ = [
+    "Attachment",
     "AuditLog",
     "AuthSession",
     "Base",
     "Customer",
+    "CustomerFeedback",
     "Invitation",
+    "Notification",
     "Organization",
     "Permission",
     "Role",
+    "Ticket",
+    "TicketCategory",
+    "TicketEvent",
+    "TicketMessage",
+    "TicketSequence",
     "User",
     "role_permissions",
 ]
