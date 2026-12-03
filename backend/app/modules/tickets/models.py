@@ -286,7 +286,7 @@ class Attachment(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"))
     ticket_id: Mapped[uuid.UUID]
-    message_id: Mapped[uuid.UUID | None]  # NULL: attached to the ticket itself (creation)
+    message_id: Mapped[uuid.UUID]  # every attachment belongs to a message (migration 0006)
     storage_key: Mapped[str] = mapped_column(Text)
     original_filename: Mapped[str] = mapped_column(Text)
     content_type: Mapped[str] = mapped_column(Text)

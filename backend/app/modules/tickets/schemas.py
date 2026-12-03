@@ -185,6 +185,17 @@ class CustomerTicket(CustomerTicketSummary):
     reopen_until: datetime | None
 
 
+class AttachmentOut(BaseModel):
+    """A file attached to a message (P3-T5). Download it from
+    ``/attachments/{id}/download`` (staff) or ``/portal/attachments/{id}/download``."""
+
+    id: uuid.UUID
+    filename: str
+    content_type: Literal["image/png", "image/jpeg", "application/pdf", "text/plain"]
+    size_bytes: int
+    created_at: datetime
+
+
 class StaffMessage(BaseModel):
     id: uuid.UUID
     ticket_id: uuid.UUID
@@ -192,6 +203,7 @@ class StaffMessage(BaseModel):
     author: UserRef | None
     visibility: Visibility
     body: str
+    attachments: list[AttachmentOut]
     created_at: datetime
 
 
@@ -203,6 +215,7 @@ class CustomerMessage(BaseModel):
     author_type: Literal["customer", "agent", "system"]
     author_name: str | None
     body: str
+    attachments: list[AttachmentOut]
     created_at: datetime
 
 

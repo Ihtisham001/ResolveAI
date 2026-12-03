@@ -164,6 +164,27 @@
       "detectors": [
         "test_ticket_search_access.py::test_customers_cannot_sort_by_priority"
       ]
+    },
+    {
+      "name": "attachment_customer_scope_dropped",
+      "weakens": "a customer can download files of another customer's tickets in the same organisation",
+      "detectors": [
+        "test_attachment_access.py::test_another_customers_file_is_indistinguishable_from_a_missing_one"
+      ]
+    },
+    {
+      "name": "attachment_internal_files_to_customers",
+      "weakens": "files of internal notes are downloadable by the ticket's customer",
+      "detectors": [
+        "test_attachment_access.py::test_internal_note_files_never_reach_a_customer"
+      ]
+    },
+    {
+      "name": "attachment_storage_ignores_organisation",
+      "weakens": "storage serves a key of another organisation (a wrong row can leak another organisation's file)",
+      "detectors": [
+        "test_attachment_access.py::test_a_row_never_makes_storage_serve_another_organisations_file"
+      ]
     }
   ]
 }

@@ -1,4 +1,8 @@
+import atexit
+import shutil
+import tempfile
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -8,6 +12,11 @@ from fastapi.testclient import TestClient
 from app.core.config import Environment, Settings
 from app.main import create_app
 
+# Attachment files written by tests go to a throwaway directory, removed when the run ends,
+# never to backend/uploads or a developer's real storage.
+TEST_ATTACHMENTS_DIR = Path(tempfile.mkdtemp(prefix="resolveai-test-attachments-"))
+atexit.register(shutil.rmtree, TEST_ATTACHMENTS_DIR, ignore_errors=True)
+
 
 def make_settings(**overrides: Any) -> Settings:
     """Settings isolated from the developer's real .env file.
@@ -15,7 +24,13 @@ def make_settings(**overrides: Any) -> Settings:
     Secrets that test scripts may export from .env (RESOLVEAI_JWT_SECRET) are reset too: a test
     gets a JWT secret only when it asks for one (see tests/auth_support.py).
     """
-    values: dict[str, Any] = {"environment": Environment.TEST, "jwt_secret": None, **overrides}
+    values: dict[str, Any] = {
+        "environment": Environment.TEST,
+        "jwt_secret": None,
+        "attachments_dir": TEST_ATTACHMENTS_DIR,
+        "attachments_enabled": True,
+        **overrides,
+    }
     return Settings(_env_file=None, **values)
 
 

@@ -56,7 +56,7 @@ graph LR
 | Scheduled jobs | **GitHub Actions** cron | Free for public repositories (verify current minute policy for private repos) | Nightly BI + 15-min SLA sweep call a secret-protected internal endpoint. |
 | Redis | *Not used in `lite`* (optional **Upstash Free**: 500K commands/month, 256 MB, 1 database) | An idle polling worker can consume a large share of 500K commands/month | `lite` uses in-memory rate limiting + inline jobs. Upstash stays optional. |
 | Email | No SMTP service on the free plan | — | `RESOLVEAI_SMTP_HOST` stays unset: invitation links are shown once to the inviting admin to share (P2-T5). Any SMTP provider can be configured later without code changes. |
-| Attachments | Local disk is ephemeral on Render | — | `lite` disables uploads or caps them to the demo; S3-compatible storage optional (open decision D-07). |
+| Attachments | Local disk is ephemeral on Render | — | `lite` sets `RESOLVEAI_ATTACHMENTS_ENABLED=false` (implemented in P3-T5: uploads answer 403 `attachments-disabled`); S3-compatible storage optional (open decision D-07; `AttachmentStorage` is the seam). |
 
 ### Hugging Face Spaces: **not relied on**
 Hugging Face's own current docs state that creating a *new* Space running compute (Gradio or Docker)

@@ -16,6 +16,9 @@ Rules enforced here (the router's ``require()`` has already checked the route's 
   under the lock is ``409``. References come from the row-locked sequence.
 * **Status** changes follow ``state_machine``. Every change writes a ``ticket_events`` row
   (FR-2.6). Assignment, customer replies and escalation notify the people concerned (FR-2.13).
+* **Attachments** (P3-T5) belong to the message they came with: the ticket's first message on
+  creation, a reply or an internal note. Anyone who may see that message may download them, and
+  nobody else (a customer never gets an internal note's files). The router stores the files.
 """
 
 import uuid
@@ -46,12 +49,14 @@ from app.modules.tickets.errors import (
     TicketClosedError,
 )
 from app.modules.tickets.models import (
+    Attachment,
     Ticket,
     TicketCategory,
     TicketEvent,
     TicketMessage,
 )
 from app.modules.tickets.repository import (
+    AttachmentRepository,
     TicketCategoryRepository,
     TicketEventRepository,
     TicketFilters,
@@ -60,6 +65,7 @@ from app.modules.tickets.repository import (
     sort_value,
 )
 from app.modules.tickets.search import ListParams, encode_cursor
+from app.modules.tickets.uploads import NewAttachment
 from app.modules.users.repository import UserRepository
 
 DEFAULT_REOPEN_WINDOW_DAYS = 7  # FR-2.10; organisation setting "reopen_window_days"
@@ -121,6 +127,7 @@ class TicketService:
         self._tickets = TicketRepository(session, context)
         self._messages = TicketMessageRepository(session, context)
         self._events = TicketEventRepository(session, context)
+        self._attachments = AttachmentRepository(session, context)
         self._categories = TicketCategoryRepository(session, context)
         self._customers = CustomerRepository(session, context)
         self._users = UserRepository(session, context)
@@ -238,6 +245,32 @@ class TicketService:
             )
         )
 
+    def _attach(self, message: TicketMessage, files: Sequence[NewAttachment]) -> None:
+        for file in files:
+            self._attachments.add(
+                Attachment(
+                    id=uuid7(),
+                    ticket_id=message.ticket_id,
+                    message_id=message.id,
+                    storage_key=file.storage_key,
+                    original_filename=file.filename,
+                    content_type=file.content_type,
+                    size_bytes=file.size,
+                    sha256=file.sha256,
+                    uploaded_by=self._context.user_id,
+                    created_at=self.now,
+                )
+            )
+
+    async def attachments_of(
+        self, messages: Sequence[TicketMessage]
+    ) -> dict[uuid.UUID, list[Attachment]]:
+        """Attachments of messages the caller is already allowed to see, by message id."""
+        found: dict[uuid.UUID, list[Attachment]] = {message.id: [] for message in messages}
+        for attachment in await self._attachments.for_messages(list(found)):
+            found[attachment.message_id].append(attachment)
+        return found
+
     async def names(
         self,
         *,
@@ -259,7 +292,12 @@ class TicketService:
     # ---------------------------------------------------------------- customer actions
 
     async def create(
-        self, *, subject: str, description: str, category_id: uuid.UUID | None
+        self,
+        *,
+        subject: str,
+        description: str,
+        category_id: uuid.UUID | None,
+        attachments: Sequence[NewAttachment] = (),
     ) -> Ticket:
         """FR-2.1/2.2: a portal ticket, its first public message and a ``created`` event."""
         customer = await self.own_customer()
@@ -283,7 +321,11 @@ class TicketService:
         )
         await self._session.flush()
         # The description opens the conversation (SYSTEM_ARCHITECTURE.md §4.2, D-P3T3-5).
-        self._add_message(ticket, body=description, author_type="customer", visibility="public")
+        first = self._add_message(
+            ticket, body=description, author_type="customer", visibility="public"
+        )
+        await self._session.flush()  # the message row first: attachments refer to it
+        self._attach(first, attachments)
         self._record(
             ticket.id,
             "created",
@@ -346,7 +388,9 @@ class TicketService:
         rows = await self._messages.page(ticket.id, public_only=True, limit=limit, after=after)
         return _page(rows, limit, lambda message: message.id)
 
-    async def customer_reply(self, ticket_id: uuid.UUID, *, body: str) -> TicketMessage:
+    async def customer_reply(
+        self, ticket_id: uuid.UUID, *, body: str, attachments: Sequence[NewAttachment] = ()
+    ) -> TicketMessage:
         """US-C4: a reply to a Pending ticket moves it to In Progress and notifies the assignee."""
         customer = await self.own_customer()
         ticket = await self._locked(ticket_id, customer_id=customer.id)
@@ -355,6 +399,9 @@ class TicketService:
                 raise ConflictError("This ticket is resolved. Reopen it to continue.")
             raise TicketClosedError()
         message = self._add_message(ticket, body=body, author_type="customer", visibility="public")
+        if attachments:
+            await self._session.flush()
+            self._attach(message, attachments)
         if ticket.status == sm.PENDING:
             ticket = await self._tickets.apply(ticket, self._status_changes(ticket, sm.IN_PROGRESS))
             self._record(
@@ -536,7 +583,12 @@ class TicketService:
         return _page(rows, limit, lambda message: message.id)
 
     async def staff_message(
-        self, ticket_id: uuid.UUID, *, body: str, visibility: str
+        self,
+        ticket_id: uuid.UUID,
+        *,
+        body: str,
+        visibility: str,
+        attachments: Sequence[NewAttachment] = (),
     ) -> TicketMessage:
         """A public reply or an internal note (US-A6). Notes need ``messages.internal``; a
         public reply needs an open conversation, and the first one sets ``first_response_at``."""
@@ -549,8 +601,35 @@ class TicketService:
             if ticket.first_response_at is None:
                 await self._tickets.apply(ticket, {"first_response_at": self.now})
         message = self._add_message(ticket, body=body, author_type="agent", visibility=visibility)
+        if attachments:
+            await self._session.flush()
+            self._attach(message, attachments)
         await self._session.flush()
         return message
+
+    # ---------------------------------------------------------------------- attachments
+
+    async def customer_attachment(self, attachment_id: uuid.UUID) -> Attachment:
+        """An attachment of a public message on one of the caller's own tickets, else 404."""
+        customer = await self.own_customer()
+        attachment = await self._attachments.visible(
+            attachment_id, customer_id=customer.id, include_internal=False
+        )
+        if attachment is None:
+            raise NotFoundError()
+        return attachment
+
+    async def staff_attachment(self, attachment_id: uuid.UUID) -> Attachment:
+        """An attachment of the organisation; internal notes' files need ``messages.internal``
+        (exactly like the notes themselves), else 404."""
+        attachment = await self._attachments.visible(
+            attachment_id,
+            customer_id=None,
+            include_internal=self._context.has("messages.internal"),
+        )
+        if attachment is None:
+            raise NotFoundError()
+        return attachment
 
     async def events(
         self, ticket_id: uuid.UUID, *, limit: int, after: uuid.UUID | None

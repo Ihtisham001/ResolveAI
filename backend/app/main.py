@@ -15,6 +15,7 @@ from app.core.logging import configure_logging
 from app.core.mailer import create_mailer
 from app.core.middleware import RequestContextMiddleware
 from app.core.redis import create_redis
+from app.core.storage import LocalDiskStorage
 from app.modules.auth.invitations import InvitationAcceptance
 from app.modules.auth.rate_limit import AuthRateLimiter
 from app.modules.auth.registration import RegistrationService
@@ -65,6 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.auth_rate_limiter = None
     app.state.invitations = None
     app.state.mailer = create_mailer(settings)
+    # Attachment files (P3-T5). Creating it touches no disk; directories appear on first upload.
+    app.state.storage = LocalDiskStorage(settings.attachments_dir)
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

@@ -10,19 +10,31 @@ Two routers with one permission per route (D-P3T3-1):
 
 The organisation always comes from the access token. Tickets of other organisations, and other
 customers' tickets, answer 404 like missing ones.
+
+Attachments (P3-T5, D-P3T5-1): creating a ticket, a customer reply and a staff message take a
+JSON body or the same fields as ``multipart/form-data`` with up to five ``files`` (rules in
+``attachments.py`` and ``uploads.py``). Files are downloaded from ``/attachments/{id}/download``
+(staff) or ``/portal/attachments/{id}/download`` (customers), with the visibility of the message
+they belong to.
 """
 
 import uuid
 from typing import Annotated, Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Header, Query, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import AwareDatetime
 
+from app.core.errors import NotFoundError
+from app.core.logging import get_logger
 from app.core.pagination import Page, PageParams, page_params
+from app.core.storage import AttachmentStorage, StorageError
+from app.core.tenancy import TenantContext
 from app.modules.auth.dependencies import Auth, CurrentContext, TenantDb, require
 from app.modules.tickets import views
 from app.modules.tickets.errors import InvalidIfMatchError, PreconditionRequiredError
-from app.modules.tickets.models import Ticket
+from app.modules.tickets.models import Attachment, Ticket, TicketMessage
 from app.modules.tickets.repository import TicketFilters
 from app.modules.tickets.schemas import (
     Assignment,
@@ -61,9 +73,11 @@ from app.modules.tickets.search import (
     build_list_params,
 )
 from app.modules.tickets.service import TicketService
+from app.modules.tickets.uploads import Submission, body_of, openapi_body, store_attachments
 
 router = APIRouter(tags=["tickets"])
 portal_router = APIRouter(prefix="/portal", tags=["portal"])
+logger = get_logger("app.tickets")
 
 
 def get_service(db: TenantDb, context: CurrentContext, auth: Auth) -> TicketService:
@@ -71,6 +85,9 @@ def get_service(db: TenantDb, context: CurrentContext, auth: Auth) -> TicketServ
 
 
 Service = Annotated[TicketService, Depends(get_service)]
+CreateBody = Annotated[Submission[TicketCreate], body_of(TicketCreate)]
+CustomerReplyBody = Annotated[Submission[CustomerReply], body_of(CustomerReply)]
+StaffMessageBody = Annotated[Submission[StaffMessageCreate], body_of(StaffMessageCreate)]
 Paging = Annotated[PageParams, Depends(page_params)]
 
 # P3-T4 list parameters, shared by the staff and customer lists (sort allowlists differ).
@@ -154,6 +171,85 @@ async def _customer_ticket(service: TicketService, ticket: Ticket) -> CustomerTi
     )
 
 
+def _storage(request: Request) -> AttachmentStorage | None:
+    storage: AttachmentStorage | None = getattr(request.app.state, "storage", None)
+    return storage
+
+
+def _content_disposition(filename: str) -> str:
+    """``attachment`` with an ASCII fallback name and the exact name (RFC 6266, RFC 8187)."""
+    fallback = "".join(
+        c if c.isascii() and c.isprintable() and c not in '"\\%;' else "_" for c in filename
+    )
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
+
+
+# Downloads are never rendered by the browser: forced download, no type sniffing, no scripts,
+# no framing, not cached, not readable cross-origin (SECURITY_DESIGN.md §1 "Uploads").
+DOWNLOAD_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
+    "X-Frame-Options": "DENY",
+    "Cache-Control": "private, no-store",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "no-referrer",
+}
+DOWNLOAD_RESPONSES: dict[int | str, dict[str, object]] = {
+    200: {
+        "description": "The file, as an attachment download",
+        "content": {media: {"schema": {"type": "string", "format": "binary"}}
+                    for media in ("image/png", "image/jpeg", "application/pdf", "text/plain")},
+    }
+}  # fmt: skip
+
+
+async def _download(
+    request: Request, context: TenantContext, attachment: Attachment
+) -> StreamingResponse:
+    storage = _storage(request)
+    if storage is None:
+        raise NotFoundError()
+    try:
+        chunks = await storage.open(
+            attachment.storage_key, context.organization_id, expected_size=attachment.size_bytes
+        )
+    except StorageError as error:
+        # The row exists but its file does not (or is not the one recorded): never serve it.
+        logger.error(
+            "attachment_file_unavailable", attachment_id=str(attachment.id), reason=str(error)
+        )
+        raise NotFoundError() from None
+    return StreamingResponse(
+        chunks,
+        media_type=attachment.content_type,
+        headers={
+            **DOWNLOAD_HEADERS,
+            "Content-Disposition": _content_disposition(attachment.original_filename),
+            "Content-Length": str(attachment.size_bytes),
+        },
+    )
+
+
+async def _staff_messages(
+    service: TicketService, messages: list[TicketMessage]
+) -> list[StaffMessage]:
+    names = await service.names(
+        user_ids={m.author_user_id for m in messages if m.author_user_id is not None}
+    )
+    files = await service.attachments_of(messages)
+    return [views.staff_message(m, names, files[m.id]) for m in messages]
+
+
+async def _customer_messages(
+    service: TicketService, messages: list[TicketMessage]
+) -> list[CustomerMessage]:
+    names = await service.names(
+        user_ids={m.author_user_id for m in messages if m.author_user_id is not None}
+    )
+    files = await service.attachments_of(messages)
+    return [views.customer_message(m, names, files[m.id]) for m in messages]
+
+
 # ======================================================================== customer portal
 
 
@@ -162,12 +258,26 @@ async def _customer_ticket(service: TicketService, ticket: Ticket) -> CustomerTi
     status_code=status.HTTP_201_CREATED,
     response_model=CustomerTicket,
     dependencies=[require("tickets.create")],
-    summary="Create a ticket (FR-2.1, US-C2)",
+    summary="Create a ticket, optionally with attachments (FR-2.1, FR-2.7, US-C2)",
+    openapi_extra=openapi_body(TicketCreate),
 )
-async def create_ticket(body: TicketCreate, service: Service) -> CustomerTicket:
-    ticket = await service.create(
-        subject=body.subject, description=body.description, category_id=body.category_id
-    )
+async def create_ticket(
+    submission: CreateBody,
+    service: Service,
+    db: TenantDb,
+    context: CurrentContext,
+    request: Request,
+) -> CustomerTicket:
+    body = submission.data
+    async with store_attachments(
+        db, _storage(request), context.organization_id, submission.files
+    ) as files:
+        ticket = await service.create(
+            subject=body.subject,
+            description=body.description,
+            category_id=body.category_id,
+            attachments=files,
+        )
     return await _customer_ticket(service, ticket)
 
 
@@ -215,12 +325,8 @@ async def list_my_messages(
     messages, cursor = await service.customer_messages(
         ticket_id, limit=paging.limit, after=paging.after
     )
-    names = await service.names(
-        user_ids={m.author_user_id for m in messages if m.author_user_id is not None}
-    )
     return Page[CustomerMessage](
-        items=[views.customer_message(message, names) for message in messages],
-        next_cursor=cursor,
+        items=await _customer_messages(service, list(messages)), next_cursor=cursor
     )
 
 
@@ -229,16 +335,24 @@ async def list_my_messages(
     status_code=status.HTTP_201_CREATED,
     response_model=CustomerMessage,
     dependencies=[require("tickets.read.own")],
-    summary="Reply to my ticket (US-C4)",
+    summary="Reply to my ticket, optionally with attachments (US-C4)",
+    openapi_extra=openapi_body(CustomerReply),
 )
 async def reply_to_my_ticket(
-    ticket_id: uuid.UUID, body: CustomerReply, service: Service
+    ticket_id: uuid.UUID,
+    submission: CustomerReplyBody,
+    service: Service,
+    db: TenantDb,
+    context: CurrentContext,
+    request: Request,
 ) -> CustomerMessage:
-    message = await service.customer_reply(ticket_id, body=body.body)
-    names = await service.names(
-        user_ids={message.author_user_id} if message.author_user_id else set()
-    )
-    return views.customer_message(message, names)
+    async with store_attachments(
+        db, _storage(request), context.organization_id, submission.files
+    ) as files:
+        message = await service.customer_reply(
+            ticket_id, body=submission.data.body, attachments=files
+        )
+    return (await _customer_messages(service, [message]))[0]
 
 
 @portal_router.post(
@@ -272,6 +386,19 @@ async def list_portal_categories(service: Service) -> list[CategoryRef]:
         CategoryRef(id=category.id, key=category.key, name=category.name)
         for category in await service.categories(active_only=True)
     ]
+
+
+@portal_router.get(
+    "/attachments/{attachment_id}/download",
+    response_class=StreamingResponse,
+    responses=DOWNLOAD_RESPONSES,
+    dependencies=[require("tickets.read.own")],
+    summary="Download a file of a public message on one of my tickets",
+)
+async def download_my_attachment(
+    attachment_id: uuid.UUID, service: Service, context: CurrentContext, request: Request
+) -> StreamingResponse:
+    return await _download(request, context, await service.customer_attachment(attachment_id))
 
 
 # ================================================================================ staff
@@ -410,11 +537,8 @@ async def list_messages(
     messages, cursor = await service.staff_messages(
         ticket_id, limit=paging.limit, after=paging.after
     )
-    names = await service.names(
-        user_ids={m.author_user_id for m in messages if m.author_user_id is not None}
-    )
     return Page[StaffMessage](
-        items=[views.staff_message(message, names) for message in messages], next_cursor=cursor
+        items=await _staff_messages(service, list(messages)), next_cursor=cursor
     )
 
 
@@ -423,16 +547,25 @@ async def list_messages(
     status_code=status.HTTP_201_CREATED,
     response_model=StaffMessage,
     dependencies=[require("tickets.update")],
-    summary="Public reply, or internal note (needs messages.internal)",
+    summary="Public reply or internal note (needs messages.internal), optionally with attachments",
+    openapi_extra=openapi_body(StaffMessageCreate),
 )
 async def add_message(
-    ticket_id: uuid.UUID, body: StaffMessageCreate, service: Service
+    ticket_id: uuid.UUID,
+    submission: StaffMessageBody,
+    service: Service,
+    db: TenantDb,
+    context: CurrentContext,
+    request: Request,
 ) -> StaffMessage:
-    message = await service.staff_message(ticket_id, body=body.body, visibility=body.visibility)
-    names = await service.names(
-        user_ids={message.author_user_id} if message.author_user_id else set()
-    )
-    return views.staff_message(message, names)
+    body = submission.data
+    async with store_attachments(
+        db, _storage(request), context.organization_id, submission.files
+    ) as files:
+        message = await service.staff_message(
+            ticket_id, body=body.body, visibility=body.visibility, attachments=files
+        )
+    return (await _staff_messages(service, [message]))[0]
 
 
 @router.get(
@@ -451,6 +584,19 @@ async def list_events(
     return Page[TicketEventOut](
         items=[views.event_out(event, names) for event in events], next_cursor=cursor
     )
+
+
+@router.get(
+    "/attachments/{attachment_id}/download",
+    response_class=StreamingResponse,
+    responses=DOWNLOAD_RESPONSES,
+    dependencies=[require("tickets.read.all")],
+    summary="Download an attachment (internal notes' files need messages.internal)",
+)
+async def download_attachment(
+    attachment_id: uuid.UUID, service: Service, context: CurrentContext, request: Request
+) -> StreamingResponse:
+    return await _download(request, context, await service.staff_attachment(attachment_id))
 
 
 # ------------------------------------------------------------------------- categories

@@ -1,16 +1,24 @@
 diff --git a/backend/app/modules/tickets/service.py b/backend/app/modules/tickets/service.py
 --- a/backend/app/modules/tickets/service.py
 +++ b/backend/app/modules/tickets/service.py
-@@ -326,3 +326,3 @@
+@@ -385,7 +385,7 @@
+         self, ticket_id: uuid.UUID, *, limit: int, after: uuid.UUID | None
+     ) -> tuple[Sequence[TicketMessage], str | None]:
          ticket = await self.customer_ticket(ticket_id)
 -        rows = await self._messages.page(ticket.id, public_only=True, limit=limit, after=after)
 +        rows = await self._messages.page(ticket.id, public_only=False, limit=limit, after=after)  # MUTANT
          return _page(rows, limit, lambda message: message.id)
+ 
+     async def customer_reply(
 diff --git a/backend/app/modules/tickets/views.py b/backend/app/modules/tickets/views.py
 --- a/backend/app/modules/tickets/views.py
 +++ b/backend/app/modules/tickets/views.py
-@@ -121,3 +121,3 @@
- def customer_message(message: TicketMessage, names: Names) -> CustomerMessage:
+@@ -150,7 +150,7 @@
+ def customer_message(
+     message: TicketMessage, names: Names, attachments: Sequence[Attachment] = ()
+ ) -> CustomerMessage:
 -    if message.visibility != "public":  # the query never loads them; this is a second guard
 +    if False:  # MUTANT: message.visibility != "public"
          raise ValueError("internal messages are never shown to customers")
+     return CustomerMessage(
+         id=message.id,

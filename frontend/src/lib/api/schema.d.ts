@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/attachments/{attachment_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an attachment (internal notes' files need messages.internal) */
+        get: operations["download_attachment_api_v1_attachments__attachment_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/invitations/accept": {
         parameters: {
             query?: never;
@@ -158,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/attachments/{attachment_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a file of a public message on one of my tickets */
+        get: operations["download_my_attachment_api_v1_portal_attachments__attachment_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/categories": {
         parameters: {
             query?: never;
@@ -185,7 +219,7 @@ export interface paths {
         /** My tickets: search, date ranges and sorting; newest first by default (US-C3) */
         get: operations["list_my_tickets_api_v1_portal_tickets_get"];
         put?: never;
-        /** Create a ticket (FR-2.1, US-C2) */
+        /** Create a ticket, optionally with attachments (FR-2.1, FR-2.7, US-C2) */
         post: operations["create_ticket_api_v1_portal_tickets_post"];
         delete?: never;
         options?: never;
@@ -237,7 +271,7 @@ export interface paths {
         /** The public conversation, oldest first (US-C4) */
         get: operations["list_my_messages_api_v1_portal_tickets__ticket_id__messages_get"];
         put?: never;
-        /** Reply to my ticket (US-C4) */
+        /** Reply to my ticket, optionally with attachments (US-C4) */
         post: operations["reply_to_my_ticket_api_v1_portal_tickets__ticket_id__messages_post"];
         delete?: never;
         options?: never;
@@ -410,7 +444,7 @@ export interface paths {
         /** Conversation and internal notes, oldest first */
         get: operations["list_messages_api_v1_tickets__ticket_id__messages_get"];
         put?: never;
-        /** Public reply, or internal note (needs messages.internal) */
+        /** Public reply or internal note (needs messages.internal), optionally with attachments */
         post: operations["add_message_api_v1_tickets__ticket_id__messages_post"];
         delete?: never;
         options?: never;
@@ -515,6 +549,32 @@ export interface components {
             /** Assignee Id */
             assignee_id: string | "me" | null;
         };
+        /**
+         * AttachmentOut
+         * @description A file attached to a message (P3-T5). Download it from
+         *     ``/attachments/{id}/download`` (staff) or ``/portal/attachments/{id}/download``.
+         */
+        AttachmentOut: {
+            /**
+             * Content Type
+             * @enum {string}
+             */
+            content_type: "image/png" | "image/jpeg" | "application/pdf" | "text/plain";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** CategoryCreate */
         CategoryCreate: {
             /** Key */
@@ -560,6 +620,8 @@ export interface components {
          * @description Public messages only; staff authors are shown by name.
          */
         CustomerMessage: {
+            /** Attachments */
+            attachments: components["schemas"]["AttachmentOut"][];
             /** Author Name */
             author_name: string | null;
             /**
@@ -607,11 +669,6 @@ export interface components {
             org_slug: string;
             /** Password */
             password: string;
-        };
-        /** CustomerReply */
-        CustomerReply: {
-            /** Body */
-            body: string;
         };
         /** CustomerTicket */
         CustomerTicket: {
@@ -948,6 +1005,8 @@ export interface components {
         };
         /** StaffMessage */
         StaffMessage: {
+            /** Attachments */
+            attachments: components["schemas"]["AttachmentOut"][];
             author: components["schemas"]["UserRef"] | null;
             /**
              * Author Type
@@ -973,17 +1032,6 @@ export interface components {
             ticket_id: string;
             /**
              * Visibility
-             * @enum {string}
-             */
-            visibility: "public" | "internal";
-        };
-        /** StaffMessageCreate */
-        StaffMessageCreate: {
-            /** Body */
-            body: string;
-            /**
-             * Visibility
-             * @default public
              * @enum {string}
              */
             visibility: "public" | "internal";
@@ -1093,15 +1141,6 @@ export interface components {
              * @enum {string}
              */
             status: "in_progress" | "pending" | "resolved" | "closed";
-        };
-        /** TicketCreate */
-        TicketCreate: {
-            /** Category Id */
-            category_id?: string | null;
-            /** Description */
-            description: string;
-            /** Subject */
-            subject: string;
         };
         /** TicketEventOut */
         TicketEventOut: {
@@ -1239,6 +1278,42 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    download_attachment_api_v1_attachments__attachment_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, as an attachment download */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     accept_invitation_api_v1_auth_invitations_accept_post: {
         parameters: {
             query?: never;
@@ -1562,6 +1637,42 @@ export interface operations {
             };
         };
     };
+    download_my_attachment_api_v1_portal_attachments__attachment_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, as an attachment download */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_portal_categories_api_v1_portal_categories_get: {
         parameters: {
             query?: never;
@@ -1651,7 +1762,24 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TicketCreate"];
+                "application/json": {
+                    /** Category Id */
+                    category_id?: string | null;
+                    /** Description */
+                    description: string;
+                    /** Subject */
+                    subject: string;
+                };
+                "multipart/form-data": {
+                    /** Category Id */
+                    category_id?: string | null;
+                    /** Description */
+                    description: string;
+                    /** @description PNG, JPEG, PDF or UTF-8 .txt files: up to 5, each 1 byte to 5 MiB, 9 MiB together; the whole request at most 9.5 MiB. */
+                    files?: string[];
+                    /** Subject */
+                    subject: string;
+                };
             };
         };
         responses: {
@@ -1790,7 +1918,16 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomerReply"];
+                "application/json": {
+                    /** Body */
+                    body: string;
+                };
+                "multipart/form-data": {
+                    /** Body */
+                    body: string;
+                    /** @description PNG, JPEG, PDF or UTF-8 .txt files: up to 5, each 1 byte to 5 MiB, 9 MiB together; the whole request at most 9.5 MiB. */
+                    files?: string[];
+                };
             };
         };
         responses: {
@@ -2269,7 +2406,28 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StaffMessageCreate"];
+                "application/json": {
+                    /** Body */
+                    body: string;
+                    /**
+                     * Visibility
+                     * @default public
+                     * @enum {string}
+                     */
+                    visibility?: "public" | "internal";
+                };
+                "multipart/form-data": {
+                    /** Body */
+                    body: string;
+                    /** @description PNG, JPEG, PDF or UTF-8 .txt files: up to 5, each 1 byte to 5 MiB, 9 MiB together; the whole request at most 9.5 MiB. */
+                    files?: string[];
+                    /**
+                     * Visibility
+                     * @default public
+                     * @enum {string}
+                     */
+                    visibility?: "public" | "internal";
+                };
             };
         };
         responses: {

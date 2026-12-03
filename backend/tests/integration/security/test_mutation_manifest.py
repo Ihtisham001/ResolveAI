@@ -23,10 +23,10 @@ def write(directory: Path, mutants: object, patches: list[str]) -> Path:
     return directory
 
 
-def test_the_real_manifest_is_valid_and_lists_twenty_mutants() -> None:
+def test_the_real_manifest_is_valid_and_lists_every_mutant() -> None:
     mutants = load_manifest()
-    assert len(mutants) == 22
-    assert len({mutant["name"] for mutant in mutants}) == 22
+    assert len(mutants) == 25
+    assert len({mutant["name"] for mutant in mutants}) == 25
 
 
 def test_a_valid_manifest_loads(tmp_path: Path) -> None:

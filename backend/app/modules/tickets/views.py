@@ -2,11 +2,19 @@
 which have no internal fields."""
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
 from app.modules.tickets import state_machine as sm
-from app.modules.tickets.models import Ticket, TicketCategory, TicketEvent, TicketMessage
+from app.modules.tickets.models import (
+    Attachment,
+    Ticket,
+    TicketCategory,
+    TicketEvent,
+    TicketMessage,
+)
 from app.modules.tickets.schemas import (
+    AttachmentOut,
     CategoryOut,
     CategoryRef,
     CustomerMessage,
@@ -106,7 +114,27 @@ def customer_ticket(
     )
 
 
-def staff_message(message: TicketMessage, names: Names) -> StaffMessage:
+def attachment_out(attachment: Attachment) -> AttachmentOut:
+    return AttachmentOut(
+        id=attachment.id,
+        filename=attachment.original_filename,
+        content_type=attachment.content_type,  # one of the four: a database check
+        size_bytes=attachment.size_bytes,
+        created_at=attachment.created_at,
+    )
+
+
+def _attachments_of(
+    message: TicketMessage, attachments: Sequence[Attachment]
+) -> list[AttachmentOut]:
+    if any(attachment.message_id != message.id for attachment in attachments):
+        raise ValueError("an attachment of another message")
+    return [attachment_out(attachment) for attachment in attachments]
+
+
+def staff_message(
+    message: TicketMessage, names: Names, attachments: Sequence[Attachment] = ()
+) -> StaffMessage:
     return StaffMessage(
         id=message.id,
         ticket_id=message.ticket_id,
@@ -114,11 +142,14 @@ def staff_message(message: TicketMessage, names: Names) -> StaffMessage:
         author=_user_ref(names, message.author_user_id),
         visibility=message.visibility,
         body=message.body,
+        attachments=_attachments_of(message, attachments),
         created_at=message.created_at,
     )
 
 
-def customer_message(message: TicketMessage, names: Names) -> CustomerMessage:
+def customer_message(
+    message: TicketMessage, names: Names, attachments: Sequence[Attachment] = ()
+) -> CustomerMessage:
     if message.visibility != "public":  # the query never loads them; this is a second guard
         raise ValueError("internal messages are never shown to customers")
     return CustomerMessage(
@@ -127,6 +158,7 @@ def customer_message(message: TicketMessage, names: Names) -> CustomerMessage:
         author_type=message.author_type,
         author_name=names.users.get(message.author_user_id) if message.author_user_id else None,
         body=message.body,
+        attachments=_attachments_of(message, attachments),
         created_at=message.created_at,
     )
 

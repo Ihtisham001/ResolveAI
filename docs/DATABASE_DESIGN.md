@@ -160,7 +160,7 @@ Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, 
 - IX `(ticket_id, created_at)`
 
 **attachments**
-- `id` PK · `organization_id` · `ticket_id` · `message_id` nullable · `storage_key` **UQ** (random) · `original_filename` · `content_type` · `size_bytes` CK ≤ limit · `sha256` · `uploaded_by` · `created_at`
+- `id` PK · `organization_id` · `ticket_id` · `message_id` NOT NULL (migration 0006) · `storage_key` **UQ** (random) · `original_filename` · `content_type` · `size_bytes` CK ≤ limit · `sha256` · `uploaded_by` · `created_at`
 
 **ticket_events**: append-only history (FR-2.6)
 - `id` PK · `organization_id` · `ticket_id` · `actor_user_id` nullable · `actor_type` (user/ai/system) · `event_type` (created, status_changed, priority_changed, category_changed, assigned, escalated, reopened, sla_breached, duplicate_linked, ai_analysis_completed, …) · `from_value jsonb` · `to_value jsonb` · `metadata jsonb` · `created_at`
@@ -237,6 +237,18 @@ latency.
 | customer (991 tickets): `-updated_at` / `updated_at` | customer `updated_at` index (backward for ascending) | 0.03 / 0.02 ms |
 | customer (991 tickets): `q=refund` / `q` with no match | customer `created_at` index, filter, sort | 1.9 / 2.2 ms |
 | customer (25 tickets): default / `-updated_at` | customer `updated_at` index (+ sort for default) | 0.02 / 0.02 ms |
+
+- **P3-T5 (migration 0006, D-P3T5-1):** `attachments.message_id` is NOT NULL: every file
+  belongs to the message it came with (the ticket's first message, a reply or an internal
+  note), and who may download it follows that message's visibility. The bytes live outside the
+  database, in attachment storage (`backend/app/core/storage.py`), under
+  `<organisation uuid>/<48 random hex characters>`; the row keeps the key, the original name,
+  the type, the size and the SHA-256. Rows are written in the request's transaction; the files
+  are moved into place just before the commit and deleted again if it fails.
+  **Known limitation:** a process crash between moving the files and the commit leaves files
+  without rows (never rows without files). They are unreachable (nothing names them) and are
+  not cleaned up yet: an orphan sweep (files with no row, older than a day) is a follow-up.
+  Rows are never deleted by the API in P3-T5 (no attachment deletion).
 
 The slowest cases are whole-organisation search filters (about 90-130 ms). They are within the
 NFR-3 budget (p95 < 300 ms for list endpoints at 10,000 tickets per organisation) at five times
@@ -417,6 +429,8 @@ marked *(approved 2026-12-02)* were confirmed by the project owner before implem
 | Indexes (B-tree, GIN, trigram) | ~30–50 MB |
 
 The hosted demo keeps ≤ 20k tickets. That fits comfortably under 1 GB. Local development has no limit.
+Attachment files are not in the database (only about 200 bytes of metadata each), and the hosted
+demo does not accept them (D-07).
 
 ## 8. Migration plan
 

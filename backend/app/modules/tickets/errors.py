@@ -62,3 +62,68 @@ class NoCustomerProfileError(AppError):
 
     def __init__(self) -> None:
         super().__init__("Your account has no customer profile in this organisation.")
+
+
+# ------------------------------------------------------------------ attachments (P3-T5)
+
+
+class UploadFieldError(AppError):
+    """A field or file of an upload the API does not accept (same shape as validation errors;
+    the rejected value is never echoed)."""
+
+    status_code = 422
+    error_type = "validation-error"
+    title = "Validation error"
+
+    def __init__(self, loc: list[str | int], message: str, kind: str = "value_error") -> None:
+        errors: list[dict[str, Any]] = [{"loc": loc, "msg": message, "type": kind}]
+        super().__init__("The request contains invalid data.", errors=errors)
+
+
+class ContentTooLargeError(AppError):
+    """A file, the files together, or the whole request is over its limit (RFC 9110 §15.5.14)."""
+
+    status_code = 413
+    error_type = "content-too-large"
+    title = "Content too large"
+
+    def __init__(self, message: str, *, loc: list[str | int] | None = None) -> None:
+        errors: list[dict[str, Any]] | None = (
+            [{"loc": loc, "msg": message, "type": "too_large"}] if loc is not None else None
+        )
+        super().__init__(message, errors=errors)
+
+
+class MalformedUploadError(AppError):
+    def __init__(self, detail: str = "The multipart body is malformed.") -> None:
+        super().__init__(detail)
+
+
+class UnsupportedMediaTypeError(AppError):
+    status_code = 415
+    error_type = "unsupported-media-type"
+    title = "Unsupported media type"
+
+    def __init__(self) -> None:
+        super().__init__("Send application/json, or multipart/form-data to attach files.")
+
+
+class AttachmentsDisabledError(AppError):
+    """RESOLVEAI_ATTACHMENTS_ENABLED=false: requests with files are refused (D-07)."""
+
+    status_code = 403
+    error_type = "attachments-disabled"
+    title = "Attachments disabled"
+
+    def __init__(self) -> None:
+        super().__init__("File attachments are turned off on this server. Send the request "
+                         "without files.")  # fmt: skip
+
+
+class AttachmentStorageUnavailableError(AppError):
+    status_code = 503
+    error_type = "service-unavailable"
+    title = "Service unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("Attachment storage is not available.")

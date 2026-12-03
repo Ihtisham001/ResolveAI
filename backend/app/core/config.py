@@ -3,6 +3,7 @@
 from enum import StrEnum
 from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network, ip_network
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, model_validator
@@ -83,6 +84,16 @@ class Settings(BaseSettings):
     trusted_proxies: str = ""
     # Per-client-IP request limit on the public auth endpoints (SECURITY_DESIGN.md §5).
     auth_rate_limit_per_minute: int = Field(default=10, ge=1)
+
+    # ---- Attachments (P3-T5) ----
+    # Uploads on ticket creation, replies and internal notes. Turned off on the hosted demo, whose
+    # disk does not survive restarts (D-07); requests with files then answer 403
+    # "attachments-disabled". Stored files stay downloadable.
+    attachments_enabled: bool = True
+    # Where LocalDiskStorage keeps files. Never a directory a web server serves. Docker Compose
+    # mounts a named volume at /data/attachments; the default suits running the API from backend/
+    # (backend/uploads/ is git-ignored).
+    attachments_dir: Path = Path("uploads/attachments")
 
     # ---- Email and invitations (P2-T5) ----
     # Base URL of the web app, used to build links in emails (e.g. invitation acceptance).

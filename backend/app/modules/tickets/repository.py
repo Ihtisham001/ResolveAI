@@ -12,11 +12,23 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, case, cast, func, literal, or_, tuple_, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    case,
+    cast,
+    func,
+    literal,
+    or_,
+    tuple_,
+    update,
+)
 from sqlalchemy.dialects.postgresql import REGCONFIG
 
 from app.core.repository import TenantRepository
 from app.modules.tickets.models import (
+    Attachment,
     Ticket,
     TicketCategory,
     TicketEvent,
@@ -241,6 +253,54 @@ class TicketMessageRepository(TenantRepository[TicketMessage]):
             .limit(1)
         )
         return await self._one_or_none(statement) is not None
+
+
+class AttachmentRepository(TenantRepository[Attachment]):
+    """Attachment rows (P3-T5). Every attachment belongs to a message (D-P3T5-1), and a caller
+    may see it exactly when they may see that message."""
+
+    model = Attachment
+
+    async def for_messages(self, message_ids: Sequence[uuid.UUID]) -> Sequence[Attachment]:
+        """The attachments of messages the caller has already been allowed to see."""
+        if not message_ids:
+            return []
+        statement = self._select().where(Attachment.message_id.in_(message_ids))
+        return await self._all(statement.order_by(Attachment.created_at, Attachment.id))
+
+    async def visible(
+        self,
+        attachment_id: uuid.UUID,
+        *,
+        customer_id: uuid.UUID | None,
+        include_internal: bool,
+    ) -> Attachment | None:
+        """The attachment if its message is visible to the caller: public messages only unless
+        ``include_internal``; only tickets of ``customer_id`` when given (customers)."""
+        statement = (
+            self._select()
+            .join(
+                TicketMessage,
+                and_(
+                    TicketMessage.organization_id == Attachment.organization_id,
+                    TicketMessage.id == Attachment.message_id,
+                    TicketMessage.ticket_id == Attachment.ticket_id,
+                ),
+            )
+            .join(
+                Ticket,
+                and_(
+                    Ticket.organization_id == Attachment.organization_id,
+                    Ticket.id == Attachment.ticket_id,
+                ),
+            )
+            .where(Attachment.id == attachment_id)
+        )
+        if not include_internal:
+            statement = statement.where(TicketMessage.visibility == "public")
+        if customer_id is not None:
+            statement = statement.where(Ticket.customer_id == customer_id)
+        return await self._one_or_none(statement)
 
 
 class TicketEventRepository(TenantRepository[TicketEvent]):
