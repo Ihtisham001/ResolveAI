@@ -16,6 +16,7 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
+from pydantic import AwareDatetime
 
 from app.core.pagination import Page, PageParams, page_params
 from app.modules.auth.dependencies import Auth, CurrentContext, TenantDb, require
@@ -48,6 +49,17 @@ from app.modules.tickets.schemas import (
     TicketEventOut,
     TicketUpdate,
 )
+from app.modules.tickets.search import (
+    DEFAULT_LIMIT,
+    DEFAULT_SORT,
+    CursorParam,
+    CustomerSort,
+    LimitParam,
+    ListParams,
+    SearchText,
+    StaffSort,
+    build_list_params,
+)
 from app.modules.tickets.service import TicketService
 
 router = APIRouter(tags=["tickets"])
@@ -60,6 +72,53 @@ def get_service(db: TenantDb, context: CurrentContext, auth: Auth) -> TicketServ
 
 Service = Annotated[TicketService, Depends(get_service)]
 Paging = Annotated[PageParams, Depends(page_params)]
+
+# P3-T4 list parameters, shared by the staff and customer lists (sort allowlists differ).
+Q = Annotated[
+    SearchText | None,
+    Query(description="Words in the subject or description, a fuzzy subject match, or a "
+                      "reference (2-200 characters)"),
+]  # fmt: skip
+CreatedFrom = Annotated[AwareDatetime | None, Query(description="Created at or after")]
+CreatedTo = Annotated[AwareDatetime | None, Query(description="Created before")]
+UpdatedFrom = Annotated[AwareDatetime | None, Query(description="Updated at or after")]
+UpdatedTo = Annotated[AwareDatetime | None, Query(description="Updated before")]
+
+
+def staff_list_params(
+    limit: LimitParam = DEFAULT_LIMIT,
+    cursor: CursorParam = None,
+    q: Q = None,
+    created_from: CreatedFrom = None,
+    created_to: CreatedTo = None,
+    updated_from: UpdatedFrom = None,
+    updated_to: UpdatedTo = None,
+    sort: Annotated[StaffSort, Query()] = DEFAULT_SORT,
+) -> ListParams:
+    return build_list_params(
+        q=q, created_from=created_from, created_to=created_to, updated_from=updated_from,
+        updated_to=updated_to, sort=sort, limit=limit, cursor=cursor,
+    )  # fmt: skip
+
+
+def customer_list_params(
+    limit: LimitParam = DEFAULT_LIMIT,
+    cursor: CursorParam = None,
+    q: Q = None,
+    created_from: CreatedFrom = None,
+    created_to: CreatedTo = None,
+    updated_from: UpdatedFrom = None,
+    updated_to: UpdatedTo = None,
+    sort: Annotated[CustomerSort, Query()] = DEFAULT_SORT,
+) -> ListParams:
+    return build_list_params(
+        q=q, created_from=created_from, created_to=created_to, updated_from=updated_from,
+        updated_to=updated_to, sort=sort, limit=limit, cursor=cursor,
+    )  # fmt: skip
+
+
+StaffListParams = Annotated[ListParams, Depends(staff_list_params)]
+CustomerListParams = Annotated[ListParams, Depends(customer_list_params)]
 
 
 def expected_version(
@@ -116,19 +175,16 @@ async def create_ticket(body: TicketCreate, service: Service) -> CustomerTicket:
     "/tickets",
     response_model=Page[CustomerTicketSummary],
     dependencies=[require("tickets.read.own")],
-    summary="My tickets, newest first (US-C3)",
+    summary="My tickets: search, date ranges and sorting; newest first by default (US-C3)",
 )
 async def list_my_tickets(
     service: Service,
-    paging: Paging,
+    params: CustomerListParams,
     ticket_status: Annotated[list[CustomerStatus] | None, Query(alias="status")] = None,
     reference: Annotated[Reference | None, Query()] = None,
 ) -> Page[CustomerTicketSummary]:
     result = await service.customer_page(
-        statuses=tuple(ticket_status or ()),
-        reference=reference,
-        limit=paging.limit,
-        after=paging.after,
+        statuses=tuple(ticket_status or ()), reference=reference, params=params
     )
     names = await service.names(tickets=result.tickets)
     return Page[CustomerTicketSummary](
@@ -225,12 +281,12 @@ async def list_portal_categories(service: Service) -> list[CategoryRef]:
     "/tickets",
     response_model=Page[StaffTicketSummary],
     dependencies=[require("tickets.read.all")],
-    summary="The organisation's tickets, newest first, with exact filters",
+    summary="The organisation's tickets: filters, search, date ranges and sorting",
 )
 async def list_tickets(
     service: Service,
     context: CurrentContext,
-    paging: Paging,
+    params: StaffListParams,
     ticket_status: Annotated[list[Status] | None, Query(alias="status")] = None,
     priority: Annotated[list[Priority] | None, Query()] = None,
     category_id: Annotated[uuid.UUID | None, Query()] = None,
@@ -252,7 +308,7 @@ async def list_tickets(
         customer_id=customer_id,
         reference=reference,
     )  # fmt: skip
-    result = await service.staff_page(filters, limit=paging.limit, after=paging.after)
+    result = await service.staff_page(filters, params)
     names = await service.names(tickets=result.tickets)
     return Page[StaffTicketSummary](
         items=[views.staff_summary(ticket, names) for ticket in result.tickets],

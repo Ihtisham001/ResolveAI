@@ -5,12 +5,15 @@ organisation; RLS applies as well). Customer scoping (own tickets only) is an ex
 service passes in; repositories never decide permissions.
 """
 
+import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, update
+from sqlalchemy import ColumnElement, Select, case, cast, func, literal, or_, tuple_, update
+from sqlalchemy.dialects.postgresql import REGCONFIG
 
 from app.core.repository import TenantRepository
 from app.modules.tickets.models import (
@@ -20,11 +23,21 @@ from app.modules.tickets.models import (
     TicketMessage,
     TicketSequence,
 )
+from app.modules.tickets.search import (
+    MIN_FUZZY_CHARS,
+    PRIORITY_RANK,
+    DateRange,
+    Keyset,
+    SortOrder,
+)
+
+REFERENCE_PATTERN = re.compile(r"^[A-Za-z0-9]{1,10}-[0-9]{6,}$")
+SEARCH_CONFIG = "english"  # the configuration of the stored search_vector (migration 0003)
 
 
 @dataclass(frozen=True)
 class TicketFilters:
-    """Exact-match list filters (P3-T3, D-P3T3-4; search, date ranges and sorting are P3-T4)."""
+    """List filters: exact matches (P3-T3) plus text search and date ranges (P3-T4)."""
 
     statuses: tuple[str, ...] = ()
     priorities: tuple[str, ...] = ()
@@ -33,6 +46,49 @@ class TicketFilters:
     unassigned: bool = False
     customer_id: uuid.UUID | None = None
     reference: str | None = None
+    q: str | None = None
+    created: DateRange = field(default_factory=DateRange)
+    updated: DateRange = field(default_factory=DateRange)
+
+
+def priority_rank() -> ColumnElement[int]:
+    """low=0 ... critical=3, so that "-priority" lists the most urgent first."""
+    return case(PRIORITY_RANK, value=Ticket.priority)
+
+
+def sort_value(ticket: Ticket, order: SortOrder) -> datetime | int | None:
+    """The value a cursor records for ``ticket`` in ``order`` (None: the id is the value)."""
+    if order.field == "updated_at":
+        return ticket.updated_at
+    if order.field == "priority":
+        return PRIORITY_RANK[ticket.priority]
+    return None
+
+
+def _search(q: str) -> ColumnElement[bool]:
+    """Subject/description full-text match, fuzzy subject match, or exact reference.
+
+    Only ticket columns are searched, never messages (D-P3T4-1). ``q`` is a bound parameter in
+    every branch; ``websearch_to_tsquery`` accepts any input without raising.
+    """
+    query = func.websearch_to_tsquery(cast(SEARCH_CONFIG, REGCONFIG), q)
+    matches: list[ColumnElement[bool]] = [Ticket.search_vector.op("@@")(query)]
+    if len(q) >= MIN_FUZZY_CHARS:
+        # word_similarity(q, subject) >= pg_trgm.word_similarity_threshold (0.6). Under forced RLS
+        # neither this nor @@ can use its GIN index (not LEAKPROOF): DATABASE_DESIGN.md §3.2.
+        matches.append(literal(q).op("<%")(Ticket.subject))
+    if REFERENCE_PATTERN.fullmatch(q):
+        matches.append(Ticket.reference == q.upper())
+    return or_(*matches)
+
+
+def _in_range(column: Any, dates: DateRange) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = []
+    if dates.start is not None:
+        conditions.append(column >= dates.start)
+    if dates.end is not None:
+        conditions.append(column < dates.end)
+    return conditions
 
 
 class TicketRepository(TenantRepository[Ticket]):
@@ -70,10 +126,11 @@ class TicketRepository(TenantRepository[Ticket]):
         filters: TicketFilters,
         *,
         customer_id: uuid.UUID | None,
+        order: SortOrder,
         limit: int,
-        after: uuid.UUID | None,
+        after: Keyset | None,
     ) -> Sequence[Ticket]:
-        """Newest first (UUIDv7 ids are time-ordered); one extra row tells if there is more."""
+        """One page in ``order`` (ties broken by id); one extra row tells if there is more."""
         statement = self._scoped(customer_id)
         if filters.statuses:
             statement = statement.where(Ticket.status.in_(filters.statuses))
@@ -89,9 +146,33 @@ class TicketRepository(TenantRepository[Ticket]):
             statement = statement.where(Ticket.customer_id == filters.customer_id)
         if filters.reference is not None:
             statement = statement.where(Ticket.reference == filters.reference)
+        if filters.q is not None:
+            statement = statement.where(_search(filters.q))
+        statement = statement.where(
+            *_in_range(Ticket.created_at, filters.created),
+            *_in_range(Ticket.updated_at, filters.updated),
+        )
+        return await self._all(self._ordered(statement, order, after).limit(limit + 1))
+
+    @staticmethod
+    def _ordered(
+        statement: Select[Ticket], order: SortOrder, after: Keyset | None
+    ) -> Select[Ticket]:
+        """``ORDER BY key, id`` in one direction, continuing after ``after`` (row comparison)."""
+        key: Any  # a column, the priority CASE expression, or None for the id order
+        if order.field == "updated_at":
+            key = Ticket.updated_at
+        elif order.field == "priority":
+            key = priority_rank()
+        else:  # created_at: the time-ordered UUIDv7 id
+            key = None
+        columns = [Ticket.id] if key is None else [key, Ticket.id]
         if after is not None:
-            statement = statement.where(Ticket.id < after)
-        return await self._all(statement.order_by(Ticket.id.desc()).limit(limit + 1))
+            position = tuple_(*columns)
+            bound = tuple_(*([after.id] if key is None else [after.value, after.id]))
+            statement = statement.where(position < bound if order.descending else position > bound)
+        direction = [column.desc() if order.descending else column.asc() for column in columns]
+        return statement.order_by(*direction)
 
     async def apply(self, ticket: Ticket, changes: dict[str, Any]) -> Ticket:
         """Write ``changes`` to a ticket locked by ``find_for_update``; returns the new state.

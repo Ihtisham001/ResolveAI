@@ -20,7 +20,7 @@ Rules enforced here (the router's ``require()`` has already checked the route's 
 
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -57,7 +57,9 @@ from app.modules.tickets.repository import (
     TicketFilters,
     TicketMessageRepository,
     TicketRepository,
+    sort_value,
 )
+from app.modules.tickets.search import ListParams, encode_cursor
 from app.modules.users.repository import UserRepository
 
 DEFAULT_REOPEN_WINDOW_DAYS = 7  # FR-2.10; organisation setting "reopen_window_days"
@@ -296,22 +298,39 @@ class TicketService:
         await self._session.refresh(ticket)
         return ticket
 
-    async def customer_page(
-        self,
-        *,
-        statuses: tuple[str, ...],
-        reference: str | None,
-        limit: int,
-        after: uuid.UUID | None,
+    async def _list(
+        self, filters: TicketFilters, params: ListParams, *, customer_id: uuid.UUID | None
     ) -> TicketPage:
+        rows = await self._tickets.page(
+            filters,
+            customer_id=customer_id,
+            order=params.order,
+            limit=params.limit,
+            after=params.after,
+        )
+        if len(rows) <= params.limit:
+            return TicketPage(rows, None)
+        last = rows[params.limit - 1]
+        cursor = encode_cursor(params.order, sort_value(last, params.order), last.id)
+        return TicketPage(rows[: params.limit], cursor)
+
+    async def customer_page(
+        self, *, statuses: tuple[str, ...], reference: str | None, params: ListParams
+    ) -> TicketPage:
+        if params.order.field == "priority":  # internal; the customer route never offers it
+            raise ValueError("customers cannot sort by priority")
         customer = await self.own_customer()
         stored = set(statuses)
         if sm.IN_PROGRESS in stored:  # customers see escalated tickets as in progress
             stored.add(sm.ESCALATED)
-        filters = TicketFilters(statuses=tuple(sorted(stored)), reference=reference)
-        rows = await self._tickets.page(filters, customer_id=customer.id, limit=limit, after=after)
-        tickets, cursor = _page(rows, limit, lambda ticket: ticket.id)
-        return TicketPage(tickets, cursor)
+        filters = TicketFilters(
+            statuses=tuple(sorted(stored)),
+            reference=reference,
+            q=params.q,
+            created=params.created,
+            updated=params.updated,
+        )
+        return await self._list(filters, params, customer_id=customer.id)
 
     async def customer_ticket(self, ticket_id: uuid.UUID) -> Ticket:
         customer = await self.own_customer()
@@ -392,12 +411,9 @@ class TicketService:
 
     # ------------------------------------------------------------------- staff actions
 
-    async def staff_page(
-        self, filters: TicketFilters, *, limit: int, after: uuid.UUID | None
-    ) -> TicketPage:
-        rows = await self._tickets.page(filters, customer_id=None, limit=limit, after=after)
-        tickets, cursor = _page(rows, limit, lambda ticket: ticket.id)
-        return TicketPage(tickets, cursor)
+    async def staff_page(self, filters: TicketFilters, params: ListParams) -> TicketPage:
+        search = replace(filters, q=params.q, created=params.created, updated=params.updated)
+        return await self._list(search, params, customer_id=None)
 
     async def staff_ticket(self, ticket_id: uuid.UUID) -> Ticket:
         ticket = await self._tickets.find(ticket_id, customer_id=None)

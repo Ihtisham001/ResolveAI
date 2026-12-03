@@ -9,7 +9,7 @@
 - Auth: `Authorization: Bearer <access JWT>`; refresh via httpOnly cookie on `/auth/refresh`.
 - **Tenant is never taken from the request body or path for authorisation.** It always comes from the token. (Public portal routes use `org_slug` only for login/registration.)
 - Resources from another org, or not visible to the caller, return **404**. Missing permission on a visible resource returns **403**.
-- Pagination: cursor-based for lists (`?limit=25&cursor=…`) → `{items, next_cursor}`; analytics tables use offset paging.
+- Pagination: cursor-based for lists (`?limit=25&cursor=…`) → `{items, next_cursor}`; analytics tables use offset paging. A cursor is opaque: pass back `next_cursor` unchanged, with the same `sort` (ticket lists: §2, "Ticket list search and sorting").
 - Filtering: explicit query params (`status=open&status=pending&priority=high&assignee_id=me&q=refund&created_from=…`).
 - Errors: RFC 9457 problem+json `{type, title, status, detail, errors[], request_id}`.
 - Idempotency *(planned; deferred by D-P3T3-6)*: an `Idempotency-Key` header on ticket creation and messages to prevent double-submits.
@@ -60,7 +60,7 @@ use separate routes, each needing one permission set (D-P3T3-1): customer routes
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
 | POST | `/portal/tickets` | `tickets.create` | Create `{subject (5–200), description (20–10,000), category_id?}`. Source is always `portal`; an optional category must be active (`category_source = customer`, D-P3T3-2). The description is also the first public message (D-P3T3-5). |
-| GET | `/portal/tickets` | `tickets.read.own` | Own tickets, newest first; `status` (repeatable), `reference` |
+| GET | `/portal/tickets` | `tickets.read.own` | Own tickets, newest first; `status` (repeatable), `reference`, plus `q`, date ranges and `sort` without priority (below) |
 | GET | `/portal/tickets/{id}` | `tickets.read.own` | Detail with `can_reopen` / `reopen_until`; Escalated is shown as `in_progress` |
 | GET | `/portal/tickets/{id}/messages` | `tickets.read.own` | Public messages only, oldest first |
 | POST | `/portal/tickets/{id}/messages` | `tickets.read.own` | Reply `{body}`; Pending → In Progress; 409 on Resolved (reopen instead) or Closed |
@@ -71,7 +71,7 @@ use separate routes, each needing one permission set (D-P3T3-1): customer routes
 **Staff** (Ag, Ad). Changes need `If-Match: "<version>"` from the ticket's `ETag` (D-P3T3-3).
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
-| GET | `/tickets` | `tickets.read.all` | Newest first; exact filters `status`, `priority` (repeatable), `category_id`, `assignee_id` (id, `me`, `none`), `customer_id`, `reference`. Search, date ranges and sorting: P3-T4 (D-P3T3-4) |
+| GET | `/tickets` | `tickets.read.all` | Newest first; exact filters `status`, `priority` (repeatable), `category_id`, `assignee_id` (id, `me`, `none`), `customer_id`, `reference`, plus `q`, date ranges and `sort` (below) |
 | GET | `/tickets/{id}` | `tickets.read.all` | Detail; `ETag` = version |
 | PATCH | `/tickets/{id}` | `tickets.update` | `{priority?, category_id?}` (`null` clears the category) |
 | POST | `/tickets/{id}/status` | `tickets.update` | `{status: in_progress \| pending \| resolved \| closed, reason?}`; transition validated |
@@ -88,6 +88,22 @@ Closed tickets are final: every staff change is 409 (internal notes are still al
 Every change writes a `ticket_events` row (`created`, `status_changed`, `priority_changed`,
 `category_changed`, `assigned`, `escalated`, `reopened`); assignment, customer replies and
 escalation create in-app notification records.
+
+**Ticket list search and sorting** (P3-T4, D-P3T4-1 to D-P3T4-6). Both ticket lists accept:
+
+| Parameter | Meaning |
+|---|---|
+| `q` | 2–200 characters (trimmed; control characters are 422). Matches a ticket when its **subject or description** contains the words (English full text with stemming; `websearch_to_tsquery` syntax: `"a phrase"`, `or`, `-word`), when a **subject** word is similar (`pg_trgm` word similarity ≥ 0.6, for `q` of 3+ characters: `paymet` finds "Payment"; `refnd`, at 0.5, does not), or when `q` is the ticket's **reference** (any case). Messages and internal notes are never searched. No relevance ranking: matches come in the chosen `sort`. |
+| `created_from`, `created_to`, `updated_from`, `updated_to` | ISO 8601 instants **with a timezone** (`2026-12-01T00:00:00Z`, `…+05:30`). `from` is inclusive, `to` exclusive; `from` must be earlier than `to` (else 422 at `loc` `["query", "<field>_from"]`). |
+| `sort` | `-created_at` (default), `created_at`, `-updated_at`, `updated_at`; staff also `-priority`, `priority` (critical highest). Customers asking for priority get 422. Ties are broken by `id` in the same direction. |
+| `limit`, `cursor` | 1–100 (default 25); `cursor` at most 256 characters. |
+
+Cursors: with the default sort the cursor is the last ticket's id, exactly as in P3-T3, so
+existing clients and saved cursors keep working. Every other sort returns an opaque token that
+names its sort; a token used with another sort, a tampered or malformed token is
+`400 bad-request`. A cursor only positions the next page inside the caller's own results. With
+`sort=updated_at`, a ticket changed while a client is paging can move to a later page; the
+`created_at` and `priority` orders do not shift that way unless the priority changes.
 
 **Planned:**
 | Method | Path | Who | Purpose |
@@ -189,7 +205,8 @@ Errors use RFC 9457 Problem Details (`application/problem+json`). The `type` fie
 heading below. Every error body includes `request_id`, which is also sent in the `X-Request-ID` header.
 
 ### bad-request
-Generic client error (400).
+Generic client error (400); for example a list `cursor` that is malformed, tampered with, or made
+for another `sort`.
 
 ### validation-error
 Request body, query or path failed validation (422). `errors[]` lists `loc`, `msg`, `type` for each

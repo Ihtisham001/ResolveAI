@@ -194,6 +194,57 @@ Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, 
   The ticket service takes the row lock first (`SELECT … FOR UPDATE`) on every change, compares
   `If-Match` with `version` under that lock, and writes event and notification rows in the same
   transaction.
+- **P3-T4 (migration 0005, D-P3T4-6):** `(organization_id, updated_at DESC, id DESC)` and
+  `(organization_id, customer_id, updated_at DESC, id DESC)` serve the `updated_at` sorts and
+  their `(updated_at, id)` keyset pages, for staff and for one customer (scanned backwards for
+  ascending order). The `created_at` sorts use the primary key (UUIDv7 ids are in creation
+  order). There is **no priority index**: the measurements below did not justify one.
+- **Search under RLS (measured in P3-T4).** `@@` (`ts_match_vq`) and `<%`
+  (`word_similarity_op`) are not `LEAKPROOF`, so under forced RLS PostgreSQL applies them as
+  filters after the policy check and cannot use `ix_tickets_search_vector` or
+  `ix_tickets_subject_trgm`, even with plain index scans disabled. Searches stay correct and
+  isolated; their cost grows with the organisation's ticket count. A search with many matches
+  stops early (under 1 ms); one with no match, or few matches, reads the whole organisation
+  (about 110 ms at 50,000 tickets). Without RLS (superuser) a `BitmapOr` over both GIN indexes
+  is possible (0.11 ms with no match), but only with index scans disabled: by default the
+  planner still prefers the backward primary-key scan. The two GIN indexes are kept for
+  owner-side work and for a later change that can make them usable. Marking the operators
+  `LEAKPROOF` (superuser only) or a `SECURITY DEFINER` search function would weaken RLS and was
+  not done.
+
+Query plans at 50,000 tickets in one organisation (P3-T4). PostgreSQL 17.12 in Docker on an
+Apple M2 Pro laptop, warm cache. `EXPLAIN (ANALYZE, BUFFERS)` of the SQL that
+`TicketRepository.page` builds, run as `resolveai_app` under RLS, page size 25; median of 5
+runs after one warm-up. Dataset: 2,000 customers (the largest with 991 tickets); a second
+organisation with 10,000 tickets in the same table; ten subject/description templates; priority
+30 % low, 45 % medium, 20 % high, 5 % critical. Times are database execution only, not endpoint
+latency.
+
+| Query | Plan | Time |
+|---|---|---|
+| staff, default `-created_at`, first page / after 25,000 rows | primary key, backward | 0.03 / 0.04 ms |
+| staff, `-updated_at`, first page / after 25,000 rows | `ix_tickets_organization_id_updated_at` | 0.02 / 0.02 ms |
+| staff, `updated_at` ascending | same index, backward | 0.02 ms |
+| staff, `-priority`, first page / second page / after 25,000 rows | parallel seq scan + top-N sort | 13.0 / 13.7 / 10.2 ms |
+| staff, `-priority` with `status=open` | `(organization_id, status, priority)` bitmap + sort | 4.6 ms |
+| staff, `q=refund` / `q=paymet` (typo) / `q=damaged laptop` | primary key, backward, filter | 0.46 / 0.71 / 0.63 ms |
+| staff, `q=refund` with `-updated_at` | updated index, filter | 0.42 ms |
+| staff, `q=refund` with `-priority` | seq scan, filter, sort | 91 ms |
+| staff, `q` with no match / an exact reference | primary key, backward, filter (whole organisation) | 111 / 127 ms |
+| staff, `created` last 30 days / 30 days a year ago | primary key, backward | 0.02 / 15.1 ms |
+| staff, `updated` last 30 days with `-updated_at` | updated index | 0.03 ms |
+| customer (991 tickets): default | primary key, backward, customer filter | 0.34 ms |
+| customer (991 tickets): `-updated_at` / `updated_at` | customer `updated_at` index (backward for ascending) | 0.03 / 0.02 ms |
+| customer (991 tickets): `q=refund` / `q` with no match | customer `created_at` index, filter, sort | 1.9 / 2.2 ms |
+| customer (25 tickets): default / `-updated_at` | customer `updated_at` index (+ sort for default) | 0.02 / 0.02 ms |
+
+The slowest cases are whole-organisation search filters (about 90-130 ms). They are within the
+NFR-3 budget (p95 < 300 ms for list endpoints at 10,000 tickets per organisation) at five times
+that size, but endpoint p95 was not measured here. The priority sort costs a 50,000-row top-N
+sort (about 13 ms), so an expression index on the priority rank was not added (D-P3T4-6). An
+exact reference search reads the whole organisation because it is OR-ed with the full-text and
+trigram filters; revisit search (and the priority index) if an organisation grows well past
+this size.
 
 ### 3.3 AI / ML
 

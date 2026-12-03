@@ -150,6 +150,20 @@
       "detectors": [
         "test_ticket_access.py::test_only_assign_any_may_assign_someone_else"
       ]
+    },
+    {
+      "name": "search_query_interpolated",
+      "weakens": "ticket search builds its full-text query by formatting q into SQL text instead of binding it",
+      "detectors": [
+        "test_ticket_search_access.py::test_hostile_search_text_is_a_harmless_search"
+      ]
+    },
+    {
+      "name": "customer_sort_allows_priority",
+      "weakens": "the customer ticket list accepts the staff sort allowlist (internal priority), and the service guard is gone",
+      "detectors": [
+        "test_ticket_search_access.py::test_customers_cannot_sort_by_priority"
+      ]
     }
   ]
 }
