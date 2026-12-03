@@ -33,7 +33,7 @@ DoD: auth unit tests, API tests, RLS tests, cross-tenant tests, Playwright login
 - P3-T1 **Wireframes for 6 key screens → approval** (UI gate).
 - P3-T2 Schema: categories (+ defaults seeding), ticket_sequences, tickets, messages, events, attachments, feedback, notifications.
 - ✅ P3-T3 Ticket service and API: creation (reference generation), status state machine, events, optimistic locking (`If-Match`), customer portal and staff routes, assignment, escalation, replies and internal notes, notification records, category management, cursor pagination with exact filters.
-- P3-T4 Search (FTS + trigram), date ranges and sorting for ticket lists (cursor pagination and exact filters arrived in P3-T3).
+- ✅ P3-T4 Ticket list search (full text over subject and description, fuzzy subject, exact reference), date ranges, sort allowlists with validated cursors (the default order keeps the P3-T3 cursor), `updated_at` indexes (migration 0005) and query plans measured at 50,000 tickets.
 - P3-T5 Attachments with storage abstraction + validation.
 - P3-T6 Customer portal pages (list, new, detail, reply, reopen, rating).
 DoD: state-machine unit tests (all valid/invalid transitions), concurrency test for reference generation, attachment validation tests, "customer never sees internal notes" test, E2E create-and-track.

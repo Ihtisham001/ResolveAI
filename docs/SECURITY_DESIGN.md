@@ -385,7 +385,7 @@ applied but revealing nothing); RLS probes on every tenant table as the app role
 unknown, malformed and another organisation's context (with a positive control wherever the
 operation is allowed at all); validly signed tokens with mismatched claims; and source scans for
 unbound sessions, identity-map lookups and RLS switches. **Mutation testing**
-(`infra/scripts/security-mutation.sh`, workflow `security-mutation.yml`) applies 20 deliberately
+(`infra/scripts/security-mutation.sh`, workflow `security-mutation.yml`) applies 22 deliberately
 weakened controls (for example a no-op `require()`, a permissive policy, a skipped `pv` check,
 agents granted `users.manage`) and fails unless each one makes at least one of its declared
 detector tests fail, with no setup errors and the baseline's test count.
@@ -394,6 +394,14 @@ detector tests fail, with no setup errors and the baseline's test count.
 
 - Pydantic models with strict types, length limits, and `extra="forbid"`.
 - SQLAlchemy parameterised queries only. Raw SQL (analytics) uses `text()` with bound params, and whitelisted column names for sort/group-by.
+
+  *Ticket list search (P3-T4):* `q` is a bound parameter in every branch (full text, trigram,
+  reference); `sort` is a fixed allowlist per audience (customers cannot sort by the internal
+  priority); cursors for non-default sorts are strictly validated (sort, shape, value types) and
+  only position a page inside the caller's already scoped results; messages and internal notes
+  are never searched. `test_ticket_search_access.py` covers other organisations, other
+  customers, note text and hostile `q`/`sort`/`cursor` values, with the mutants
+  `search_query_interpolated` and `customer_sort_allows_priority`.
 - Markdown (KB, messages) rendered client-side with a sanitising renderer (no raw HTML).
 - Security headers via middleware/Next config: CSP (no inline scripts), HSTS (hosted), `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`.
 

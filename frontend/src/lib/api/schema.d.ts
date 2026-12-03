@@ -182,7 +182,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My tickets, newest first (US-C3) */
+        /** My tickets: search, date ranges and sorting; newest first by default (US-C3) */
         get: operations["list_my_tickets_api_v1_portal_tickets_get"];
         put?: never;
         /** Create a ticket (FR-2.1, US-C2) */
@@ -321,7 +321,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The organisation's tickets, newest first, with exact filters */
+        /** The organisation's tickets: filters, search, date ranges and sorting */
         get: operations["list_tickets_api_v1_tickets_get"];
         put?: never;
         post?: never;
@@ -1600,6 +1600,17 @@ export interface operations {
                 reference?: string | null;
                 limit?: number;
                 cursor?: string | null;
+                /** @description Words in the subject or description, a fuzzy subject match, or a reference (2-200 characters) */
+                q?: string | null;
+                /** @description Created at or after */
+                created_from?: string | null;
+                /** @description Created before */
+                created_to?: string | null;
+                /** @description Updated at or after */
+                updated_from?: string | null;
+                /** @description Updated before */
+                updated_to?: string | null;
+                sort?: "-created_at" | "created_at" | "-updated_at" | "updated_at";
             };
             header?: {
                 authorization?: string | null;
@@ -1986,6 +1997,17 @@ export interface operations {
                 reference?: string | null;
                 limit?: number;
                 cursor?: string | null;
+                /** @description Words in the subject or description, a fuzzy subject match, or a reference (2-200 characters) */
+                q?: string | null;
+                /** @description Created at or after */
+                created_from?: string | null;
+                /** @description Created before */
+                created_to?: string | null;
+                /** @description Updated at or after */
+                updated_from?: string | null;
+                /** @description Updated before */
+                updated_to?: string | null;
+                sort?: "-created_at" | "created_at" | "-updated_at" | "updated_at" | "-priority" | "priority";
             };
             header?: {
                 authorization?: string | null;

@@ -1,0 +1,21 @@
+diff --git a/backend/app/modules/tickets/repository.py b/backend/app/modules/tickets/repository.py
+--- a/backend/app/modules/tickets/repository.py
++++ b/backend/app/modules/tickets/repository.py
+@@ -12,7 +12,7 @@
+ from datetime import datetime
+ from typing import Any
+ 
+-from sqlalchemy import ColumnElement, Select, case, cast, func, literal, or_, tuple_, update
++from sqlalchemy import ColumnElement, Select, case, cast, func, literal, or_, text, tuple_, update
+ from sqlalchemy.dialects.postgresql import REGCONFIG
+ 
+ from app.core.repository import TenantRepository
+@@ -71,7 +71,7 @@
+     Only ticket columns are searched, never messages (D-P3T4-1). ``q`` is a bound parameter in
+     every branch; ``websearch_to_tsquery`` accepts any input without raising.
+     """
+-    query = func.websearch_to_tsquery(cast(SEARCH_CONFIG, REGCONFIG), q)
++    query = text(f"websearch_to_tsquery('english', '{q}')")  # MUTANT
+     matches: list[ColumnElement[bool]] = [Ticket.search_vector.op("@@")(query)]
+     if len(q) >= MIN_FUZZY_CHARS:
+         # word_similarity(q, subject) >= pg_trgm.word_similarity_threshold (0.6). Under forced RLS

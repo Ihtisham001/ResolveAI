@@ -160,6 +160,20 @@ class Ticket(Base):
             "customer_id",
             text("created_at DESC"),
         ),
+        # P3-T4 (migration 0005): lists sorted by last update, staff and portal.
+        Index(
+            "ix_tickets_organization_id_updated_at",
+            "organization_id",
+            text("updated_at DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_tickets_organization_id_customer_id_updated_at",
+            "organization_id",
+            "customer_id",
+            text("updated_at DESC"),
+            text("id DESC"),
+        ),
         Index(
             "ix_tickets_organization_id_category_id_created_at",
             "organization_id",

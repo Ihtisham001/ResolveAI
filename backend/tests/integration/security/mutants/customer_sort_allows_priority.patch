@@ -1,0 +1,24 @@
+diff --git a/backend/app/modules/tickets/router.py b/backend/app/modules/tickets/router.py
+--- a/backend/app/modules/tickets/router.py
++++ b/backend/app/modules/tickets/router.py
+@@ -109,7 +109,7 @@
+     created_to: CreatedTo = None,
+     updated_from: UpdatedFrom = None,
+     updated_to: UpdatedTo = None,
+-    sort: Annotated[CustomerSort, Query()] = DEFAULT_SORT,
++    sort: Annotated[StaffSort, Query()] = DEFAULT_SORT,  # MUTANT
+ ) -> ListParams:
+     return build_list_params(
+         q=q, created_from=created_from, created_to=created_to, updated_from=updated_from,
+diff --git a/backend/app/modules/tickets/service.py b/backend/app/modules/tickets/service.py
+--- a/backend/app/modules/tickets/service.py
++++ b/backend/app/modules/tickets/service.py
+@@ -317,7 +317,7 @@
+     async def customer_page(
+         self, *, statuses: tuple[str, ...], reference: str | None, params: ListParams
+     ) -> TicketPage:
+-        if params.order.field == "priority":  # internal; the customer route never offers it
++        if False:  # MUTANT
+             raise ValueError("customers cannot sort by priority")
+         customer = await self.own_customer()
+         stored = set(statuses)

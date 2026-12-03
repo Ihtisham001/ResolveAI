@@ -25,8 +25,8 @@ def write(directory: Path, mutants: object, patches: list[str]) -> Path:
 
 def test_the_real_manifest_is_valid_and_lists_twenty_mutants() -> None:
     mutants = load_manifest()
-    assert len(mutants) == 20
-    assert len({mutant["name"] for mutant in mutants}) == 20
+    assert len(mutants) == 22
+    assert len({mutant["name"] for mutant in mutants}) == 22
 
 
 def test_a_valid_manifest_loads(tmp_path: Path) -> None:

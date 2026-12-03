@@ -2514,7 +2514,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 64,
+                  "maxLength": 256,
                   "type": "string"
                 },
                 {
@@ -2522,6 +2522,118 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Words in the subject or description, a fuzzy subject match, or a reference (2-200 characters)",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words in the subject or description, a fuzzy subject match, or a reference (2-200 characters)",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Created at or after",
+            "in": "query",
+            "name": "created_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Created at or after",
+              "title": "Created From"
+            }
+          },
+          {
+            "description": "Created before",
+            "in": "query",
+            "name": "created_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Created before",
+              "title": "Created To"
+            }
+          },
+          {
+            "description": "Updated at or after",
+            "in": "query",
+            "name": "updated_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Updated at or after",
+              "title": "Updated From"
+            }
+          },
+          {
+            "description": "Updated before",
+            "in": "query",
+            "name": "updated_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Updated before",
+              "title": "Updated To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "-created_at",
+              "enum": [
+                "-created_at",
+                "created_at",
+                "-updated_at",
+                "updated_at"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
@@ -2563,7 +2675,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "My tickets, newest first (US-C3)",
+        "summary": "My tickets: search, date ranges and sorting; newest first by default (US-C3)",
         "tags": [
           "portal"
         ]
@@ -3352,7 +3464,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 64,
+                  "maxLength": 256,
                   "type": "string"
                 },
                 {
@@ -3360,6 +3472,120 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Words in the subject or description, a fuzzy subject match, or a reference (2-200 characters)",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words in the subject or description, a fuzzy subject match, or a reference (2-200 characters)",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Created at or after",
+            "in": "query",
+            "name": "created_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Created at or after",
+              "title": "Created From"
+            }
+          },
+          {
+            "description": "Created before",
+            "in": "query",
+            "name": "created_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Created before",
+              "title": "Created To"
+            }
+          },
+          {
+            "description": "Updated at or after",
+            "in": "query",
+            "name": "updated_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Updated at or after",
+              "title": "Updated From"
+            }
+          },
+          {
+            "description": "Updated before",
+            "in": "query",
+            "name": "updated_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Updated before",
+              "title": "Updated To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "-created_at",
+              "enum": [
+                "-created_at",
+                "created_at",
+                "-updated_at",
+                "updated_at",
+                "-priority",
+                "priority"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
@@ -3401,7 +3627,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "The organisation's tickets, newest first, with exact filters",
+        "summary": "The organisation's tickets: filters, search, date ranges and sorting",
         "tags": [
           "tickets"
         ]
