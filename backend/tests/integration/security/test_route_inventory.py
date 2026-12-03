@@ -93,7 +93,11 @@ def test_declarations_are_complete(route: Route) -> None:
         assert route.resource is not None, "a route with an id in its path needs a Resource"
     assert route.actor in EXPECTED_PERMISSIONS, route.actor
     assert role_may_call(route, route.actor), f"{route.key}: its actor may not call it"
-    if route.method == "GET" and route.resource is not None:
+    if route.binary:
+        # A file download (P3-T5): one resource whose file must contain the declared own ids.
+        assert route.method == "GET" and route.resource is not None
+        assert route.own_ids is not None and not route.no_tenant_data and not route.paginated
+    elif route.method == "GET" and route.resource is not None:
         # The positive control of a single-resource read is the resource's own id.
         assert route.own_ids is None and not route.no_tenant_data
     elif route.method == "GET":

@@ -192,10 +192,10 @@ def insert_for(
             )
         case "attachments":
             return (
-                "INSERT INTO attachments (id, organization_id, ticket_id, storage_key, "
-                "original_filename, content_type, size_bytes, sha256) "
-                "VALUES (%s, %s, %s, %s, 'probe.txt', 'text/plain', 1, %s)",
-                (new, org, rows["tickets"], storage_key(), sha256()),
+                "INSERT INTO attachments (id, organization_id, ticket_id, message_id, "
+                "storage_key, original_filename, content_type, size_bytes, sha256) "
+                "VALUES (%s, %s, %s, %s, %s, 'probe.txt', 'text/plain', 1, %s)",
+                (new, org, rows["tickets"], rows["ticket_messages"], storage_key(), sha256()),
             )
         case "ticket_events":
             return (

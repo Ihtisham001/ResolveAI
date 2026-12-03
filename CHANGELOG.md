@@ -7,6 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Ticket attachments (P3-T5, D-P3T5-1 to D-P3T5-4): ticket creation, customer replies, staff
+  replies and internal notes accept `multipart/form-data` with up to 5 `files` (JSON bodies work
+  as before). PNG, JPEG, PDF and UTF-8 text only; the declared type, extension and file
+  signature must agree; 5 MiB per file, 9 MiB per request, 9.5 MiB per body, enforced while the
+  body streams (below the Next.js proxy's measured 10 MiB). Safe file names (no paths, `..`,
+  control or bidi characters). Storage abstraction with local-disk storage on a Docker volume:
+  random organisation-scoped keys, staging files moved into place atomically, every file removed
+  again if the request fails. Downloads at `/attachments/{id}/download` (staff) and
+  `/portal/attachments/{id}/download` (customers) follow the message's visibility (customers
+  never get internal notes' files) and force a download with no sniffing, scripts, framing or
+  caching. Messages list their attachments. `RESOLVEAI_ATTACHMENTS_ENABLED=false` refuses
+  uploads (`403 attachments-disabled`). Migration 0006: every attachment belongs to a message.
+  New dependency `python-multipart` 0.0.34. Unit, integration and security tests; 3 new mutants
+  (25 in total). No virus scanning yet (residual risk documented in SECURITY_DESIGN.md §3.2).
 - Ticket schema (P3-T2, migration 0003): `ticket_categories`, `ticket_sequences`, `tickets`,
   `ticket_messages`, `attachments`, `ticket_events`, `customer_feedback`, `notifications`, with
   forced RLS, composite foreign keys (cross-organisation references are constraint violations),

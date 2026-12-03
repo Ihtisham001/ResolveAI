@@ -1,0 +1,8 @@
+diff --git a/backend/app/modules/tickets/repository.py b/backend/app/modules/tickets/repository.py
+--- a/backend/app/modules/tickets/repository.py
++++ b/backend/app/modules/tickets/repository.py
+@@ -298,3 +298,3 @@
+         )
+-        if not include_internal:
++        if False:  # MUTANT: not include_internal
+             statement = statement.where(TicketMessage.visibility == "public")

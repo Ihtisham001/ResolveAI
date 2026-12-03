@@ -4,7 +4,8 @@
   exist, and A's resource is unchanged afterwards. A's own admin succeeds (positive control).
 * Every readable route: B's responses never contain any identifier of A, and do contain the
   identifiers of B's own data that the route is declared to return (positive control: the
-  response really carries tenant data, so "no foreign id" is not vacuous).
+  response really carries tenant data, so "no foreign id" is not vacuous). File downloads
+  (``binary`` routes) are checked on the file's text.
 * Routes are called by their declared ``actor`` (the admin, or the customer on portal routes).
 * A's identifiers as pagination cursors are accepted (200, not a validation error) and applied
   (proven with an own cursor first), and still reveal nothing. An ``organization_id`` query
@@ -34,6 +35,11 @@ PAGE = {"limit": "100"}  # larger than any list in the test world: one page is e
 
 def ids(routes: list[Route]) -> list[str]:
     return [f"{route.method} {route.path}" for route in routes]
+
+
+def body_of(route: Route, response: object) -> object:
+    """What the leak checks search: the JSON document, or a file's text (binary routes)."""
+    return response.text if route.binary else response.json()  # type: ignore[attr-defined]
 
 
 @pytest.mark.parametrize("route", BY_ID, ids=ids(BY_ID))
@@ -91,9 +97,11 @@ def test_read_responses_carry_own_data_and_never_another_organisations_ids(
     route: Route, role: str, ctx_a: Ctx, ctx_b: Ctx, world: World
 ) -> None:
     if route.resource is not None:
-        # One resource: its own id is the data the response must carry.
+        # One resource: its own id is the data the response must carry (a file instead carries
+        # what its route declares in own_ids).
         resource_id = route.resource.create(ctx_b)
-        call, own = route.resource.call(resource_id), {resource_id}
+        call = route.resource.call(resource_id)
+        own = route.own_ids(world.b, role) if route.own_ids is not None else {resource_id}
     else:
         call = route.build(ctx_b)
         own = route.own_ids(world.b, role) if route.own_ids is not None else set()
@@ -102,7 +110,7 @@ def test_read_responses_carry_own_data_and_never_another_organisations_ids(
         assert response.status_code == 403, response.text  # covered by the matrix too
         return
     assert response.status_code == 200, response.text
-    body = response.json()
+    body = body_of(route, response)
     assert_no_foreign_ids(body, world.a.known_ids)
     if route.no_tenant_data:
         return
@@ -111,7 +119,7 @@ def test_read_responses_carry_own_data_and_never_another_organisations_ids(
     assert foreign_ids_in(body, own) == own, "the response does not carry B's own data"
     # Symmetric control: the detector does fire on A's own response for the same route.
     call_a = route.resource.call(route.resource.create(ctx_a)) if route.resource else call
-    own_a = ctx_a.client.get(call_a.path, headers=world.a.principals[role].headers).json()
+    own_a = body_of(route, ctx_a.client.get(call_a.path, headers=world.a.principals[role].headers))
     assert foreign_ids_in(own_a, world.a.known_ids)
 
 
@@ -157,7 +165,7 @@ def test_an_organisation_id_query_parameter_changes_nothing(
         params = {**(PAGE if route.paginated else {}), "organization_id": value}
         response = ctx_b.client.get(call.path, params=params, headers=headers)
         assert response.status_code == 200, response.text
-        assert response.json() == baseline.json()
+        assert body_of(route, response) == body_of(route, baseline)
 
 
 @pytest.mark.parametrize(

@@ -89,6 +89,10 @@ class Route:
     # The role whose own call is the positive control in the cross-organisation tests (and who
     # pages through lists). Customer routes are called by customers.
     actor: str = "admin"
+    # The response is a file, not JSON (attachment downloads, P3-T5): leak checks read its text.
+    # Such a route declares ``own_ids`` (what the file itself must contain), because a file does
+    # not carry its own id.
+    binary: bool = False
 
     @property
     def key(self) -> tuple[str, str]:
@@ -223,6 +227,48 @@ READ_OWN = frozenset({"tickets.read.own"})
 READ_ALL = frozenset({"tickets.read.all"})
 UPDATE = frozenset({"tickets.update"})
 SETTINGS = frozenset({"settings.manage"})
+
+
+# P3-T5 attachments ------------------------------------------------------------------------
+
+
+def attachment_content(org: Org) -> bytes:
+    """A harness file names its organisation: the positive control of the download leak check."""
+    return f"Harness attachment of organisation {org.id}\n".encode()
+
+
+def new_attachment(ctx: Ctx) -> uuid.UUID:
+    """A fresh ticket of ctx.org's customer created with one text file; the file's id."""
+    created = ctx.client.post(
+        f"{API}/portal/tickets",
+        data=NEW_TICKET,
+        files=[("files", ("harness.txt", attachment_content(ctx.org), "text/plain"))],
+        headers=ctx.org.customer.headers,
+    )
+    assert created.status_code == 201, created.text
+    ticket_id = uuid.UUID(created.json()["id"])
+    thread = ctx.client.get(
+        f"{API}/portal/tickets/{ticket_id}/messages", headers=ctx.org.customer.headers
+    )
+    assert thread.status_code == 200, thread.text
+    message = thread.json()["items"][0]
+    attachment_id = uuid.UUID(message["attachments"][0]["id"])
+    ctx.org.known_ids |= {ticket_id, uuid.UUID(message["id"]), attachment_id}
+    return attachment_id
+
+
+def attachment_snapshot(ctx: Ctx, attachment_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(
+        f"{API}/attachments/{attachment_id}/download", headers=ctx.org.admin.headers
+    )
+    if response.status_code == 404:
+        return None
+    assert response.status_code == 200, response.text
+    return {"content": response.content, "type": response.headers["content-type"]}
+
+
+def _organisation_id(org: Org, role: str) -> set[uuid.UUID]:
+    return {org.id}
 
 
 def _ticket_ids(org: Org, role: str) -> set[uuid.UUID]:
@@ -444,6 +490,20 @@ ROUTES: tuple[Route, ...] = (
     ),
     Route(
         "GET",
+        f"{API}/portal/attachments/{{attachment_id}}/download",
+        Access.PROTECTED,
+        READ_OWN,
+        resource=Resource(
+            create=new_attachment,
+            call=lambda aid: Call("GET", f"{API}/portal/attachments/{aid}/download"),
+            snapshot=attachment_snapshot,
+        ),
+        own_ids=_organisation_id,
+        binary=True,
+        actor="customer",
+    ),
+    Route(
+        "GET",
         f"{API}/portal/categories",
         Access.PROTECTED,
         frozenset({"tickets.create"}),
@@ -561,6 +621,19 @@ ROUTES: tuple[Route, ...] = (
             snapshot=ticket_snapshot,
         ),
         paginated=True,
+    ),
+    Route(
+        "GET",
+        f"{API}/attachments/{{attachment_id}}/download",
+        Access.PROTECTED,
+        READ_ALL,
+        resource=Resource(
+            create=new_attachment,
+            call=lambda aid: Call("GET", f"{API}/attachments/{aid}/download"),
+            snapshot=attachment_snapshot,
+        ),
+        own_ids=_organisation_id,
+        binary=True,
     ),
     Route(
         "GET",

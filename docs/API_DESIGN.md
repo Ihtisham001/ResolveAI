@@ -59,14 +59,15 @@ use separate routes, each needing one permission set (D-P3T3-1): customer routes
 **Customer portal** (C)
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
-| POST | `/portal/tickets` | `tickets.create` | Create `{subject (5–200), description (20–10,000), category_id?}`. Source is always `portal`; an optional category must be active (`category_source = customer`, D-P3T3-2). The description is also the first public message (D-P3T3-5). |
+| POST | `/portal/tickets` | `tickets.create` | Create `{subject (5–200), description (20–10,000), category_id?}`, as JSON or multipart with `files` (attachments, below). Source is always `portal`; an optional category must be active (`category_source = customer`, D-P3T3-2). The description is also the first public message (D-P3T3-5), and the files belong to it. |
 | GET | `/portal/tickets` | `tickets.read.own` | Own tickets, newest first; `status` (repeatable), `reference`, plus `q`, date ranges and `sort` without priority (below) |
 | GET | `/portal/tickets/{id}` | `tickets.read.own` | Detail with `can_reopen` / `reopen_until`; Escalated is shown as `in_progress` |
-| GET | `/portal/tickets/{id}/messages` | `tickets.read.own` | Public messages only, oldest first |
-| POST | `/portal/tickets/{id}/messages` | `tickets.read.own` | Reply `{body}`; Pending → In Progress; 409 on Resolved (reopen instead) or Closed |
+| GET | `/portal/tickets/{id}/messages` | `tickets.read.own` | Public messages only, oldest first, each with its `attachments` |
+| POST | `/portal/tickets/{id}/messages` | `tickets.read.own` | Reply `{body}` (JSON, or multipart with `files`); Pending → In Progress; 409 on Resolved (reopen instead) or Closed |
 | POST | `/portal/tickets/{id}/reopen` | `tickets.read.own` | `{message}`; Resolved → Open within the window (org setting `reopen_window_days`, default 7), else 409 |
 | POST | `/portal/tickets/{id}/close` | `tickets.read.own` | Resolved → Closed (customer confirms) |
 | GET | `/portal/categories` | `tickets.create` | Active categories for the create form |
+| GET | `/portal/attachments/{id}/download` | `tickets.read.own` | A file of a **public** message on one of the caller's own tickets (anything else: 404) |
 
 **Staff** (Ag, Ad). Changes need `If-Match: "<version>"` from the ticket's `ETag` (D-P3T3-3).
 | Method | Path | Permission | Purpose |
@@ -77,9 +78,10 @@ use separate routes, each needing one permission set (D-P3T3-1): customer routes
 | POST | `/tickets/{id}/status` | `tickets.update` | `{status: in_progress \| pending \| resolved \| closed, reason?}`; transition validated |
 | POST | `/tickets/{id}/assign` | `tickets.assign.self` | `{assignee_id: id \| "me" \| null}`; anyone other than yourself needs `tickets.assign.any` |
 | POST | `/tickets/{id}/escalate` | `tickets.escalate` | `{reason}`; notifies active admins |
-| GET | `/tickets/{id}/messages` | `tickets.read.all` | Thread with internal notes, oldest first |
-| POST | `/tickets/{id}/messages` | `tickets.update` | `{body, visibility}`; `internal` needs `messages.internal`; the first public reply sets `first_response_at` |
+| GET | `/tickets/{id}/messages` | `tickets.read.all` | Thread with internal notes, oldest first, each with its `attachments` |
+| POST | `/tickets/{id}/messages` | `tickets.update` | `{body, visibility}` (JSON, or multipart with `files`); `internal` needs `messages.internal`; the first public reply sets `first_response_at` |
 | GET | `/tickets/{id}/events` | `tickets.read.all` | History timeline, oldest first |
+| GET | `/attachments/{id}/download` | `tickets.read.all` | Any file of the organisation; an internal note's file also needs `messages.internal` (else 404) |
 | GET | `/ticket-categories` | `tickets.read.all` | All categories, including inactive ones |
 | POST | `/ticket-categories` | `settings.manage` | `{key, name}`; a duplicate key is 409 |
 | PATCH | `/ticket-categories/{id}` | `settings.manage` | `{name?, is_active?}`; keys never change |
@@ -105,11 +107,44 @@ names its sort; a token used with another sort, a tampered or malformed token is
 `sort=updated_at`, a ticket changed while a client is paging can move to a later page; the
 `created_at` and `priority` orders do not shift that way unless the priority changes.
 
+**Attachments** (P3-T5, D-P3T5-1 to D-P3T5-4, approved 2026-12-04). Files come only with a
+message: ticket creation (the first message), a customer reply, a staff reply or an internal
+note. There is no separate upload endpoint, and every attachment belongs to a message (database
+constraint, migration 0006). Whoever may see the message may download its files, and nobody else.
+
+* **Request:** the three routes above accept `application/json` exactly as before, or
+  `multipart/form-data` with the same fields as form fields plus up to five `files` parts. Any
+  other body type is `415`. A multipart body without its closing boundary is `400`.
+* **Accepted files:** PNG, JPEG, PDF and UTF-8 plain text. The part's `Content-Type`, the file
+  name's extension (`.png`, `.jpg`/`.jpeg`, `.pdf`, `.txt`) and the file's signature (first
+  bytes) must agree; text must be valid UTF-8 without NUL bytes. File names are kept as given
+  (NFC, trimmed, at most 255 characters) and rejected, never rewritten, when they hold a path,
+  `..`, a leading dot, control or bidirectional-formatting characters, or any of `/ \ : * ? " < > |`.
+  A rejected file is `422` with `loc` `["body", "files", <index>]`.
+* **Limits:** each file 1 byte to 5 MiB; at most 5 files and 9 MiB of files per request; the whole
+  body at most 9.5 MiB. Size violations are `413 content-too-large` and stop the request while it
+  streams (a declared `Content-Length` over 9.5 MiB is refused before reading). The web app's
+  Next.js proxy forwards at most 10 MiB and silently cuts longer bodies (measured 2026-12-04), so
+  the API's limits stay below it.
+* **All or nothing:** a rejected file, a validation error, a refused change (404, 409) or a
+  storage or database failure creates nothing: no ticket, no message, no row, no stored file.
+* **Responses:** messages carry `attachments: [{id, filename, content_type, size_bytes,
+  created_at}]`.
+* **Download** (`GET /attachments/{id}/download`, `GET /portal/attachments/{id}/download`): the
+  file with `Content-Disposition: attachment` (ASCII `filename` plus RFC 8187 `filename*`),
+  `Content-Type` from the allow-list (`text/plain; charset=utf-8` for text),
+  `X-Content-Type-Options: nosniff`,
+  `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox`,
+  `X-Frame-Options: DENY`, `Cache-Control: private, no-store`,
+  `Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`. A file missing
+  from storage is a `404`.
+* **Turned off** (`RESOLVEAI_ATTACHMENTS_ENABLED=false`, the hosted demo, D-07): a request with a
+  file is `403 attachments-disabled` and creates nothing; requests without files and downloads of
+  stored files work as usual.
+
 **Planned:**
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| POST | `/tickets/{id}/attachments` | C · Ag · Ad | Multipart upload *(P3-T5; creating a ticket with attachments in one request, D-3.1)* |
-| GET | `/attachments/{id}/download` | owner-scoped | Streams the file with `Content-Disposition: attachment` *(P3-T5)* |
 | POST | `/tickets/{id}/feedback` | C | Rating once *(P3-T6)* |
 | POST | `/portal/tickets` on behalf of a customer | Ag, Ad | ENH |
 
@@ -206,11 +241,23 @@ heading below. Every error body includes `request_id`, which is also sent in the
 
 ### bad-request
 Generic client error (400); for example a list `cursor` that is malformed, tampered with, or made
-for another `sort`.
+for another `sort`, or a multipart body that is malformed or incomplete (no closing boundary).
 
 ### validation-error
 Request body, query or path failed validation (422). `errors[]` lists `loc`, `msg`, `type` for each
-problem. Rejected input values are never echoed back.
+problem. Rejected input values are never echoed back. A rejected attachment has `loc`
+`["body", "files", <index>]` (or `["body", "files"]` for more than five files).
+
+### content-too-large
+An attachment over 5 MiB, more than 9 MiB of attachments, or a request body over 9.5 MiB (413).
+For a file, `errors[]` says which one.
+
+### unsupported-media-type
+A ticket, reply or message body that is neither JSON nor `multipart/form-data` (415).
+
+### attachments-disabled
+The server does not accept attachments (`RESOLVEAI_ATTACHMENTS_ENABLED=false`, 403). Send the
+request without files; nothing was created.
 
 ### invalid-credentials
 Login failed (401). One message for every cause (unknown organisation or email, wrong password,
@@ -236,7 +283,7 @@ Rate limit or login throttle reached (429). `Retry-After` gives the seconds to w
 
 ### service-unavailable
 A required backend service is not configured (503), e.g. authentication without a database or JWT
-secret.
+secret, or attachment storage.
 
 ### not-found
 The resource does not exist **or is not visible to the caller** (404). Resources belonging to another

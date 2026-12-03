@@ -28,6 +28,48 @@
         "title": "Assignment",
         "type": "object"
       },
+      "AttachmentOut": {
+        "description": "A file attached to a message (P3-T5). Download it from\n``/attachments/{id}/download`` (staff) or ``/portal/attachments/{id}/download``.",
+        "properties": {
+          "content_type": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "application/pdf",
+              "text/plain"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "created_at"
+        ],
+        "title": "AttachmentOut",
+        "type": "object"
+      },
       "CategoryCreate": {
         "additionalProperties": false,
         "properties": {
@@ -137,6 +179,13 @@
       "CustomerMessage": {
         "description": "Public messages only; staff authors are shown by name.",
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
           "author_name": {
             "anyOf": [
               {
@@ -183,6 +232,7 @@
           "author_type",
           "author_name",
           "body",
+          "attachments",
           "created_at"
         ],
         "title": "CustomerMessage",
@@ -261,22 +311,6 @@
           "full_name"
         ],
         "title": "CustomerRegistrationRequest",
-        "type": "object"
-      },
-      "CustomerReply": {
-        "additionalProperties": false,
-        "properties": {
-          "body": {
-            "maxLength": 10000,
-            "minLength": 1,
-            "title": "Body",
-            "type": "string"
-          }
-        },
-        "required": [
-          "body"
-        ],
-        "title": "CustomerReply",
         "type": "object"
       },
       "CustomerTicket": {
@@ -1162,6 +1196,13 @@
       },
       "StaffMessage": {
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
           "author": {
             "anyOf": [
               {
@@ -1216,34 +1257,10 @@
           "author",
           "visibility",
           "body",
+          "attachments",
           "created_at"
         ],
         "title": "StaffMessage",
-        "type": "object"
-      },
-      "StaffMessageCreate": {
-        "additionalProperties": false,
-        "properties": {
-          "body": {
-            "maxLength": 10000,
-            "minLength": 1,
-            "title": "Body",
-            "type": "string"
-          },
-          "visibility": {
-            "default": "public",
-            "enum": [
-              "public",
-              "internal"
-            ],
-            "title": "Visibility",
-            "type": "string"
-          }
-        },
-        "required": [
-          "body"
-        ],
-        "title": "StaffMessageCreate",
         "type": "object"
       },
       "StaffTicket": {
@@ -1553,41 +1570,6 @@
           "status"
         ],
         "title": "StatusChange",
-        "type": "object"
-      },
-      "TicketCreate": {
-        "additionalProperties": false,
-        "properties": {
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "description": {
-            "maxLength": 10000,
-            "minLength": 20,
-            "title": "Description",
-            "type": "string"
-          },
-          "subject": {
-            "maxLength": 200,
-            "minLength": 5,
-            "title": "Subject",
-            "type": "string"
-          }
-        },
-        "required": [
-          "subject",
-          "description"
-        ],
-        "title": "TicketCreate",
         "type": "object"
       },
       "TicketEventOut": {
@@ -1904,6 +1886,84 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/attachments/{attachment_id}/download": {
+      "get": {
+        "operationId": "download_attachment_api_v1_attachments__attachment_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file, as an attachment download"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download an attachment (internal notes' files need messages.internal)",
+        "tags": [
+          "tickets"
+        ]
+      }
+    },
     "/api/v1/auth/invitations/accept": {
       "post": {
         "operationId": "accept_invitation_api_v1_auth_invitations_accept_post",
@@ -2395,6 +2455,84 @@
         ]
       }
     },
+    "/api/v1/portal/attachments/{attachment_id}/download": {
+      "get": {
+        "operationId": "download_my_attachment_api_v1_portal_attachments__attachment_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file, as an attachment download"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a file of a public message on one of my tickets",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
     "/api/v1/portal/categories": {
       "get": {
         "operationId": "list_portal_categories_api_v1_portal_categories_get",
@@ -2704,7 +2842,85 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TicketCreate"
+                "additionalProperties": false,
+                "properties": {
+                  "category_id": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Category Id"
+                  },
+                  "description": {
+                    "maxLength": 10000,
+                    "minLength": 20,
+                    "title": "Description",
+                    "type": "string"
+                  },
+                  "subject": {
+                    "maxLength": 200,
+                    "minLength": 5,
+                    "title": "Subject",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "subject",
+                  "description"
+                ],
+                "title": "TicketCreate",
+                "type": "object"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "category_id": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Category Id"
+                  },
+                  "description": {
+                    "maxLength": 10000,
+                    "minLength": 20,
+                    "title": "Description",
+                    "type": "string"
+                  },
+                  "files": {
+                    "description": "PNG, JPEG, PDF or UTF-8 .txt files: up to 5, each 1 byte to 5 MiB, 9 MiB together; the whole request at most 9.5 MiB.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 5,
+                    "type": "array"
+                  },
+                  "subject": {
+                    "maxLength": 200,
+                    "minLength": 5,
+                    "title": "Subject",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "subject",
+                  "description"
+                ],
+                "title": "TicketCreateWithFiles",
+                "type": "object"
               }
             }
           },
@@ -2732,7 +2948,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Create a ticket (FR-2.1, US-C2)",
+        "summary": "Create a ticket, optionally with attachments (FR-2.1, FR-2.7, US-C2)",
         "tags": [
           "portal"
         ]
@@ -2977,7 +3193,47 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomerReply"
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "maxLength": 10000,
+                    "minLength": 1,
+                    "title": "Body",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "title": "CustomerReply",
+                "type": "object"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "maxLength": 10000,
+                    "minLength": 1,
+                    "title": "Body",
+                    "type": "string"
+                  },
+                  "files": {
+                    "description": "PNG, JPEG, PDF or UTF-8 .txt files: up to 5, each 1 byte to 5 MiB, 9 MiB together; the whole request at most 9.5 MiB.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 5,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "title": "CustomerReplyWithFiles",
+                "type": "object"
               }
             }
           },
@@ -3005,7 +3261,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Reply to my ticket (US-C4)",
+        "summary": "Reply to my ticket, optionally with attachments (US-C4)",
         "tags": [
           "portal"
         ]
@@ -4157,7 +4413,65 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StaffMessageCreate"
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "maxLength": 10000,
+                    "minLength": 1,
+                    "title": "Body",
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "default": "public",
+                    "enum": [
+                      "public",
+                      "internal"
+                    ],
+                    "title": "Visibility",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "title": "StaffMessageCreate",
+                "type": "object"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "maxLength": 10000,
+                    "minLength": 1,
+                    "title": "Body",
+                    "type": "string"
+                  },
+                  "files": {
+                    "description": "PNG, JPEG, PDF or UTF-8 .txt files: up to 5, each 1 byte to 5 MiB, 9 MiB together; the whole request at most 9.5 MiB.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 5,
+                    "type": "array"
+                  },
+                  "visibility": {
+                    "default": "public",
+                    "enum": [
+                      "public",
+                      "internal"
+                    ],
+                    "title": "Visibility",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "title": "StaffMessageCreateWithFiles",
+                "type": "object"
               }
             }
           },
@@ -4185,7 +4499,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Public reply, or internal note (needs messages.internal)",
+        "summary": "Public reply or internal note (needs messages.internal), optionally with attachments",
         "tags": [
           "tickets"
         ]

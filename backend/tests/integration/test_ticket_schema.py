@@ -206,6 +206,7 @@ def test_messages_are_immutable_for_the_app(
 
 CHECK = "23514"
 UNIQUE = "23505"
+NOT_NULL = "23502"
 FOREIGN_KEY = "23503"
 
 TICKET_INSERT = (
@@ -326,10 +327,11 @@ def first_customer(urls: StackUrls, org: Org) -> uuid.UUID:
 
 def bad_rows(a: Org, rows: dict[str, uuid.UUID]) -> list[tuple[str, str, tuple[object, ...]]]:
     """(id, statement, params) that a check or unique constraint must reject."""
-    ticket = rows["tickets"]
+    ticket, message = rows["tickets"], rows["ticket_messages"]
     attachment = (
-        "INSERT INTO attachments (id, organization_id, ticket_id, storage_key, original_filename, "
-        "content_type, size_bytes, sha256) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+        "INSERT INTO attachments (id, organization_id, ticket_id, message_id, storage_key, "
+        "original_filename, content_type, size_bytes, sha256) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
     )
     return [
         ("customer-internal-note",
@@ -343,17 +345,23 @@ def bad_rows(a: Org, rows: dict[str, uuid.UUID]) -> list[tuple[str, str, tuple[o
          "INSERT INTO ticket_messages (id, organization_id, ticket_id, author_type, body) "
          "VALUES (%s, %s, %s, 'system', ' ')", (uuid7(), a.id, ticket)),
         ("attachment-type", attachment,
-         (uuid7(), a.id, ticket, storage_key(), "x.exe", "application/x-msdownload", 10,
+         (uuid7(), a.id, ticket, message, storage_key(), "x.exe", "application/x-msdownload", 10,
           sha256())),
         ("attachment-too-large", attachment,
-         (uuid7(), a.id, ticket, storage_key(), "x.pdf", "application/pdf", 5 * 1024 * 1024 + 1,
-          sha256())),
+         (uuid7(), a.id, ticket, message, storage_key(), "x.pdf", "application/pdf",
+          5 * 1024 * 1024 + 1, sha256())),
         ("attachment-empty", attachment,
-         (uuid7(), a.id, ticket, storage_key(), "x.txt", "text/plain", 0, sha256())),
+         (uuid7(), a.id, ticket, message, storage_key(), "x.txt", "text/plain", 0, sha256())),
         ("attachment-sha256", attachment,
-         (uuid7(), a.id, ticket, storage_key(), "x.txt", "text/plain", 1, b"short")),
+         (uuid7(), a.id, ticket, message, storage_key(), "x.txt", "text/plain", 1, b"short")),
         ("attachment-storage-key", attachment,
-         (uuid7(), a.id, ticket, "../../etc/passwd", "x.txt", "text/plain", 1, sha256())),
+         (uuid7(), a.id, ticket, message, "../../etc/passwd", "x.txt", "text/plain", 1, sha256())),
+        # Migration 0006 (P3-T5): every attachment belongs to a message.
+        ("attachment-without-message",
+         "INSERT INTO attachments (id, organization_id, ticket_id, storage_key, "
+         "original_filename, content_type, size_bytes, sha256) "
+         "VALUES (%s, %s, %s, %s, 'x.txt', 'text/plain', 1, %s)",
+         (uuid7(), a.id, ticket, storage_key(), sha256())),
         ("event-user-without-id",
          "INSERT INTO ticket_events (id, organization_id, ticket_id, actor_type, event_type) "
          "VALUES (%s, %s, %s, 'user', 'created')", (uuid7(), a.id, ticket)),
@@ -395,6 +403,7 @@ def bad_rows(a: Org, rows: dict[str, uuid.UUID]) -> list[tuple[str, str, tuple[o
 BAD_ROW_IDS = [
     "customer-internal-note", "message-author-type", "message-empty-body", "attachment-type",
     "attachment-too-large", "attachment-empty", "attachment-sha256", "attachment-storage-key",
+    "attachment-without-message",
     "event-user-without-id", "event-value-not-object", "event-type-format", "feedback-rating-low",
     "feedback-rating-high", "feedback-second-rating", "notification-type", "notification-payload",
     "category-key", "category-duplicate-key", "sequence-prefix", "sequence-zero",
@@ -409,7 +418,7 @@ def test_checks_reject_invalid_rows_in_every_ticket_table(
     cases = {name: (sql, params) for name, sql, params in bad_rows(a, rows)}
     assert set(cases) == set(BAD_ROW_IDS)
     sql, params = cases[case]
-    assert sqlstate_of(urls, a.id, sql, params) in (CHECK, UNIQUE)
+    assert sqlstate_of(urls, a.id, sql, params) in (CHECK, UNIQUE, NOT_NULL)
 
 
 # ------------------------------------------------------------- cross-organisation references

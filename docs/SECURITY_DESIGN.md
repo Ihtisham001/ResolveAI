@@ -11,7 +11,7 @@
 | Internal notes | Leak to customers | Separate customer response schemas; query filter `visibility='public'` for customer principals; tests |
 | Accounts | Credential stuffing / brute force | Argon2id, rate limiting per IP + per account, temporary lockout, generic errors |
 | Sessions | Token theft / replay | 15-min access JWT held in memory; refresh token httpOnly+Secure+SameSite cookie, hashed in DB, rotation with reuse detection |
-| Uploads | Malware / XSS via files / path traversal | Allow-list, magic-byte sniffing, size limits, random storage keys, served as attachment with `X-Content-Type-Options: nosniff`, never from the app origin as HTML |
+| Uploads | Malware / XSS via files / path traversal | Allow-list, magic-byte sniffing, size limits, random storage keys, served as attachment with `X-Content-Type-Options: nosniff`, never from the app origin as HTML (implemented in P3-T5: §3.2; no virus scanning yet) |
 | AI features | Prompt injection via ticket text / KB; cross-tenant retrieval; data exfiltration to 3rd-party LLM | Retrieval filtered by org at SQL level; LLM has no tools and no write actions; output is a draft requiring human approval; external LLM providers off by default |
 | Imports | CSV/formula injection, huge files, malformed encodings | Size/row limits, streaming parse, encoding detection, values starting with `= + - @` escaped on export |
 | Secrets | Leakage via repo/logs | `.env` git-ignored, `.env.example` only, gitleaks in CI, log scrubbing |
@@ -344,6 +344,63 @@ D-P3T3-1 to D-P3T3-6 (approved 2026-12-03).
 - **Mutation tests:** `ticket_customer_scope_dropped`, `internal_notes_shown_to_customers`,
   `ticket_version_check_skipped` and `ticket_assign_any_not_checked`, detected by
   `security/test_ticket_access.py`.
+
+### 3.2 Implementation notes (P3-T5: attachments)
+
+Code: `backend/app/core/storage.py`, `backend/app/modules/tickets/attachments.py` (rules),
+`uploads.py` (streaming multipart, cleanup) and the ticket router (downloads). Decisions
+D-P3T5-1 to D-P3T5-4 (approved 2026-12-04). The API rules are in API_DESIGN.md §2
+"Attachments".
+
+- **Who may download.** A file belongs to one message (database constraint, migration 0006) and
+  follows that message's visibility: the portal route returns only files of **public** messages
+  on the caller's **own** tickets, the staff route needs `tickets.read.all`, and an internal
+  note's file needs `messages.internal`, like the note. Anything else is a 404 identical to a
+  missing file. Both routes go through the harness's role matrix and cross-organisation checks.
+- **What is accepted.** PNG, JPEG, PDF and UTF-8 text only. The declared type, the extension and
+  the file's signature must agree, so an executable, a script or an HTML page cannot arrive
+  under an image or text label; text must be valid UTF-8 without NUL bytes and must not start
+  with a binary signature. File names with paths, `..`, control or bidirectional-formatting
+  characters are rejected (not rewritten). Storage never uses the name.
+- **Limits while streaming.** 5 MiB per file, 5 files and 9 MiB per request, 9.5 MiB per body,
+  enforced on each chunk as it arrives (a declared length over the limit is refused before
+  reading). Text fields are capped at 64 KiB and parts at 16. A body without its closing
+  boundary is refused: the Next.js proxy silently truncates bodies over 10 MiB, and a truncated
+  body must not be taken for a complete one.
+- **Storage.** Local disk under `RESOLVEAI_ATTACHMENTS_DIR` (a Docker volume, owned by the
+  unprivileged `app` user, mode 0700; files 0600), never under a directory any web server serves.
+  Keys are `<organisation uuid>/<48 random hex characters>`: nothing from the client, so no path
+  traversal. Files are written to a staging file and moved into place atomically. Storage
+  refuses to open or delete a key of another organisation than the caller's, so even a wrong
+  database row cannot hand out another organisation's file.
+- **No orphans on failure.** Files are moved into place only after the database rows are
+  written and immediately before the commit; if the move or the commit fails, every file moved
+  so far is deleted, and every staging file is removed when the request ends. A process crash
+  between the move and the commit can leave a file without a row (never a row without a file);
+  an orphan sweep is a follow-up (DATABASE_DESIGN.md §3.2).
+- **Downloads are never rendered.** `Content-Disposition: attachment`, the allow-listed type,
+  `nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox`,
+  `X-Frame-Options: DENY`, `Cache-Control: private, no-store`,
+  `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: no-referrer`. A file whose size
+  on disk differs from its row is not served.
+- **Turned off on the hosted demo** (`RESOLVEAI_ATTACHMENTS_ENABLED=false`, D-07): requests with
+  files are refused (`403 attachments-disabled`) before any byte of a file is read.
+- **Residual risk: no virus scanning (D-P3T5-4).** ClamAV is deferred (it needs about 1 GB of RAM
+  or more, and the budget is ₹0). A file of an accepted type can still carry malicious content,
+  for example a PDF exploiting a reader vulnerability. Mitigations: only four formats; the
+  signature, extension and declared type must agree; downloads are forced, never rendered or
+  sniffed, and cannot run scripts in the app's origin; files are visible only inside their
+  organisation and to the message's audience. Staff should open customer files with up-to-date
+  viewers. Revisit before any deployment with real customers.
+- **No new CSRF surface.** A cross-site HTML form can post `multipart/form-data` without a
+  preflight, but these routes authenticate only with the `Authorization: Bearer` header, which
+  such a form cannot send (§2 "CSRF").
+- **Not checked / not yet done:** the full internal structure of images and PDFs (only the
+  signature); a file's hash on download (the size is checked); a per-user upload rate limit
+  (uploads need an authenticated account and are bounded per request); removing files left by a
+  process crash (staging files, or stored files whose commit never happened).
+- **Mutation tests:** `attachment_customer_scope_dropped`, `attachment_internal_files_to_customers`
+  and `attachment_storage_ignores_organisation`, detected by `security/test_attachment_access.py`.
 
 ## 4. Multi-tenancy enforcement
 

@@ -34,7 +34,7 @@ DoD: auth unit tests, API tests, RLS tests, cross-tenant tests, Playwright login
 - P3-T2 Schema: categories (+ defaults seeding), ticket_sequences, tickets, messages, events, attachments, feedback, notifications.
 - ✅ P3-T3 Ticket service and API: creation (reference generation), status state machine, events, optimistic locking (`If-Match`), customer portal and staff routes, assignment, escalation, replies and internal notes, notification records, category management, cursor pagination with exact filters.
 - ✅ P3-T4 Ticket list search (full text over subject and description, fuzzy subject, exact reference), date ranges, sort allowlists with validated cursors (the default order keeps the P3-T3 cursor), `updated_at` indexes (migration 0005) and query plans measured at 50,000 tickets.
-- P3-T5 Attachments with storage abstraction + validation.
+- ✅ P3-T5 Attachments on ticket creation, replies and internal notes (JSON or multipart, up to 5 files of PNG/JPEG/PDF/UTF-8 text, 5 MiB each, 9 MiB per request, validated while streaming by signature, extension and declared type), storage abstraction with local-disk storage (random organisation-scoped keys, atomic moves, cleanup on failure), downloads with the message's visibility and forced-download headers, `RESOLVEAI_ATTACHMENTS_ENABLED`, migration 0006 (every attachment belongs to a message), 3 new mutants. No virus scanning yet (D-P3T5-4).
 - P3-T6 Customer portal pages (list, new, detail, reply, reopen, rating).
 DoD: state-machine unit tests (all valid/invalid transitions), concurrency test for reference generation, attachment validation tests, "customer never sees internal notes" test, E2E create-and-track.
 

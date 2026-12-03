@@ -30,6 +30,10 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 RUN uv sync --frozen
 
+# Attachment storage (P3-T5): owned by the runtime user, outside /app and outside anything a web
+# server serves. Compose mounts a named volume here, which takes this ownership on first use.
+RUN mkdir -p /data/attachments && chown app:app /data/attachments && chmod 700 /data/attachments
+
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

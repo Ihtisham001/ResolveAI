@@ -20,7 +20,7 @@
 | R-13 | **Analytics wrong but plausible-looking.** | M | H | Written metric definitions; fixture-based exact-value tests; tooltips with definitions. |
 | R-14 | **Anomaly detector false alarms** on small orgs/low counts. | H | M | Minimum absolute thresholds; seasonality handling; evaluation on injected anomalies; dismiss feedback. |
 | R-15 | **Pickle/joblib artifact security.** | L | H | Only load registry artifacts with checksum verification; never user uploads. |
-| R-16 | **Attachments on ephemeral hosting** disappear on restart. | H | L | Disable/limit uploads in `lite`; S3-compatible optional; documented. |
+| R-16 | **Attachments on ephemeral hosting** disappear on restart. | H | L | Disable uploads in `lite` with `RESOLVEAI_ATTACHMENTS_ENABLED=false` (P3-T5); S3-compatible optional; a missing file is a 404, never a broken download; documented. |
 | R-17 | **Upstash command quota** exhausted by idle worker polling. | M | M | Don't run a Redis worker in `lite`; inline jobs. |
 | R-18 | **Neon 1 GB cap** reached → writes fail. | M | M | Demo data cap + nightly reseed + storage in readiness check. |
 | R-19 | **Vercel Hobby non-commercial clause.** | L | L | Portfolio use only; stated in README. |
