@@ -1,0 +1,91 @@
+/**
+ * Ticket workspace API calls (P4-T2). Like the portal's and the inbox's, every call goes through
+ * an `ApiFetch` from the caller. Changes send the version the page last saw as `If-Match`; a
+ * stale one is answered with 409 (shown as a conflict, never retried silently).
+ */
+
+import type { ApiFetch } from "@/lib/api/client";
+import type {
+  StaffMessage,
+  StaffStatusTarget,
+  StaffTicket,
+  TicketEvent,
+  TicketPriority,
+} from "@/lib/api/types";
+import { isUuid } from "@/lib/inbox/query";
+
+const PAGE_SIZE = 100; // the API's maximum
+const MAX_PAGES = 50; // 5,000 entries: far beyond any real ticket
+
+function ticketPath(ticketId: string, suffix = ""): string {
+  if (!isUuid(ticketId)) throw new TypeError("not a ticket id");
+  return `/tickets/${ticketId}${suffix}`;
+}
+
+function ifMatch(version: number): Record<string, string> {
+  return { "If-Match": `"${version}"` };
+}
+
+/** Every page of a list, oldest first (follows the cursor to the end). */
+async function allPages<T>(api: ApiFetch, path: string): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
+    if (cursor) params.set("cursor", cursor);
+    const body: { items: T[]; next_cursor: string | null } = await api(
+      `${path}?${params.toString()}`,
+    );
+    items.push(...body.items);
+    cursor = body.next_cursor;
+    if (!cursor) break;
+  }
+  return items;
+}
+
+export interface TicketChanges {
+  priority?: TicketPriority;
+  /** A category id, or null to clear it. */
+  category_id?: string | null;
+}
+
+export const workspaceApi = {
+  getTicket: (api: ApiFetch, ticketId: string) => api<StaffTicket>(ticketPath(ticketId)),
+
+  listMessages: (api: ApiFetch, ticketId: string) =>
+    allPages<StaffMessage>(api, ticketPath(ticketId, "/messages")),
+
+  listEvents: (api: ApiFetch, ticketId: string) =>
+    allPages<TicketEvent>(api, ticketPath(ticketId, "/events")),
+
+  changeStatus: (api: ApiFetch, ticket: StaffTicket, status: StaffStatusTarget) =>
+    api<StaffTicket>(ticketPath(ticket.id, "/status"), {
+      method: "POST",
+      body: { status },
+      headers: ifMatch(ticket.version),
+    }),
+
+  update: (api: ApiFetch, ticket: StaffTicket, changes: TicketChanges) =>
+    api<StaffTicket>(ticketPath(ticket.id), {
+      method: "PATCH",
+      body: changes,
+      headers: ifMatch(ticket.version),
+    }),
+
+  /** "me" takes the ticket, null releases it (D-P4T2-3: no picker for others yet). */
+  assign: (api: ApiFetch, ticket: StaffTicket, assignee: "me" | null) =>
+    api<StaffTicket>(ticketPath(ticket.id, "/assign"), {
+      method: "POST",
+      body: { assignee_id: assignee },
+      headers: ifMatch(ticket.version),
+    }),
+
+  /** A public reply or an internal note, with optional files (multipart). */
+  addMessage: (api: ApiFetch, ticketId: string, form: FormData) =>
+    api<StaffMessage>(ticketPath(ticketId, "/messages"), { method: "POST", body: form }),
+
+  downloadAttachment(api: ApiFetch, attachmentId: string): Promise<Blob> {
+    if (!isUuid(attachmentId)) throw new TypeError("not an attachment id");
+    return api<Blob>(`/attachments/${attachmentId}/download`, { responseType: "blob" });
+  },
+};

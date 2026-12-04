@@ -1430,6 +1430,20 @@
             "title": "Id",
             "type": "string"
           },
+          "next_statuses": {
+            "description": "The statuses POST /tickets/{id}/status accepts from the current one (P4-T2)",
+            "items": {
+              "enum": [
+                "in_progress",
+                "pending",
+                "resolved",
+                "closed"
+              ],
+              "type": "string"
+            },
+            "title": "Next Statuses",
+            "type": "array"
+          },
           "priority": {
             "enum": [
               "low",
@@ -1515,7 +1529,8 @@
           "first_response_at",
           "first_resolved_at",
           "resolved_at",
-          "closed_at"
+          "closed_at",
+          "next_statuses"
         ],
         "title": "StaffTicket",
         "type": "object"

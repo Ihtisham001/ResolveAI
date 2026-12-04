@@ -81,6 +81,25 @@ def test_who_may_do_what_per_status(status: str) -> None:
     assert sm.staff_may_reply_publicly(status) is (status != "closed")
 
 
+# What the workspace offers per status (P4-T2): every staff-route edge, nothing else.
+NEXT_STATUSES = {
+    "open": ["in_progress"],
+    "in_progress": ["pending", "resolved"],
+    "pending": ["in_progress", "resolved"],
+    "escalated": ["in_progress", "resolved"],
+    "resolved": ["closed"],
+    "closed": [],
+}
+
+
+@pytest.mark.parametrize("status", TICKET_STATUSES)
+def test_next_statuses_are_exactly_the_staff_status_routes_edges(status: str) -> None:
+    assert sm.staff_next_statuses(status) == NEXT_STATUSES[status]
+    assert set(sm.staff_next_statuses(status)) == {
+        target for target in TICKET_STATUSES if sm.staff_may_set(status, target)
+    }
+
+
 def test_closed_is_final_and_unknown_statuses_go_nowhere() -> None:
     assert not any(sm.can_transition("closed", target) for target in TICKET_STATUSES)
     assert not sm.can_transition("bogus", "open")

@@ -43,3 +43,11 @@ export type StaffSort = NonNullable<
 export type CategoryOut = Schemas["CategoryOut"];
 export type UserOut = Schemas["UserOut"];
 export type UserPage = Schemas["Page_UserOut_"];
+
+// Staff app (P4-T2 ticket workspace).
+export type StaffTicket = Schemas["StaffTicket"];
+export type StaffStatusTarget = StaffTicket["next_statuses"][number];
+export type StaffMessage = Schemas["StaffMessage"];
+export type StaffMessagePage = Schemas["Page_StaffMessage_"];
+export type TicketEvent = Schemas["TicketEventOut"];
+export type TicketEventPage = Schemas["Page_TicketEventOut_"];

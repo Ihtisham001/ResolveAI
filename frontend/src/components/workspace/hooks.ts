@@ -1,0 +1,116 @@
+"use client";
+
+/** TanStack Query hooks of the ticket workspace (P4-T2). */
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useApi } from "@/components/data/query-provider";
+import { inboxKeys } from "@/components/inbox/hooks";
+import { saveBlob } from "@/components/portal/hooks";
+import type { StaffStatusTarget, StaffTicket } from "@/lib/api/types";
+import { multipartBody } from "@/lib/portal/api";
+import { type TicketChanges, workspaceApi } from "@/lib/workspace/api";
+import { isConflict } from "@/lib/workspace/format";
+
+export const workspaceKeys = {
+  ticket: (id: string) => [...inboxKeys.all, "ticket", id] as const,
+  messages: (id: string) => [...inboxKeys.all, "ticket", id, "messages"] as const,
+  events: (id: string) => [...inboxKeys.all, "ticket", id, "events"] as const,
+};
+
+export function useStaffTicket(ticketId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: workspaceKeys.ticket(ticketId),
+    queryFn: () => workspaceApi.getTicket(api, ticketId),
+  });
+}
+
+export function useStaffMessages(ticketId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: workspaceKeys.messages(ticketId),
+    queryFn: () => workspaceApi.listMessages(api, ticketId),
+  });
+}
+
+export function useTicketEvents(ticketId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: workspaceKeys.events(ticketId),
+    queryFn: () => workspaceApi.listEvents(api, ticketId),
+  });
+}
+
+/**
+ * After a change: show the ticket the server returned, refresh its history and the inbox lists.
+ * After a refusal (409): reload the ticket, so the page shows what changed.
+ */
+function useTicketChanged(ticketId: string) {
+  const queries = useQueryClient();
+  return {
+    changed(ticket: StaffTicket) {
+      queries.setQueryData(workspaceKeys.ticket(ticketId), ticket);
+      void queries.invalidateQueries({ queryKey: workspaceKeys.events(ticketId) });
+      void queries.invalidateQueries({ queryKey: inboxKeys.lists() });
+    },
+    refused(error: unknown) {
+      if (!isConflict(error)) return;
+      void queries.invalidateQueries({ queryKey: workspaceKeys.ticket(ticketId), exact: true });
+      void queries.invalidateQueries({ queryKey: workspaceKeys.events(ticketId) });
+    },
+  };
+}
+
+/** One mutation for every versioned ticket change, so the page shows one outcome at a time. */
+export type TicketAction =
+  | { kind: "status"; status: StaffStatusTarget }
+  | { kind: "update"; changes: TicketChanges }
+  | { kind: "assign"; assignee: "me" | null };
+
+export function useTicketAction(ticket: StaffTicket | undefined) {
+  const api = useApi();
+  const { changed, refused } = useTicketChanged(ticket?.id ?? "");
+  return useMutation({
+    mutationFn: (action: TicketAction) => {
+      if (!ticket) throw new Error("ticket not loaded");
+      if (action.kind === "status") return workspaceApi.changeStatus(api, ticket, action.status);
+      if (action.kind === "update") return workspaceApi.update(api, ticket, action.changes);
+      return workspaceApi.assign(api, ticket, action.assignee);
+    },
+    onSuccess: changed,
+    onError: refused,
+  });
+}
+
+export function useAddMessage(ticketId: string) {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      body,
+      visibility,
+      files,
+    }: {
+      body: string;
+      visibility: "public" | "internal";
+      files: File[];
+    }) => workspaceApi.addMessage(api, ticketId, multipartBody({ body, visibility }, files)),
+    // A first public reply sets first_response_at, and a refused one (ticket closed meanwhile)
+    // should show the current state: reload the ticket and its conversation either way.
+    onSettled: () => {
+      void queries.invalidateQueries({ queryKey: workspaceKeys.messages(ticketId) });
+      void queries.invalidateQueries({ queryKey: workspaceKeys.ticket(ticketId), exact: true });
+      void queries.invalidateQueries({ queryKey: inboxKeys.lists() });
+    },
+  });
+}
+
+export function useStaffDownload() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: async ({ id, filename }: { id: string; filename: string }) => {
+      saveBlob(await workspaceApi.downloadAttachment(api, id), filename);
+    },
+  });
+}

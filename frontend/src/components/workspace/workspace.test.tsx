@@ -1,0 +1,389 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const identity = vi.hoisted(() => ({
+  permissions: [
+    "tickets.read.all",
+    "tickets.update",
+    "tickets.assign.self",
+    "messages.internal",
+  ] as string[],
+}));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/app/tickets/x",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("@/components/shell/session-guard", () => ({
+  useMe: () => ({
+    user: { id: "u-me", full_name: "Alex Agent", role: "agent" },
+    organization: { id: "o1", slug: "acme", name: "Acme" },
+    permissions: identity.permissions,
+  }),
+}));
+vi.mock("@/lib/auth/session-provider", () => ({ useSessionManager: () => ({}) }));
+
+import { DataProvider } from "@/components/data/query-provider";
+import { ApiError, type ApiFetch, type ApiRequestOptions } from "@/lib/api/client";
+import type { StaffMessage, StaffTicket, TicketEvent } from "@/lib/api/types";
+
+import { TicketWorkspacePage } from "./ticket-workspace";
+
+const ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+const CATEGORY = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a51";
+const NOW = "2026-12-04T10:00:00Z";
+
+function ticket(overrides: Partial<StaffTicket> = {}): StaffTicket {
+  return {
+    id: ID,
+    reference: "ACME-000042",
+    subject: "Charger stopped working",
+    status: "in_progress",
+    priority: "medium",
+    category: { id: CATEGORY, key: "billing", name: "Billing" },
+    assignee: null,
+    customer: { id: "c1", full_name: "Cara Customer", email: "cara@example.test" },
+    escalated: false,
+    version: 3,
+    created_at: NOW,
+    updated_at: NOW,
+    description: "It stopped working after two days.",
+    priority_source: "default",
+    category_source: "customer",
+    source: "portal",
+    reopen_count: 0,
+    first_response_at: null,
+    first_resolved_at: null,
+    resolved_at: null,
+    closed_at: null,
+    next_statuses: ["pending", "resolved"],
+    ...overrides,
+  };
+}
+
+const MESSAGES: StaffMessage[] = [
+  {
+    id: "m1",
+    ticket_id: ID,
+    author_type: "customer",
+    author: { id: "u-cust", full_name: "Cara Customer" },
+    visibility: "public",
+    body: "It stopped working after two days.",
+    attachments: [],
+    created_at: NOW,
+  },
+  {
+    id: "m2",
+    ticket_id: ID,
+    author_type: "agent",
+    author: { id: "u-other", full_name: "Sam Staff" },
+    visibility: "internal",
+    body: "Known batch issue, replace it.",
+    attachments: [],
+    created_at: NOW,
+  },
+];
+
+const EVENTS: TicketEvent[] = [
+  {
+    id: "e1",
+    ticket_id: ID,
+    event_type: "created",
+    actor_type: "user",
+    actor: { id: "u-cust", full_name: "Cara Customer" },
+    from_value: null,
+    to_value: { status: "open" },
+    metadata: {},
+    created_at: NOW,
+  },
+  {
+    id: "e2",
+    ticket_id: ID,
+    event_type: "status_changed",
+    actor_type: "user",
+    actor: { id: "u-other", full_name: "Sam Staff" },
+    from_value: { status: "open" },
+    to_value: { status: "in_progress" },
+    metadata: {},
+    created_at: NOW,
+  },
+];
+
+type Handler = (options: ApiRequestOptions) => unknown;
+
+function fakeApi(current: () => StaffTicket, extra: Record<string, Handler> = {}) {
+  const calls: { key: string; options: ApiRequestOptions }[] = [];
+  const routes: Record<string, Handler> = {
+    [`GET /tickets/${ID}`]: () => current(),
+    [`GET /tickets/${ID}/messages`]: () => ({ items: MESSAGES, next_cursor: null }),
+    [`GET /tickets/${ID}/events`]: () => ({ items: EVENTS, next_cursor: null }),
+    "GET /ticket-categories": () => [
+      { id: CATEGORY, key: "billing", name: "Billing", is_active: true },
+    ],
+    ...extra,
+  };
+  const api = vi.fn(async (path: string, options: ApiRequestOptions = {}) => {
+    const key = `${options.method ?? "GET"} ${path.split("?")[0]}`;
+    calls.push({ key, options });
+    const handler = routes[key];
+    if (!handler) throw new Error(`unexpected call ${key}`);
+    return handler(options);
+  });
+  return { api: api as unknown as ApiFetch, calls };
+}
+
+function conflict(detail: string) {
+  return new ApiError({
+    kind: "problem",
+    status: 409,
+    code: "conflict",
+    title: "Conflict",
+    detail,
+    requestId: "req-3",
+    retryAfterSeconds: null,
+    fieldErrors: [],
+  });
+}
+
+function renderWorkspace(api: ApiFetch, ticketId = ID) {
+  return render(
+    <DataProvider api={api}>
+      <TicketWorkspacePage ticketId={ticketId} />
+    </DataProvider>,
+  );
+}
+
+function count(calls: { key: string }[], key: string): number {
+  return calls.filter((call) => call.key === key).length;
+}
+
+beforeEach(() => {
+  identity.permissions = [
+    "tickets.read.all",
+    "tickets.update",
+    "tickets.assign.self",
+    "messages.internal",
+  ];
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("TicketWorkspacePage", () => {
+  it("shows the ticket, its details and the conversation with internal notes marked", async () => {
+    const { api } = fakeApi(() => ticket());
+    renderWorkspace(api);
+    expect(await screen.findByTestId("ticket-reference")).toHaveProperty(
+      "textContent",
+      "ACME-000042",
+    );
+    expect(screen.getByRole("heading", { name: "Charger stopped working" })).toBeDefined();
+    const details = screen.getByRole("complementary", { name: "Ticket details" });
+    expect(within(details).getByText("Cara Customer")).toBeDefined();
+    expect(within(details).getByText("cara@example.test")).toBeDefined();
+    expect(within(details).getByTestId("assignee").textContent).toBe("Unassigned");
+
+    const messages = await screen.findAllByTestId("message");
+    expect(messages).toHaveLength(2);
+    expect(messages[0].getAttribute("data-visibility")).toBe("public");
+    expect(messages[1].getAttribute("data-visibility")).toBe("internal");
+    expect(within(messages[1]).getByText("Internal note")).toBeDefined();
+    expect(within(messages[1]).getByText("Sam Staff")).toBeDefined();
+  });
+
+  it("offers exactly the server's next statuses and sends the change with If-Match", async () => {
+    let current = ticket();
+    const { api, calls } = fakeApi(() => current, {
+      [`POST /tickets/${ID}/status`]: (options) => {
+        current = ticket({
+          status: "resolved",
+          version: 4,
+          next_statuses: ["closed"],
+          resolved_at: NOW,
+        });
+        expect(options.body).toEqual({ status: "resolved" });
+        return current;
+      },
+    });
+    renderWorkspace(api);
+    const select = await screen.findByLabelText("Change status");
+    const options = within(select)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toEqual(["Choose…", "Pending", "Resolved"]);
+
+    fireEvent.change(select, { target: { value: "resolved" } });
+    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Status changed.");
+    const sent = calls.find((call) => call.key === `POST /tickets/${ID}/status`);
+    expect(sent?.options.headers).toEqual({ "If-Match": '"3"' });
+    await waitFor(() =>
+      expect(
+        within(screen.getByLabelText("Change status"))
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual(["Choose…", "Closed"]),
+    );
+  });
+
+  it("on a conflict shows the server's message and reloads the ticket", async () => {
+    let current = ticket();
+    const { api, calls } = fakeApi(() => current, {
+      [`PATCH /tickets/${ID}`]: () => {
+        current = ticket({ priority: "high", version: 4 }); // someone else changed it
+        throw conflict("The ticket was changed by someone else. Reload it and try again.");
+      },
+    });
+    renderWorkspace(api);
+    const priority = await screen.findByLabelText("Priority");
+    expect(count(calls, `GET /tickets/${ID}`)).toBe(1);
+    fireEvent.change(priority, { target: { value: "critical" } });
+    expect(
+      await screen.findByText("The ticket was changed by someone else. Reload it and try again."),
+    ).toBeDefined();
+    await waitFor(() => expect(count(calls, `GET /tickets/${ID}`)).toBe(2));
+    await waitFor(() =>
+      expect((screen.getByLabelText("Priority") as HTMLSelectElement).value).toBe("high"),
+    );
+  });
+
+  it("sends replies and internal notes with their visibility", async () => {
+    const posted: FormData[] = [];
+    const { api } = fakeApi(() => ticket(), {
+      [`POST /tickets/${ID}/messages`]: (options) => {
+        posted.push(options.body as FormData);
+        return MESSAGES[0];
+      },
+    });
+    renderWorkspace(api);
+    const form = await screen.findByRole("form", { name: "Write a message" });
+    fireEvent.change(within(form).getByLabelText("Reply to the customer"), {
+      target: { value: "A replacement is on its way." },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Send reply" }));
+    expect(await within(form).findByText("Reply sent.")).toBeDefined();
+
+    fireEvent.click(within(form).getByRole("radio", { name: "Internal note" }));
+    fireEvent.change(
+      within(form).getByLabelText("Note for the team (not visible to the customer)"),
+      { target: { value: "Shipped with the courier." } },
+    );
+    fireEvent.click(within(form).getByRole("button", { name: "Add note" }));
+    expect(await within(form).findByText("Note added.")).toBeDefined();
+
+    expect(posted.map((body) => [body.get("visibility"), body.get("body")])).toEqual([
+      ["public", "A replacement is on its way."],
+      ["internal", "Shipped with the courier."],
+    ]);
+  });
+
+  it("does not send an empty message", async () => {
+    const { api, calls } = fakeApi(() => ticket());
+    renderWorkspace(api);
+    const form = await screen.findByRole("form", { name: "Write a message" });
+    fireEvent.click(within(form).getByRole("button", { name: "Send reply" }));
+    expect(await within(form).findByText("Write a message.")).toBeDefined();
+    expect(count(calls, `POST /tickets/${ID}/messages`)).toBe(0);
+  });
+
+  it("on a closed ticket allows notes only and no changes", async () => {
+    const { api } = fakeApi(() =>
+      ticket({ status: "closed", next_statuses: [], closed_at: NOW, resolved_at: NOW }),
+    );
+    renderWorkspace(api);
+    const form = await screen.findByRole("form", { name: "Write a message" });
+    expect(within(form).getByRole("radio", { name: "Reply" })).toHaveProperty("disabled", true);
+    expect(
+      within(form).getByRole("radio", { name: "Internal note" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(within(form).getByRole("button", { name: "Add note" })).toBeDefined();
+    expect(screen.queryByLabelText("Change status")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assign to me" })).toBeNull();
+    expect(screen.getByText(/Closed tickets cannot be changed/)).toBeDefined();
+  });
+
+  it("switches the composer to notes when the ticket is closed while the page is open", async () => {
+    let current = ticket({ status: "resolved", next_statuses: ["closed"], resolved_at: NOW });
+    const { api } = fakeApi(() => current, {
+      [`POST /tickets/${ID}/status`]: () => {
+        current = ticket({ status: "closed", next_statuses: [], version: 4, closed_at: NOW });
+        return current;
+      },
+    });
+    renderWorkspace(api);
+    const form = await screen.findByRole("form", { name: "Write a message" });
+    expect(within(form).getByRole("button", { name: "Send reply" })).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Change status"), { target: { value: "closed" } });
+    expect(await within(form).findByRole("button", { name: "Add note" })).toBeDefined();
+    expect(within(form).queryByRole("button", { name: "Send reply" })).toBeNull();
+    expect(within(form).getByRole("radio", { name: "Reply" })).toHaveProperty("disabled", true);
+  });
+
+  it("lets an agent take an unassigned ticket, then release it", async () => {
+    let current = ticket();
+    const { api, calls } = fakeApi(() => current, {
+      [`POST /tickets/${ID}/assign`]: (options) => {
+        const body = options.body as { assignee_id: string | null };
+        current = ticket({
+          version: current.version + 1,
+          assignee: body.assignee_id ? { id: "u-me", full_name: "Alex Agent" } : null,
+        });
+        return current;
+      },
+    });
+    renderWorkspace(api);
+    fireEvent.click(await screen.findByRole("button", { name: "Assign to me" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("assignee").textContent).toBe("Alex Agent (you)"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Unassign" }));
+    await waitFor(() => expect(screen.getByTestId("assignee").textContent).toBe("Unassigned"));
+    const sent = calls.filter((call) => call.key === `POST /tickets/${ID}/assign`);
+    expect(sent.map((call) => [call.options.body, call.options.headers])).toEqual([
+      [{ assignee_id: "me" }, { "If-Match": '"3"' }],
+      [{ assignee_id: null }, { "If-Match": '"4"' }],
+    ]);
+  });
+
+  it("gives an agent no take button on a colleague's ticket", async () => {
+    const { api } = fakeApi(() => ticket({ assignee: { id: "u-other", full_name: "Sam Staff" } }));
+    renderWorkspace(api);
+    await screen.findByTestId("ticket-reference");
+    expect(screen.queryByRole("button", { name: "Assign to me" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unassign" })).toBeNull();
+  });
+
+  it("shows the history in words", async () => {
+    const { api } = fakeApi(() => ticket());
+    renderWorkspace(api);
+    fireEvent.click(await screen.findByRole("tab", { name: "History" }));
+    const events = await screen.findAllByTestId("event");
+    expect(events.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Cara Customer created the ticket"),
+      expect.stringContaining("Sam Staff changed the status from Open to In progress"),
+    ]);
+  });
+
+  it("shows not found for a 404 and for an invalid id (without a request)", async () => {
+    const { api } = fakeApi(() => {
+      throw new ApiError({
+        kind: "problem",
+        status: 404,
+        code: "not-found",
+        title: "Not found",
+        detail: null,
+        requestId: null,
+        retryAfterSeconds: null,
+        fieldErrors: [],
+      });
+    });
+    const { unmount } = renderWorkspace(api);
+    expect(await screen.findByText("Ticket not found")).toBeDefined();
+    unmount();
+
+    const fresh = fakeApi(() => ticket());
+    renderWorkspace(fresh.api, "not-a-uuid");
+    expect(screen.getByText("Ticket not found")).toBeDefined();
+    expect(fresh.calls).toHaveLength(0);
+  });
+});

@@ -434,15 +434,20 @@ function TicketTable({ tickets, busy }: { tickets: StaffTicketSummary[]; busy: b
         </TableHeader>
         <TableBody>
           {tickets.map((ticket) => (
-            // Rows open the ticket workspace once it exists (P4-T2, D-P4T1-3).
+            // The subject links to the ticket workspace (P4-T2); the whole row is not a link,
+            // so the table stays a table for screen readers.
             <TableRow key={ticket.id} data-testid="inbox-row" data-reference={ticket.reference}>
               <TableCell className="max-w-xs min-w-40">
                 <span className="block font-mono text-xs text-muted-foreground">
                   {ticket.reference}
                 </span>
-                <span className="block truncate font-medium" title={ticket.subject}>
+                <Link
+                  href={`/app/tickets/${ticket.id}`}
+                  className="block truncate font-medium hover:underline focus-visible:underline"
+                  title={ticket.subject}
+                >
                   {ticket.subject}
-                </span>
+                </Link>
               </TableCell>
               <TableCell className="hidden max-w-48 truncate sm:table-cell">
                 {customerName(ticket.customer)}

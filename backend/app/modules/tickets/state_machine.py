@@ -54,6 +54,16 @@ def staff_may_set(current: str, target: str) -> bool:
     return can_transition(current, target) and (current, target) not in _NOT_FOR_STAFF_STATUS
 
 
+# Targets of the staff status route, in the order the workspace offers them.
+STAFF_STATUS_TARGETS: Final = (IN_PROGRESS, PENDING, RESOLVED, CLOSED)
+
+
+def staff_next_statuses(current: str) -> list[str]:
+    """The statuses staff may move ``current`` to with the status route (P4-T2), so the
+    workspace offers only moves the route accepts."""
+    return [target for target in STAFF_STATUS_TARGETS if staff_may_set(current, target)]
+
+
 def can_escalate(current: str) -> bool:
     return can_transition(current, ESCALATED)
 
