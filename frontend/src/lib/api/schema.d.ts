@@ -261,6 +261,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/tickets/{ticket_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rate a resolved or closed ticket once, with an optional comment (FR-2.11) */
+        post: operations["rate_my_ticket_api_v1_portal_tickets__ticket_id__feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/tickets/{ticket_id}/messages": {
         parameters: {
             query?: never;
@@ -672,6 +689,8 @@ export interface components {
         };
         /** CustomerTicket */
         CustomerTicket: {
+            /** Can Rate */
+            can_rate: boolean;
             /** Can Reopen */
             can_reopen: boolean;
             category: components["schemas"]["CategoryRef"] | null;
@@ -684,6 +703,7 @@ export interface components {
             created_at: string;
             /** Description */
             description: string;
+            feedback: components["schemas"]["FeedbackOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -750,6 +770,28 @@ export interface components {
         Escalation: {
             /** Reason */
             reason: string;
+        };
+        /** FeedbackCreate */
+        FeedbackCreate: {
+            /** Comment */
+            comment?: string | null;
+            /** Rating */
+            rating: number;
+        };
+        /**
+         * FeedbackOut
+         * @description The customer's rating of a resolved or closed ticket (one per ticket, P3-T6).
+         */
+        FeedbackOut: {
+            /** Comment */
+            comment: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Rating */
+            rating: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1856,6 +1898,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerTicket"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rate_my_ticket_api_v1_portal_tickets__ticket_id__feedback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
                 };
             };
             /** @description Validation Error */

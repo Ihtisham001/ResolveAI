@@ -66,6 +66,11 @@ def customer_may_close(current: str) -> bool:
     return current == RESOLVED
 
 
+def customer_may_rate(current: str) -> bool:
+    """Feedback (FR-2.11) rates a resolution: resolved or closed tickets only."""
+    return current in {RESOLVED, CLOSED}
+
+
 def customer_may_reply(current: str) -> bool:
     """Customers reply while the ticket is active; a resolved ticket is reopened instead."""
     return current in {OPEN, IN_PROGRESS, PENDING, ESCALATED}

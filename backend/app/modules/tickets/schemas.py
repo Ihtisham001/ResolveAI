@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.modules.tickets.models import MAX_BODY_CHARS
 
@@ -63,6 +63,17 @@ class CustomerReply(_Request):
 
 class Reopen(_Request):
     message: Body
+
+
+# Feedback (P3-T6, FR-2.11): the limits of migration 0003's customer_feedback checks.
+FeedbackComment = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
+
+
+class FeedbackCreate(_Request):
+    rating: Annotated[int, Field(ge=1, le=5, strict=True)]
+    comment: FeedbackComment | None = None
 
 
 class TicketUpdate(_Request):
@@ -177,12 +188,23 @@ class CustomerTicketSummary(BaseModel):
     updated_at: datetime
 
 
+class FeedbackOut(BaseModel):
+    """The customer's rating of a resolved or closed ticket (one per ticket, P3-T6)."""
+
+    rating: int
+    comment: str | None
+    created_at: datetime
+
+
 class CustomerTicket(CustomerTicketSummary):
     description: str
     resolved_at: datetime | None
     closed_at: datetime | None
     can_reopen: bool
     reopen_until: datetime | None
+    # Rating is offered while the ticket is resolved or closed and has none yet.
+    can_rate: bool
+    feedback: FeedbackOut | None
 
 
 class AttachmentOut(BaseModel):

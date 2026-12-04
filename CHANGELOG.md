@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Customer portal pages (P3-T6, D1–D5): `/portal/[orgSlug]` lists the customer's tickets with
+  Active / Resolved / All tabs, search (2+ characters, debounced), a status filter, four sort
+  orders and cursor paging ("Load more"); `/tickets/new` creates a ticket with subject,
+  description, optional category and up to 5 files in one multipart request, then confirms with
+  the reference and a link; `/tickets/[id]` (internal id in the URL, reference shown) shows the
+  status, a timeline built from the ticket's dates, the public conversation with attachment
+  downloads, a reply box with files while the ticket is active, "Yes, this is solved" and
+  "Reopen" (with a required message, only while `can_reopen`) on resolved tickets, and a 1–5
+  rating with an optional comment on resolved or closed tickets. Loading, empty, filtered-empty
+  and error states (with request ID and retry); responsive and dark-mode ready. New
+  `POST /portal/tickets/{id}/feedback` (one rating per Resolved or Closed ticket; 409 for a
+  second one, 404 for another customer's ticket); customer tickets carry `can_rate` and
+  `feedback`. API client: `FormData` bodies (browser-set boundary) and `responseType: "blob"`.
+  New dependency `@tanstack/react-query` 5.108.1. shadcn-style `textarea`, `badge`, native
+  `select`. Unit, component, backend, security-harness and Playwright tests; 1 new mutant
+  (`feedback_customer_scope_dropped`, 26 in total).
 - Ticket attachments (P3-T5, D-P3T5-1 to D-P3T5-4): ticket creation, customer replies, staff
   replies and internal notes accept `multipart/form-data` with up to 5 `files` (JSON bodies work
   as before). PNG, JPEG, PDF and UTF-8 text only; the declared type, extension and file

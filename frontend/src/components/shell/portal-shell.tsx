@@ -8,6 +8,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import type { SessionManager } from "@/lib/auth/session-manager";
 import { cn } from "@/lib/utils";
 
+import { PortalDataProvider } from "@/components/portal/query-provider";
+
 import { SessionGuard, useMe } from "./session-guard";
 import { UserMenu } from "./user-menu";
 
@@ -25,17 +27,21 @@ export function CustomerPortal({
   const { orgSlug } = useParams<{ orgSlug: string }>();
   return (
     <SessionGuard area={{ kind: "portal", slug: orgSlug }} manager={manager}>
-      <PortalShell>{children}</PortalShell>
+      <PortalDataProvider>
+        <PortalShell>{children}</PortalShell>
+      </PortalDataProvider>
     </SessionGuard>
   );
 }
 
-/** Single-column, mobile-first: organisation · My tickets · user menu. */
+/** Single-column, mobile-first: organisation · My tickets · New ticket · user menu. */
 export function PortalShell({ children }: { children: ReactNode }) {
   const me = useMe();
   const pathname = usePathname();
   const home = `/portal/${me.organization.slug}`;
-  const onHome = pathname === home;
+  const newTicket = `${home}/tickets/new`;
+  const onNew = pathname === newTicket;
+  const onHome = !onNew && (pathname === home || pathname.startsWith(`${home}/tickets/`));
 
   return (
     <div className="flex min-h-svh flex-1 flex-col">
@@ -45,13 +51,20 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <Link href={home} className="truncate font-semibold">
               {me.organization.name}
             </Link>
-            <nav aria-label="Portal">
+            <nav aria-label="Portal" className="flex items-center gap-3">
               <Link
                 href={home}
-                aria-current={onHome ? "page" : undefined}
-                className={cn("text-sm hover:underline", onHome && "font-medium")}
+                aria-current={pathname === home ? "page" : undefined}
+                className={cn("text-sm whitespace-nowrap hover:underline", onHome && "font-medium")}
               >
                 My tickets
+              </Link>
+              <Link
+                href={newTicket}
+                aria-current={onNew ? "page" : undefined}
+                className={cn("text-sm whitespace-nowrap hover:underline", onNew && "font-medium")}
+              >
+                New ticket
               </Link>
             </nav>
           </div>

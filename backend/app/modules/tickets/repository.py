@@ -29,6 +29,7 @@ from sqlalchemy.dialects.postgresql import REGCONFIG
 from app.core.repository import TenantRepository
 from app.modules.tickets.models import (
     Attachment,
+    CustomerFeedback,
     Ticket,
     TicketCategory,
     TicketEvent,
@@ -340,4 +341,14 @@ class TicketCategoryRepository(TenantRepository[TicketCategory]):
             .where(TicketCategory.id == category_id)
             .with_for_update()
             .execution_options(populate_existing=True)
+        )
+
+
+class CustomerFeedbackRepository(TenantRepository[CustomerFeedback]):
+    model = CustomerFeedback
+
+    async def for_ticket(self, ticket_id: uuid.UUID) -> CustomerFeedback | None:
+        """A ticket's rating (the service has already checked who may see the ticket)."""
+        return await self._one_or_none(
+            self._select().where(CustomerFeedback.ticket_id == ticket_id)
         )

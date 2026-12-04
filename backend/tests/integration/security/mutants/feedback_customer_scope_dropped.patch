@@ -1,0 +1,8 @@
+diff --git a/backend/app/modules/tickets/service.py b/backend/app/modules/tickets/service.py
+--- a/backend/app/modules/tickets/service.py
++++ b/backend/app/modules/tickets/service.py
+@@ -473,3 +473,3 @@
+         customer = await self.own_customer()
+-        ticket = await self._locked(ticket_id, customer_id=customer.id)
++        ticket = await self._locked(ticket_id, customer_id=None)  # MUTANT
+         if not sm.customer_may_rate(ticket.status):

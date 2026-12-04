@@ -5,6 +5,10 @@
  * send a request, or a token, anywhere else. Response and request types come from the generated
  * OpenAPI types (./types.ts); errors are ApiError (./problem.ts).
  *
+ * Request bodies are JSON, or `FormData` for multipart uploads (P3-T6): the browser then writes
+ * the `multipart/form-data` Content-Type with its boundary, so this module never sets it.
+ * `responseType: "blob"` returns a binary response (attachment downloads) as a Blob.
+ *
  * Authentication is a hook: `getAccessToken` (supplied by the session layer, P2-T7.4) returns the
  * in-memory access token, which is sent as `Authorization: Bearer`. Refresh, retry on 401 and
  * cross-tab coordination are the session layer's job, not this module's.
@@ -18,8 +22,10 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface ApiRequestOptions {
   method?: HttpMethod;
-  /** Sent as JSON. */
+  /** Sent as JSON; a `FormData` is sent as `multipart/form-data` (boundary set by the browser). */
   body?: unknown;
+  /** `"blob"`: return the response body as a Blob instead of parsed JSON (downloads). */
+  responseType?: "json" | "blob";
   headers?: Record<string, string>;
   /** Add `X-Requested-With: XMLHttpRequest` (required by /auth/refresh and /auth/logout). */
   csrf?: boolean;
@@ -84,7 +90,10 @@ export function createApiClient(options: ApiClientOptions = {}): ApiFetch {
     request: ApiRequestOptions = {},
   ): Promise<T> {
     const target = resolveApiPath(path, currentOrigin(options));
-    const headers = new Headers({ Accept: "application/json, application/problem+json" });
+    const blob = request.responseType === "blob";
+    const headers = new Headers({
+      Accept: blob ? "*/*" : "application/json, application/problem+json",
+    });
     for (const [key, value] of Object.entries(request.headers ?? {})) {
       if (RESERVED_HEADERS.has(key.toLowerCase())) {
         throw new TypeError(`header ${key} cannot be set here`);
@@ -94,8 +103,13 @@ export function createApiClient(options: ApiClientOptions = {}): ApiFetch {
     if (request.csrf) headers.set("X-Requested-With", "XMLHttpRequest");
     const token = options.getAccessToken?.();
     if (token) headers.set("Authorization", `Bearer ${token}`);
-    let body: string | undefined;
-    if (request.body !== undefined) {
+    let body: string | FormData | undefined;
+    if (request.body instanceof FormData) {
+      // The browser sets `multipart/form-data; boundary=...`; a Content-Type set here would
+      // lack the boundary and break the upload.
+      headers.delete("Content-Type");
+      body = request.body;
+    } else if (request.body !== undefined) {
       headers.set("Content-Type", "application/json");
       body = JSON.stringify(request.body);
     }
@@ -119,6 +133,14 @@ export function createApiClient(options: ApiClientOptions = {}): ApiFetch {
 
     if (!response.ok) throw await errorFromResponse(response);
     if (response.status === 204 || response.status === 205) return undefined as T;
+    if (blob) {
+      try {
+        return (await response.blob()) as T;
+      } catch (error) {
+        if (isAbort(error)) throw error;
+        throw networkError(error);
+      }
+    }
     const text = await response.text();
     if (text === "") return undefined as T;
     const contentType = response.headers.get("Content-Type") ?? "";

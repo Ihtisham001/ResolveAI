@@ -42,6 +42,7 @@ from app.modules.organizations.models import Organization
 from app.modules.tickets import state_machine as sm
 from app.modules.tickets.defaults import format_reference
 from app.modules.tickets.errors import (
+    FeedbackExistsError,
     FieldError,
     InvalidTransitionError,
     NoCustomerProfileError,
@@ -50,6 +51,7 @@ from app.modules.tickets.errors import (
 )
 from app.modules.tickets.models import (
     Attachment,
+    CustomerFeedback,
     Ticket,
     TicketCategory,
     TicketEvent,
@@ -57,6 +59,7 @@ from app.modules.tickets.models import (
 )
 from app.modules.tickets.repository import (
     AttachmentRepository,
+    CustomerFeedbackRepository,
     TicketCategoryRepository,
     TicketEventRepository,
     TicketFilters,
@@ -132,6 +135,7 @@ class TicketService:
         self._customers = CustomerRepository(session, context)
         self._users = UserRepository(session, context)
         self._notifications = NotificationRepository(session, context)
+        self._feedback = CustomerFeedbackRepository(session, context)
 
     @property
     def now(self) -> datetime:
@@ -455,6 +459,39 @@ class TicketService:
         )
         await self._session.flush()
         return ticket
+
+    async def feedback_of(self, ticket: Ticket) -> CustomerFeedback | None:
+        """The rating of a ticket the caller may already see."""
+        return await self._feedback.for_ticket(ticket.id)
+
+    async def submit_feedback(
+        self, ticket_id: uuid.UUID, *, rating: int, comment: str | None
+    ) -> CustomerFeedback:
+        """FR-2.11: one rating (1-5, optional comment) per resolved or closed ticket of the
+        caller. Another customer's ticket is 404; a second rating, or a rating of a ticket that
+        is not resolved or closed, is 409."""
+        customer = await self.own_customer()
+        ticket = await self._locked(ticket_id, customer_id=customer.id)
+        if not sm.customer_may_rate(ticket.status):
+            raise ConflictError("Only resolved or closed tickets can be rated.")
+        if await self._feedback.for_ticket(ticket.id) is not None:
+            raise FeedbackExistsError()
+        feedback = self._feedback.add(
+            CustomerFeedback(
+                id=uuid7(),
+                ticket_id=ticket.id,
+                customer_id=customer.id,
+                rating=rating,
+                comment=comment,
+                created_at=self.now,
+            )
+        )
+        self._record(ticket.id, "feedback_submitted", to_value={"rating": rating})
+        try:
+            await self._session.flush()
+        except IntegrityError:  # unreachable under the row lock; the unique ticket_id is final
+            raise FeedbackExistsError() from None
+        return feedback
 
     # ------------------------------------------------------------------- staff actions
 

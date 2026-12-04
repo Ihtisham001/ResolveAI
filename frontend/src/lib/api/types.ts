@@ -16,3 +16,18 @@ export type CustomerRegistrationRequest = Schemas["CustomerRegistrationRequest"]
 export type InvitationAccept = Schemas["InvitationAccept"];
 export type TokenResponse = Schemas["TokenResponse"];
 export type MeResponse = Schemas["MeResponse"];
+
+// Customer portal (P3-T3 to P3-T6).
+export type CustomerStatus = Schemas["CustomerTicketSummary"]["status"];
+export type CustomerTicketSummary = Schemas["CustomerTicketSummary"];
+export type CustomerTicket = Schemas["CustomerTicket"];
+export type CustomerMessage = Schemas["CustomerMessage"];
+export type AttachmentOut = Schemas["AttachmentOut"];
+export type CategoryRef = Schemas["CategoryRef"];
+export type FeedbackCreate = Schemas["FeedbackCreate"];
+export type FeedbackOut = Schemas["FeedbackOut"];
+export type CustomerTicketPage = Schemas["Page_CustomerTicketSummary_"];
+export type CustomerMessagePage = Schemas["Page_CustomerMessage_"];
+export type CustomerSort = NonNullable<
+  NonNullable<paths["/api/v1/portal/tickets"]["get"]["parameters"]["query"]>["sort"]
+>;
