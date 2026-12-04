@@ -4,8 +4,9 @@ Next.js (App Router) + TypeScript (strict) + Tailwind CSS v4 + shadcn/ui fronten
 
 > **Status:** Phase 3 complete. Auth pages (staff login, organisation signup, invitation accept,
 > customer login/register), route guards and app shells (P2-T7), and the customer portal (P3-T6:
-> my tickets, new ticket with files, ticket detail, replies, reopen, confirm and rate). The staff
-> app has the shell only; the agent workspace is Phase 4.
+> my tickets, new ticket with files, ticket detail, replies, reopen, confirm and rate). Staff app:
+> the agent inbox (P4-T1: views, filters, search and sort kept in the URL); the ticket workspace
+> follows in P4-T2.
 
 ## Requirements
 
@@ -62,12 +63,15 @@ src/
 ├── components/
 │   ├── ui/             # shadcn/ui components (added with `pnpm dlx shadcn@<version> add`)
 │   ├── auth/           # auth forms and flows (login, signup, accept, customer register)
-│   ├── portal/         # customer portal: ticket list, new ticket, ticket detail, TanStack Query
+│   ├── data/           # TanStack Query client per identity + session API client (both areas)
+│   ├── inbox/          # agent inbox: views, filter bar, ticket table
+│   ├── portal/         # customer portal: ticket list, new ticket, ticket detail
 │   ├── shell/          # route guards, staff app and portal shells, nav, RequirePermission
 │   └── theme-toggle.tsx
 └── lib/                # api-proxy.ts, security-headers.ts, theme.ts, utils.ts (+ *.test.ts)
     ├── api/            # API client, ApiError, generated OpenAPI types (see below)
     ├── auth/           # session manager, cross-tab coordination, route guard, form schemas
+    ├── inbox/          # inbox views, URL state and API query (pure, unit-tested)
     └── portal/         # portal API calls, file checks, formatting, form schemas
 e2e/                    # Playwright specs (*.spec.ts); support/: fixtures, credentials, API helper
 ```

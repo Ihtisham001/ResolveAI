@@ -94,7 +94,8 @@ test("admin and agent log in to the staff app shell", async ({ page, request }) 
     await expect(page.getByTestId("signed-in-as")).toHaveText(`${user.fullName} · ${org.name}`);
     await expect(page.getByTestId("signed-in-role")).toHaveText(role);
     const nav = page.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link")).toHaveText(["Home"]);
+    // Both staff roles hold tickets.read.all, so both see the inbox (P4-T1).
+    await expect(nav.getByRole("link")).toHaveText(["Home", "Inbox"]);
     await expect(page.getByRole("heading", { name: `Welcome, ${user.fullName}` })).toBeVisible();
     await page.getByRole("button", { name: "Log out" }).click();
     await expect(page).toHaveURL(/\/login\?next=%2Fapp$/);

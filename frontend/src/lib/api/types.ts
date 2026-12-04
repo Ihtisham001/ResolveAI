@@ -31,3 +31,15 @@ export type CustomerMessagePage = Schemas["Page_CustomerMessage_"];
 export type CustomerSort = NonNullable<
   NonNullable<paths["/api/v1/portal/tickets"]["get"]["parameters"]["query"]>["sort"]
 >;
+
+// Staff app (P4-T1 agent inbox).
+export type StaffTicketSummary = Schemas["StaffTicketSummary"];
+export type StaffTicketPage = Schemas["Page_StaffTicketSummary_"];
+export type TicketStatus = StaffTicketSummary["status"];
+export type TicketPriority = StaffTicketSummary["priority"];
+export type StaffSort = NonNullable<
+  NonNullable<paths["/api/v1/tickets"]["get"]["parameters"]["query"]>["sort"]
+>;
+export type CategoryOut = Schemas["CategoryOut"];
+export type UserOut = Schemas["UserOut"];
+export type UserPage = Schemas["Page_UserOut_"];
