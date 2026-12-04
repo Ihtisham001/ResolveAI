@@ -176,6 +176,9 @@ class StaffTicket(StaffTicketSummary):
     first_resolved_at: datetime | None
     resolved_at: datetime | None
     closed_at: datetime | None
+    next_statuses: list[StaffStatusTarget] = Field(
+        description="The statuses POST /tickets/{id}/status accepts from the current one (P4-T2)"
+    )
 
 
 class CustomerTicketSummary(BaseModel):

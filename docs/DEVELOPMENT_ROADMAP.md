@@ -51,7 +51,7 @@ Phase 3 DoD evidence (checked 2026-12-04 on `main` at `fcccaca`):
 
 ## Phase 4 — Agent workspace & conversations
 - ✅ P4-T1 Agent inbox (`/app/inbox`): built-in views Mine, Unassigned, Escalated and All (D-P4T1-1: no custom saved views), filters for status, priority, category, assignee (named staff for admins only, D-P4T1-2), created/updated dates, search and sort, all in the URL; rows link to the workspace from P4-T2 (D-P4T1-3). Frontend only; At risk view waits for SLA (Phase 9).
-- P4-T2 Ticket workspace (3-pane) with conversation, internal notes, status/priority/category/assignee controls, history timeline.
+- ✅ P4-T2 Ticket workspace (`/app/tickets/[id]`, two panes until the AI panel): details, status (choices from the new `next_statuses`, D-P4T2-2), priority, category, Assign to me / Unassign (D-P4T2-3), conversation with internal notes, Reply / Internal note composer with files, history in words, conflict (409) handling; inbox subjects link here. Playwright covers the Phase 4 DoD flow (agent reply → customer sees it; never the note).
 - P4-T3 Manual assignment, escalation, customer profile panel.
 - P4-T4 In-app notifications.
 DoD: API + component tests; E2E agent reply → customer sees it.

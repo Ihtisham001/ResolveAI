@@ -609,6 +609,57 @@ def test_status_changes_follow_the_table_and_keep_times(client: TestClient, org:
         assert response.status_code == 409, (route, response.text)
 
 
+def test_next_statuses_are_exactly_what_the_status_route_accepts(
+    client: TestClient, org: Org
+) -> None:
+    """P4-T2: the workspace offers ``next_statuses``. Along a path through every status, each
+    offered move is accepted (the path takes one per step) and every other one is refused."""
+    ticket_id = org.ticket_ids[0]
+    targets = ("in_progress", "pending", "resolved", "closed")
+    path = [
+        ("status", "in_progress"),
+        ("status", "pending"),
+        ("escalate", None),
+        ("status", "in_progress"),
+        ("status", "resolved"),
+        ("status", "closed"),
+    ]
+    body = ticket(client, org, ticket_id)
+    seen = []
+    for action, target in [*path, (None, None)]:
+        offered = body["next_statuses"]
+        seen.append((body["status"], offered))
+        for refused in sorted(set(targets) - set(offered)):
+            response = staff(client, org.agent, "POST", f"/tickets/{ticket_id}/status",
+                             {"status": refused}, version=body["version"])  # fmt: skip
+            assert response.status_code == 409, (body["status"], refused, response.text)
+        if action == "status":
+            assert target in offered, (body["status"], target)
+            body = expect(
+                staff(client, org.agent, "POST", f"/tickets/{ticket_id}/status",
+                      {"status": target}, version=body["version"]),
+                200,
+            )  # fmt: skip
+        elif action == "escalate":
+            body = expect(
+                staff(client, org.agent, "POST", f"/tickets/{ticket_id}/escalate",
+                      {"reason": "Needs a supervisor"}, version=body["version"]),
+                200,
+            )  # fmt: skip
+    assert seen == [
+        ("open", ["in_progress"]),
+        ("in_progress", ["pending", "resolved"]),
+        ("pending", ["in_progress", "resolved"]),
+        ("escalated", ["in_progress", "resolved"]),
+        ("in_progress", ["pending", "resolved"]),
+        ("resolved", ["closed"]),
+        ("closed", []),
+    ]
+    # The list summary stays lean: next_statuses is on the detail only.
+    listed = expect(client.get(f"{API}/tickets", headers=org.admin.headers), 200)["items"]
+    assert all("next_statuses" not in item for item in listed)
+
+
 def test_assignment_rules_and_notifications(
     client: TestClient, tokens: AccessTokenService, urls: StackUrls, org: Org
 ) -> None:

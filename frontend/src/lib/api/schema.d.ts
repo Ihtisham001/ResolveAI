@@ -1106,6 +1106,11 @@ export interface components {
              */
             id: string;
             /**
+             * Next Statuses
+             * @description The statuses POST /tickets/{id}/status accepts from the current one (P4-T2)
+             */
+            next_statuses: ("in_progress" | "pending" | "resolved" | "closed")[];
+            /**
              * Priority
              * @enum {string}
              */

@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Ticket workspace (P4-T2, D-P4T2-1..3): `/app/tickets/[id]` (needs `tickets.read.all`; inbox
+  subjects link here). Left pane: status, priority, category, assignee, customer and dates;
+  a status select offering only the moves the server allows, priority and category selects, and
+  Assign to me / Unassign following the agent rule (FR-2.8). Centre: Conversation (internal
+  notes amber-tinted and labelled, attachment downloads) with a Reply / Internal note composer
+  with up to 5 files (notes only once the ticket is closed), and History with every event in
+  words. Every change sends `If-Match`; a refused change (409) shows the server's message and
+  reloads the ticket. Loading, not-found, error (request ID, retry) states; responsive and
+  dark-mode ready. Backend: staff ticket responses carry `next_statuses` (the targets of
+  `POST /tickets/{id}/status` from the current status). E2E helpers for tenants moved to
+  `e2e/support/tenant.ts`.
 - Agent inbox (P4-T1, D-P4T1-1..3): `/app/inbox` (needs `tickets.read.all`; "Inbox" in the
   staff sidebar) with the views Mine (assigned to me, not closed; the default), Unassigned (not
   closed), Escalated and All; toggles for status and priority, category (inactive ones marked),

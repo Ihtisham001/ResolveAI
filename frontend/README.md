@@ -5,8 +5,8 @@ Next.js (App Router) + TypeScript (strict) + Tailwind CSS v4 + shadcn/ui fronten
 > **Status:** Phase 3 complete. Auth pages (staff login, organisation signup, invitation accept,
 > customer login/register), route guards and app shells (P2-T7), and the customer portal (P3-T6:
 > my tickets, new ticket with files, ticket detail, replies, reopen, confirm and rate). Staff app:
-> the agent inbox (P4-T1: views, filters, search and sort kept in the URL); the ticket workspace
-> follows in P4-T2.
+> the agent inbox (P4-T1: views, filters, search and sort kept in the URL) and the ticket
+> workspace (P4-T2: details and controls, conversation with internal notes, history).
 
 ## Requirements
 
@@ -65,6 +65,7 @@ src/
 │   ├── auth/           # auth forms and flows (login, signup, accept, customer register)
 │   ├── data/           # TanStack Query client per identity + session API client (both areas)
 │   ├── inbox/          # agent inbox: views, filter bar, ticket table
+│   ├── workspace/      # ticket workspace: details and controls, conversation, composer, history
 │   ├── portal/         # customer portal: ticket list, new ticket, ticket detail
 │   ├── shell/          # route guards, staff app and portal shells, nav, RequirePermission
 │   └── theme-toggle.tsx
@@ -72,8 +73,9 @@ src/
     ├── api/            # API client, ApiError, generated OpenAPI types (see below)
     ├── auth/           # session manager, cross-tab coordination, route guard, form schemas
     ├── inbox/          # inbox views, URL state and API query (pure, unit-tested)
+    ├── workspace/      # workspace API calls (If-Match), history wording, assignment rule
     └── portal/         # portal API calls, file checks, formatting, form schemas
-e2e/                    # Playwright specs (*.spec.ts); support/: fixtures, credentials, API helper
+e2e/                    # Playwright specs (*.spec.ts); support/: fixtures, credentials, API, tenants
 ```
 
 ## Tests
@@ -86,7 +88,8 @@ e2e/                    # Playwright specs (*.spec.ts); support/: fixtures, cred
   (`e2e/support/fixtures.ts`). Traces and screenshots are kept only for failing tests.
 - **E2E helpers** (`e2e/support/`): `newOrganisation()` / `newUser()` give unique random test
   identities (no hard-coded credentials); `apiRequest()` calls the backend **only** through the
-  same-origin `/api` proxy and rejects paths that could bypass it. Their own unit tests
+  same-origin `/api` proxy and rejects paths that could bypass it; `createTenant()` signs up an
+  organisation with an admin, an agent and a customer (`tenant.ts`). Their own unit tests
   (`*.test.ts`) run with Vitest.
 
 ### End-to-end tests
