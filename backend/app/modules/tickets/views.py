@@ -8,6 +8,7 @@ from datetime import datetime
 from app.modules.tickets import state_machine as sm
 from app.modules.tickets.models import (
     Attachment,
+    CustomerFeedback,
     Ticket,
     TicketCategory,
     TicketEvent,
@@ -21,6 +22,7 @@ from app.modules.tickets.schemas import (
     CustomerRef,
     CustomerTicket,
     CustomerTicketSummary,
+    FeedbackOut,
     StaffMessage,
     StaffTicket,
     StaffTicketSummary,
@@ -99,11 +101,24 @@ def customer_summary(ticket: Ticket, names: Names) -> CustomerTicketSummary:
     )
 
 
+def feedback_out(feedback: CustomerFeedback) -> FeedbackOut:
+    return FeedbackOut(
+        rating=feedback.rating, comment=feedback.comment, created_at=feedback.created_at
+    )
+
+
 def customer_ticket(
-    ticket: Ticket, names: Names, *, window_days: int, now: datetime
+    ticket: Ticket,
+    names: Names,
+    *,
+    window_days: int,
+    now: datetime,
+    feedback: CustomerFeedback | None = None,
 ) -> CustomerTicket:
     deadline = reopen_deadline(ticket, window_days)
     can_reopen = deadline is not None and now < deadline
+    if feedback is not None and feedback.ticket_id != ticket.id:
+        raise ValueError("feedback of another ticket")
     return CustomerTicket(
         **customer_summary(ticket, names).model_dump(),
         description=ticket.description,
@@ -111,6 +126,8 @@ def customer_ticket(
         closed_at=ticket.closed_at,
         can_reopen=can_reopen,
         reopen_until=deadline if can_reopen else None,
+        can_rate=feedback is None and sm.customer_may_rate(ticket.status),
+        feedback=feedback_out(feedback) if feedback is not None else None,
     )
 
 

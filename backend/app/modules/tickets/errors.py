@@ -22,6 +22,11 @@ class TicketClosedError(ConflictError):
         super().__init__("Closed tickets cannot be changed.")
 
 
+class FeedbackExistsError(ConflictError):
+    def __init__(self) -> None:
+        super().__init__("This ticket has already been rated.")
+
+
 class PreconditionRequiredError(AppError):
     """Staff ticket changes must name the version they were based on (RFC 6585 §3)."""
 

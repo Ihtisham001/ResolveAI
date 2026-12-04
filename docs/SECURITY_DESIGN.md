@@ -402,6 +402,28 @@ D-P3T5-1 to D-P3T5-4 (approved 2026-12-04). The API rules are in API_DESIGN.md �
 - **Mutation tests:** `attachment_customer_scope_dropped`, `attachment_internal_files_to_customers`
   and `attachment_storage_ignores_organisation`, detected by `security/test_attachment_access.py`.
 
+### 3.3 Implementation notes (P3-T6: customer portal and feedback)
+
+- **Feedback** (`POST /portal/tickets/{id}/feedback`) uses the same scope as every portal route:
+  the ticket is locked with the caller's customer filter, so another customer's ticket is a 404
+  identical to a missing one and is not rated. One rating per ticket (service check under the
+  row lock, and the unique `customer_feedback.ticket_id` as the backstop); only Resolved or
+  Closed tickets; rating and comment validated against the database's own checks (1–5, at most
+  2,000 characters). The row is written in the caller's organisation (RLS, composite foreign
+  keys). Covered by the registry (role matrix and cross-organisation checks) and by
+  `test_ticket_access.py`; mutant `feedback_customer_scope_dropped` (26 in total).
+- **Portal pages** (`/portal/[orgSlug]/...`) render only what the customer API returns, so the
+  backend stays the authority: internal notes and their files never reach the browser. Ticket
+  ids in URLs are checked to be UUIDs before any request. The access token stays in memory (the
+  P2-T7.4 session client, never `localStorage`); the TanStack Query cache lives inside the
+  guarded portal and is discarded when the signed-in identity changes.
+- **Uploads and downloads in the browser.** `FormData` bodies go through the same same-origin
+  API client (path checks, no credential headers from callers, `redirect: "error"`); the browser
+  sets the multipart boundary. Files are checked in the page (count, type by extension, size)
+  only to save a slow upload; the server's checks are authoritative. Downloads are fetched with
+  the bearer token as a Blob and saved through a short-lived object URL with the original file
+  name; the file is never rendered in the app's origin.
+
 ## 4. Multi-tenancy enforcement
 
 Detailed in [DATABASE_DESIGN.md §5](DATABASE_DESIGN.md). Summary of the four layers:

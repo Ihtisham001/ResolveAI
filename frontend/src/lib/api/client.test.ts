@@ -231,3 +231,78 @@ describe("responses", () => {
     await expect(api("/auth/me")).rejects.toBe(abort);
   });
 });
+
+describe("multipart bodies and binary responses (P3-T6)", () => {
+  it("sends FormData unchanged and leaves the multipart Content-Type to the browser", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json({ id: "t1" }, 201));
+    const api = createApiClient({ fetch: fetchFn, origin: ORIGIN, getAccessToken: () => "tok" });
+    const form = new FormData();
+    form.append("subject", "Broken");
+    form.append("files", new Blob(["hello"], { type: "text/plain" }), "a.txt");
+
+    await api("/portal/tickets", { method: "POST", body: form });
+
+    expect(calls[0].init.body).toBe(form);
+    expect(header(calls[0], "Content-Type")).toBeNull();
+    expect(header(calls[0], "Authorization")).toBe("Bearer tok");
+  });
+
+  it("drops a caller's Content-Type for FormData (it would lack the boundary)", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json({}, 201));
+    const api = createApiClient({ fetch: fetchFn, origin: ORIGIN });
+    await api("/portal/tickets", {
+      method: "POST",
+      body: new FormData(),
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    expect(header(calls[0], "Content-Type")).toBeNull();
+  });
+
+  it("still refuses credential headers and unsafe paths with FormData", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json({}));
+    const api = createApiClient({ fetch: fetchFn, origin: ORIGIN });
+    await expect(
+      api("/portal/tickets", { method: "POST", body: new FormData(), headers: { Cookie: "x" } }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      api("//evil.test/upload", { method: "POST", body: new FormData() }),
+    ).rejects.toThrow(TypeError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("keeps sending plain objects as JSON", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json({}));
+    const api = createApiClient({ fetch: fetchFn, origin: ORIGIN });
+    await api("/portal/tickets/x/reopen", { method: "POST", body: { message: "hi" } });
+    expect(header(calls[0], "Content-Type")).toBe("application/json");
+    expect(calls[0].init.body).toBe('{"message":"hi"}');
+  });
+
+  it("returns a binary response as a Blob with the exact bytes", async () => {
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
+    const { fetchFn, calls } = fakeFetch(
+      () => new Response(bytes, { status: 200, headers: { "Content-Type": "image/png" } }),
+    );
+    const api = createApiClient({ fetch: fetchFn, origin: ORIGIN, getAccessToken: () => "tok" });
+    const blob = await api<Blob>("/portal/attachments/a/download", { responseType: "blob" });
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
+    expect(header(calls[0], "Accept")).toBe("*/*");
+    expect(header(calls[0], "Authorization")).toBe("Bearer tok");
+    expect(calls[0].init.redirect).toBe("error");
+    expect(calls[0].init.credentials).toBe("same-origin");
+  });
+
+  it("turns a failed download into an ApiError (no Blob of the error page)", async () => {
+    const { fetchFn } = fakeFetch(() =>
+      json({ type: `${BASE}not-found`, title: "Not found", status: 404 }, 404, {
+        "Content-Type": "application/problem+json",
+      }),
+    );
+    const api = createApiClient({ fetch: fetchFn, origin: ORIGIN });
+    const error = await api("/portal/attachments/a/download", { responseType: "blob" }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(404);
+  });
+});

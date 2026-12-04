@@ -31,8 +31,19 @@ Top bar: org name · My tickets · New ticket · avatar menu. Single column, mob
 | `/portal/[org]/login`, `/register` | Auth | |
 | `/portal/[org]` | My tickets | Status tabs (Active / Resolved / All), cards with reference, subject, status, last update |
 | `/portal/[org]/tickets/new` | New ticket | Subject, description (with guidance text), attachments dropzone, KB article suggestions while typing (ENH: deflection) |
-| `/portal/[org]/tickets/[ref]` | Ticket detail | Status timeline, public conversation, reply box, Reopen button (if eligible), rating widget after resolution |
+| `/portal/[org]/tickets/[id]` | Ticket detail | Reference shown prominently (the URL carries the internal id, D2), status timeline from the ticket's dates (submitted, resolved, closed; D3), public conversation with attachment downloads, reply box with files while active, "Yes, this is solved" and Reopen (with a message, if eligible) once resolved, rating widget (1–5, optional comment) after resolution |
 | `/portal/[org]/profile` | Profile | Name, password change |
+
+**Implemented (P3-T6).** My tickets: Active (Open, In progress, Waiting on you) / Resolved
+(Resolved, Closed) / All tabs, search, a status filter within the tab, sort (newest, oldest,
+recently updated, least recently updated), "Load more" paging; each card shows reference,
+subject, status, category, created and last-updated dates. New ticket: subject, description,
+category (optional) and up to 5 files (PNG, JPEG, PDF, TXT; 5 MB each, 9 MB together) checked
+in the page before upload; success shows the reference and a link. Customers see Pending as
+"Waiting on you" and Escalated as In progress (D-3.1). Every view has loading, empty,
+filtered-empty and error (message, request ID, retry) states; the layout is single-column on
+phones and follows the light/dark theme. KB suggestions while typing remain planned (M6), and
+the profile page is not built yet.
 
 ### 2.3 Staff app: `/app` (agents + admins)
 Left sidebar (collapsible), items shown by permission:

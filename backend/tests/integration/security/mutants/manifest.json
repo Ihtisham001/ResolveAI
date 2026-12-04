@@ -185,6 +185,13 @@
       "detectors": [
         "test_attachment_access.py::test_a_row_never_makes_storage_serve_another_organisations_file"
       ]
+    },
+    {
+      "name": "feedback_customer_scope_dropped",
+      "weakens": "a customer can rate another customer's ticket in the same organisation",
+      "detectors": [
+        "test_ticket_access.py::test_another_customers_ticket_is_indistinguishable_from_a_missing_one[POST/feedback]"
+      ]
     }
   ]
 }

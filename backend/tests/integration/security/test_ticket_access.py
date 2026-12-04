@@ -7,7 +7,8 @@ organisation the ticket module adds its own controls, each with a mutant in muta
   from a missing one on every portal route, and is not changed by the attempt;
 * internal notes never reach a customer, through any portal route;
 * a staff change based on an old version is refused (optimistic locking);
-* only ``tickets.assign.any`` may assign a ticket to someone else.
+* only ``tickets.assign.any`` may assign a ticket to someone else;
+* a customer rates only their own tickets (P3-T6 feedback is one of the portal calls above).
 """
 
 import uuid
@@ -26,6 +27,7 @@ PORTAL_CALLS = [
     ("POST", "/messages", {"body": "Let me in"}),
     ("POST", "/reopen", {"message": "Reopen it"}),
     ("POST", "/close", None),
+    ("POST", "/feedback", {"rating": 5, "comment": "Great"}),
 ]
 
 
@@ -57,7 +59,7 @@ def test_another_customers_ticket_is_indistinguishable_from_a_missing_one(
 ) -> None:
     org = world.a
     owners_ticket = create_ticket(client, org)  # belongs to org.customer
-    if path in ("/reopen", "/close"):
+    if path in ("/reopen", "/close", "/feedback"):
         resolve(client, org, owners_ticket)  # so the owner's own call can succeed
     before = staff_view(client, org, owners_ticket)
     intruder = add_customer(client, tokens, org)  # same organisation, different customer
@@ -70,6 +72,8 @@ def test_another_customers_ticket_is_indistinguishable_from_a_missing_one(
     assert staff_view(client, org, owners_ticket) == before, "the intruder changed the ticket"
     thread = client.get(f"{API}/tickets/{owners_ticket}/messages", headers=org.admin.headers)
     assert len(thread.json()["items"]) == 1, "the intruder added a message"
+    owners_view = client.get(f"{API}/portal/tickets/{owners_ticket}", headers=org.customer.headers)
+    assert owners_view.json()["feedback"] is None, "the intruder rated the ticket"
 
     # Positive control: the owner gets through.
     own = client.request(method, f"{API}/portal/tickets/{owners_ticket}{path}", json=body,

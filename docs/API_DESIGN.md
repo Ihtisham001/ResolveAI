@@ -61,11 +61,12 @@ use separate routes, each needing one permission set (D-P3T3-1): customer routes
 |---|---|---|---|
 | POST | `/portal/tickets` | `tickets.create` | Create `{subject (5–200), description (20–10,000), category_id?}`, as JSON or multipart with `files` (attachments, below). Source is always `portal`; an optional category must be active (`category_source = customer`, D-P3T3-2). The description is also the first public message (D-P3T3-5), and the files belong to it. |
 | GET | `/portal/tickets` | `tickets.read.own` | Own tickets, newest first; `status` (repeatable), `reference`, plus `q`, date ranges and `sort` without priority (below) |
-| GET | `/portal/tickets/{id}` | `tickets.read.own` | Detail with `can_reopen` / `reopen_until`; Escalated is shown as `in_progress` |
+| GET | `/portal/tickets/{id}` | `tickets.read.own` | Detail with `can_reopen` / `reopen_until`, `can_rate` and `feedback` (`{rating, comment, created_at}` or null); Escalated is shown as `in_progress` |
 | GET | `/portal/tickets/{id}/messages` | `tickets.read.own` | Public messages only, oldest first, each with its `attachments` |
 | POST | `/portal/tickets/{id}/messages` | `tickets.read.own` | Reply `{body}` (JSON, or multipart with `files`); Pending → In Progress; 409 on Resolved (reopen instead) or Closed |
 | POST | `/portal/tickets/{id}/reopen` | `tickets.read.own` | `{message}`; Resolved → Open within the window (org setting `reopen_window_days`, default 7), else 409 |
 | POST | `/portal/tickets/{id}/close` | `tickets.read.own` | Resolved → Closed (customer confirms) |
+| POST | `/portal/tickets/{id}/feedback` | `tickets.read.own` | Rate once (P3-T6, FR-2.11): `{rating: 1–5 (integer), comment?: 1–2,000 characters, trimmed}` → `201 {rating, comment, created_at}`. Resolved or Closed tickets only (409 otherwise); a second rating is 409; another customer's ticket is 404 like a missing one. Records a `feedback_submitted` event (`to_value: {rating}`); the ticket itself is unchanged. |
 | GET | `/portal/categories` | `tickets.create` | Active categories for the create form |
 | GET | `/portal/attachments/{id}/download` | `tickets.read.own` | A file of a **public** message on one of the caller's own tickets (anything else: 404) |
 
@@ -145,7 +146,6 @@ constraint, migration 0006). Whoever may see the message may download its files,
 **Planned:**
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| POST | `/tickets/{id}/feedback` | C | Rating once *(P3-T6)* |
 | POST | `/portal/tickets` on behalf of a customer | Ag, Ad | ENH |
 
 ### AI triage & similarity (M3–M5)

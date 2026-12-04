@@ -315,6 +315,10 @@
       },
       "CustomerTicket": {
         "properties": {
+          "can_rate": {
+            "title": "Can Rate",
+            "type": "boolean"
+          },
           "can_reopen": {
             "title": "Can Reopen",
             "type": "boolean"
@@ -349,6 +353,16 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "format": "uuid",
@@ -416,7 +430,9 @@
           "resolved_at",
           "closed_at",
           "can_reopen",
-          "reopen_until"
+          "reopen_until",
+          "can_rate",
+          "feedback"
         ],
         "title": "CustomerTicket",
         "type": "object"
@@ -523,6 +539,67 @@
           "reason"
         ],
         "title": "Escalation",
+        "type": "object"
+      },
+      "FeedbackCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "rating": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "FeedbackCreate",
+        "type": "object"
+      },
+      "FeedbackOut": {
+        "description": "The customer's rating of a resolved or closed ticket (one per ticket, P3-T6).",
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rating",
+          "comment",
+          "created_at"
+        ],
+        "title": "FeedbackOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -3067,6 +3144,75 @@
           }
         },
         "summary": "Confirm a resolved ticket and close it",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/tickets/{ticket_id}/feedback": {
+      "post": {
+        "operationId": "rate_my_ticket_api_v1_portal_tickets__ticket_id__feedback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rate a resolved or closed ticket once, with an optional comment (FR-2.11)",
         "tags": [
           "portal"
         ]

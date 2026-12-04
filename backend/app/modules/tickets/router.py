@@ -48,6 +48,8 @@ from app.modules.tickets.schemas import (
     CustomerTicket,
     CustomerTicketSummary,
     Escalation,
+    FeedbackCreate,
+    FeedbackOut,
     Priority,
     Reference,
     Reopen,
@@ -168,6 +170,7 @@ async def _customer_ticket(service: TicketService, ticket: Ticket) -> CustomerTi
         await service.names(tickets=[ticket]),
         window_days=await service.reopen_window_days(),
         now=service.now,
+        feedback=await service.feedback_of(ticket),
     )
 
 
@@ -373,6 +376,20 @@ async def reopen_my_ticket(ticket_id: uuid.UUID, body: Reopen, service: Service)
 )
 async def close_my_ticket(ticket_id: uuid.UUID, service: Service) -> CustomerTicket:
     return await _customer_ticket(service, await service.customer_close(ticket_id))
+
+
+@portal_router.post(
+    "/tickets/{ticket_id}/feedback",
+    status_code=status.HTTP_201_CREATED,
+    response_model=FeedbackOut,
+    dependencies=[require("tickets.read.own")],
+    summary="Rate a resolved or closed ticket once, with an optional comment (FR-2.11)",
+)
+async def rate_my_ticket(
+    ticket_id: uuid.UUID, body: FeedbackCreate, service: Service
+) -> FeedbackOut:
+    feedback = await service.submit_feedback(ticket_id, rating=body.rating, comment=body.comment)
+    return views.feedback_out(feedback)
 
 
 @portal_router.get(

@@ -193,6 +193,15 @@ def ticket_snapshot(ctx: Ctx, ticket_id: uuid.UUID) -> dict[str, Any] | None:
     return dict(response.json())
 
 
+def customer_ticket_snapshot(ctx: Ctx, ticket_id: uuid.UUID) -> dict[str, Any] | None:
+    """The ticket as its customer sees it, feedback included (P3-T6)."""
+    response = ctx.client.get(f"{API}/portal/tickets/{ticket_id}", headers=ctx.org.customer.headers)
+    if response.status_code == 404:
+        return None
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
 def new_category(ctx: Ctx) -> uuid.UUID:
     response = ctx.client.post(
         f"{API}/ticket-categories",
@@ -500,6 +509,21 @@ ROUTES: tuple[Route, ...] = (
         ),
         own_ids=_organisation_id,
         binary=True,
+        actor="customer",
+    ),
+    Route(
+        "POST",
+        f"{API}/portal/tickets/{{ticket_id}}/feedback",
+        Access.PROTECTED,
+        READ_OWN,
+        success=201,
+        resource=Resource(
+            create=resolved_ticket,
+            call=lambda tid: Call(
+                "POST", f"{API}/portal/tickets/{tid}/feedback", {"rating": 5, "comment": "Thanks"}
+            ),
+            snapshot=customer_ticket_snapshot,
+        ),
         actor="customer",
     ),
     Route(
