@@ -1,8 +1,13 @@
 "use client";
 
+import Link from "next/link";
+
+import { buttonVariants } from "@/components/ui/button";
+import { hasPermissions } from "@/lib/auth/route-guard";
+
 import { useMe } from "./session-guard";
 
-/** `/app`: staff home until the inbox exists (Phase 4). */
+/** `/app`: staff home, with the way to the inbox (P4-T1). */
 export function StaffHome() {
   const me = useMe();
   return (
@@ -11,6 +16,11 @@ export function StaffHome() {
       <p className="text-sm text-muted-foreground">
         You are signed in to {me.organization.name} as {me.user.role}.
       </p>
+      {hasPermissions(me, ["tickets.read.all"]) && (
+        <Link href="/app/inbox" className={buttonVariants({ className: "self-start" })}>
+          Open the inbox
+        </Link>
+      )}
     </section>
   );
 }

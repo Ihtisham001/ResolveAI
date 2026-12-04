@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Agent inbox (P4-T1, D-P4T1-1..3): `/app/inbox` (needs `tickets.read.all`; "Inbox" in the
+  staff sidebar) with the views Mine (assigned to me, not closed; the default), Unassigned (not
+  closed), Escalated and All; toggles for status and priority, category (inactive ones marked),
+  assignee (Anyone, Me, Unassigned, and for admins every active staff member from `GET /users`),
+  created and updated date ranges (local days, half-open; a reversed range is flagged and not
+  sent), debounced search and six sort orders (highest priority first by default). The whole
+  state is in the URL, so a filtered inbox can be bookmarked and the back button works; invalid
+  URL values are dropped. Plain table with Load more, columns hidden on small screens; loading,
+  empty, filtered-empty and error states. The TanStack Query data layer (one client per
+  identity) moved to `components/data/` and now serves the staff app too. No backend change.
 - Customer portal pages (P3-T6, D1–D5): `/portal/[orgSlug]` lists the customer's tickets with
   Active / Resolved / All tabs, search (2+ characters, debounced), a status filter, four sort
   orders and cursor paging ("Load more"); `/tickets/new` creates a ticket with subject,

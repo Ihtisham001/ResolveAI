@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
+import { DataProvider } from "@/components/data/query-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import type { SessionManager } from "@/lib/auth/session-manager";
@@ -18,7 +19,9 @@ import { UserMenu } from "./user-menu";
 export function StaffApp({ children, manager }: { children: ReactNode; manager?: SessionManager }) {
   return (
     <SessionGuard area={{ kind: "staff" }} manager={manager}>
-      <AppShell>{children}</AppShell>
+      <DataProvider>
+        <AppShell>{children}</AppShell>
+      </DataProvider>
     </SessionGuard>
   );
 }

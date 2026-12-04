@@ -50,7 +50,7 @@ Phase 3 DoD evidence (checked 2026-12-04 on `main` at `fcccaca`):
 | E2E create-and-track | `frontend/e2e/portal.spec.ts` (create with a file, list, detail, download, reply, reopen, confirm and rate, cross-customer isolation, oversized upload, mobile/dark/error) |
 
 ## Phase 4 — Agent workspace & conversations
-- P4-T1 Agent inbox with saved views & filters.
+- ✅ P4-T1 Agent inbox (`/app/inbox`): built-in views Mine, Unassigned, Escalated and All (D-P4T1-1: no custom saved views), filters for status, priority, category, assignee (named staff for admins only, D-P4T1-2), created/updated dates, search and sort, all in the URL; rows link to the workspace from P4-T2 (D-P4T1-3). Frontend only; At risk view waits for SLA (Phase 9).
 - P4-T2 Ticket workspace (3-pane) with conversation, internal notes, status/priority/category/assignee controls, history timeline.
 - P4-T3 Manual assignment, escalation, customer profile panel.
 - P4-T4 In-app notifications.

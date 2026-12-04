@@ -67,7 +67,7 @@ Top bar: global search (tickets by reference/text), notifications bell, theme to
 
 | Route | Page | Key elements |
 |---|---|---|
-| `/app/inbox?view=mine` | Inbox | Filter bar (status, priority, category, assignee, SLA, date), dense table/list with SLA countdown chips, bulk assign (ENH) |
+| `/app/inbox?view=mine` | Inbox | Filter bar (status, priority, category, assignee, SLA, date), dense table/list with SLA countdown chips, bulk assign (ENH). *Built in P4-T1:* views Mine (assigned to me, not closed; default), Unassigned (not closed), Escalated and All; status and priority toggles, category, assignee (Anyone / Me / Unassigned, plus named staff for admins, D-P4T1-2), created and updated date ranges, search and sort (highest priority first until SLA, D-3.1), all kept in the URL (D-P4T1-1); plain table with Load more; loading, empty, filtered-empty and error states. Rows open the workspace from P4-T2 (D-P4T1-3). Not yet: At risk view and SLA chips (Phase 9), bulk assign (ENH) |
 | `/app/tickets/[ref]` | **Ticket workspace** (3-pane) | **Left:** ticket meta (status, priority, category, assignee, SLA timers, customer card). **Centre:** conversation + internal notes interleaved (notes yellow-tinted), composer with Reply / Note tabs and "Suggest reply". **Right (AI panel, tabs):** *Triage* (category + confidence + needs-review, sentiment, priority + reasons, Apply buttons), *Similar* (similar tickets, duplicate confirm/reject), *Knowledge* (KB suggestions, RAG draft with citations), *History* (events timeline) |
 | `/app/customers`, `/app/customers/[id]` | Customers | Search, profile, ticket history, CSAT |
 | `/app/kb`, `/app/kb/[id]`, `/app/kb/new` | Knowledge base | List with status + index status; Markdown editor with preview; Publish |
