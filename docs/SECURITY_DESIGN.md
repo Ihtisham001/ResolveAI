@@ -502,7 +502,8 @@ detector tests fail, with no setup errors and the baseline's test count.
   origins, and framing (clickjacking). What it does **not** do: stop an injected **inline**
   script (`'unsafe-inline'`). Until SEC-FU-1, XSS protection rests on React's output escaping,
   messages rendered as plain text (no Markdown or raw HTML yet), access tokens held only in
-  memory and the httpOnly refresh cookie. Browser tests prove the policy is enforced (with a no-CSP control), not just sent.
+  memory and the httpOnly refresh cookie. Browser tests prove the policy is enforced (with a
+  no-CSP control), not just sent.
 
   Deferred:
   - **SEC-FU-1 Strict script CSP**: `script-src` without `'unsafe-inline'`, a stricter
