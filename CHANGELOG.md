@@ -223,6 +223,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
 
 ### Changed
+- Phase 3 closed (P3-T7, docs only): the roadmap marks Phases 0–3 and P2-T7, P3-T1, P3-T2 as done
+  and lists the tests behind each Phase 3 DoD item. Corrected stale statements: SECURITY_DESIGN.md
+  §5 no longer lists a sanitising Markdown renderer as a current protection (planned; messages are
+  plain text), UI_UX_SPECIFICATION.md §2.1 gives the real invitation route `/invitations/accept`,
+  and `frontend/README.md` describes the current pages and layout.
 - SECURITY_DESIGN.md §2.2 trusted-proxy guidance corrected (P2-T7.2): the Next.js rewrite proxy
   forwards client-supplied `X-Forwarded-For` unchanged, so the Next.js server must not be listed
   in `RESOLVEAI_TRUSTED_PROXIES` unless a verified edge proxy sits in front of it.

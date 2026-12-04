@@ -2,8 +2,10 @@
 
 Next.js (App Router) + TypeScript (strict) + Tailwind CSS v4 + shadcn/ui frontend for ResolveAI.
 
-> **Status:** skeleton (P1-T5). One placeholder page, the theme toggle and the `/api` proxy.
-> No product screens yet: they are built only after wireframes are approved (task **P3-T1**).
+> **Status:** Phase 3 complete. Auth pages (staff login, organisation signup, invitation accept,
+> customer login/register), route guards and app shells (P2-T7), and the customer portal (P3-T6:
+> my tickets, new ticket with files, ticket detail, replies, reopen, confirm and rate). The staff
+> app has the shell only; the agent workspace is Phase 4.
 
 ## Requirements
 
@@ -56,13 +58,17 @@ indigo accent. Fonts: Inter (UI) and JetBrains Mono (references/IDs), self-hoste
 
 ```
 src/
-├── app/                # App Router: layout (fonts, theme script), placeholder page, icon
+├── app/                # App Router: layout (fonts, theme script), home, auth pages, /app, /portal, icon
 ├── components/
 │   ├── ui/             # shadcn/ui components (added with `pnpm dlx shadcn@<version> add`)
+│   ├── auth/           # auth forms and flows (login, signup, accept, customer register)
+│   ├── portal/         # customer portal: ticket list, new ticket, ticket detail, TanStack Query
 │   ├── shell/          # route guards, staff app and portal shells, nav, RequirePermission
 │   └── theme-toggle.tsx
 └── lib/                # api-proxy.ts, security-headers.ts, theme.ts, utils.ts (+ *.test.ts)
-    └── api/            # API client, ApiError, generated OpenAPI types (see below)
+    ├── api/            # API client, ApiError, generated OpenAPI types (see below)
+    ├── auth/           # session manager, cross-tab coordination, route guard, form schemas
+    └── portal/         # portal API calls, file checks, formatting, form schemas
 e2e/                    # Playwright specs (*.spec.ts); support/: fixtures, credentials, API helper
 ```
 

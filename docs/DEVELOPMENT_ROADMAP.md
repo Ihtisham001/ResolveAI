@@ -1,17 +1,17 @@
 # ResolveAI — Development Roadmap
 
-> Status: **Phase 0 — approved 2026-12-01**  ·  Phase 0 deliverable 13
+> Status: **Phases 0–3 complete** (Phase 3 closed 2026-12-04, P3-T7)  ·  next: Phase 4  ·  Phase 0 deliverable 13 (approved 2026-12-01)
 > Every task follows the A–H workflow (explain → files → approach → implement → test → report → docs → status) and needs approval before the next task starts.
 > Task IDs: `P<phase>-T<n>`. "DoD" = Definition of Done (tests that must pass).
 
 Legend: 🔵 core · 🟣 enhancement
 
-## Phase 0 — Planning & architecture *(current)*
+## Phase 0 — Planning & architecture ✅
 - P0-T1 Planning documents (this set) 🔵
 - P0-T2 Resolve open decisions (see PHASE_0_SUMMARY.md) 🔵
 - P0-T3 Approval
 
-## Phase 1 — Repository & dev environment
+## Phase 1 — Repository & dev environment ✅
 - ✅ P1-T1 `git init`, monorepo layout (`backend/`, `frontend/`, `ml/`, `docs/`, `infra/`), `.gitignore`, `.editorconfig`, licence, README skeleton, move these docs. DoD: clean `git status`, no secrets.
 - ✅ P1-T2 Backend skeleton: uv project, FastAPI app factory, settings, structured logging, error handler, `/health`. DoD: pytest smoke test passes.
 - ✅ P1-T3 Docker Compose: db (pgvector) + redis + api + worker + mailpit; DB init script (roles, extensions). DoD: `docker compose up` → health green; extension check test.
@@ -19,24 +19,35 @@ Legend: 🔵 core · 🟣 enhancement
 - ✅ P1-T5 Frontend skeleton: Next.js + TS strict + Tailwind + shadcn/ui + theme toggle + API proxy rewrite. DoD: lint/typecheck/build pass.
 - ✅ P1-T6 GitHub Actions CI (backend + frontend + gitleaks). DoD: green pipeline.
 
-## Phase 2 — Auth, organisations, RBAC
+## Phase 2 — Auth, organisations, RBAC ✅
 - ✅ P2-T1 Schema: organizations, users, roles, permissions, role_permissions, auth_sessions, invitations, customers, audit_logs + RLS policies + seed permissions.
 - ✅ P2-T2 Password hashing, JWT, refresh rotation, login throttling.
 - ✅ P2-T3 Endpoints: org signup, customer register, login/refresh/logout/me.
 - ✅ P2-T4 Permission dependency + tenant context + scoped repository base.
 - ✅ P2-T5 Invitations + user management.
 - ✅ P2-T6 **Isolation & permission test harness** (reused by every later phase).
-- P2-T7 Frontend: auth pages, session handling, route guards, app shell.
+- ✅ P2-T7 Frontend: auth pages, session handling, route guards, app shell.
 DoD: auth unit tests, API tests, RLS tests, cross-tenant tests, Playwright login flow per role.
 
-## Phase 3 — Customer portal & ticket management
-- P3-T1 **Wireframes for 6 key screens → approval** (UI gate).
-- P3-T2 Schema: categories (+ defaults seeding), ticket_sequences, tickets, messages, events, attachments, feedback, notifications.
+## Phase 3 — Customer portal & ticket management ✅
+- ✅ P3-T1 **Wireframes for 6 key screens → approval** (UI gate; approved 2026-12-03 with D-3.1-1..7).
+- ✅ P3-T2 Schema (migration 0003): categories (+ defaults seeding), ticket_sequences, tickets, messages, events, attachments, feedback, notifications.
 - ✅ P3-T3 Ticket service and API: creation (reference generation), status state machine, events, optimistic locking (`If-Match`), customer portal and staff routes, assignment, escalation, replies and internal notes, notification records, category management, cursor pagination with exact filters.
 - ✅ P3-T4 Ticket list search (full text over subject and description, fuzzy subject, exact reference), date ranges, sort allowlists with validated cursors (the default order keeps the P3-T3 cursor), `updated_at` indexes (migration 0005) and query plans measured at 50,000 tickets.
 - ✅ P3-T5 Attachments on ticket creation, replies and internal notes (JSON or multipart, up to 5 files of PNG/JPEG/PDF/UTF-8 text, 5 MiB each, 9 MiB per request, validated while streaming by signature, extension and declared type), storage abstraction with local-disk storage (random organisation-scoped keys, atomic moves, cleanup on failure), downloads with the message's visibility and forced-download headers, `RESOLVEAI_ATTACHMENTS_ENABLED`, migration 0006 (every attachment belongs to a message), 3 new mutants. No virus scanning yet (D-P3T5-4).
 - ✅ P3-T6 Customer portal pages: My tickets (Active/Resolved/All tabs, search, status filter, sorting, Load more), new ticket with up to 5 attachments in one multipart request, ticket detail (reference, status, date-based timeline, public conversation, authenticated downloads), replies with attachments, reopen with a message, "Yes, this is solved" (close), rating once (`POST /portal/tickets/{id}/feedback`, 1 new mutant); TanStack Query; Playwright create-and-track flow.
 DoD: state-machine unit tests (all valid/invalid transitions), concurrency test for reference generation, attachment validation tests, "customer never sees internal notes" test, E2E create-and-track.
+- ✅ P3-T7 Phase 3 close-out (docs only): DoD checked against the code, roadmap status, stale doc statements corrected.
+
+Phase 3 DoD evidence (checked 2026-12-04 on `main` at `fcccaca`):
+
+| DoD item | Tests |
+|---|---|
+| State machine, all valid/invalid transitions | `backend/tests/test_ticket_rules.py` (every status pair, both outcomes) |
+| Concurrency of reference generation | `backend/tests/integration/test_ticket_api.py::test_concurrent_creations_get_distinct_consecutive_references` |
+| Attachment validation | `backend/tests/test_attachment_rules.py`, `backend/tests/test_attachment_uploads.py`, `backend/tests/integration/test_ticket_attachments.py` |
+| Customer never sees internal notes | `backend/tests/integration/security/test_ticket_access.py::test_internal_notes_never_reach_a_customer` (mutants `internal_notes_shown_to_customers`, `attachment_internal_files_to_customers`); E2E "internal notes and their files never reach the customer" |
+| E2E create-and-track | `frontend/e2e/portal.spec.ts` (create with a file, list, detail, download, reply, reopen, confirm and rate, cross-customer isolation, oversized upload, mobile/dark/error) |
 
 ## Phase 4 — Agent workspace & conversations
 - P4-T1 Agent inbox with saved views & filters.

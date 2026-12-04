@@ -21,7 +21,7 @@
 | `/` | Product landing (what ResolveAI is, demo login buttons per role) |
 | `/signup` | Create organisation |
 | `/login` | Staff login (org slug + email + password) |
-| `/invite/[token]` | Accept invitation |
+| `/invitations/accept#token=…` | Accept invitation (the token is in the URL fragment, so it never reaches the server) |
 
 ### 2.2 Customer portal: `/portal/[orgSlug]`
 Top bar: org name · My tickets · New ticket · avatar menu. Single column, mobile-first.
