@@ -482,6 +482,7 @@ detector tests fail, with no setup errors and the baseline's test count.
   customers, note text and hostile `q`/`sort`/`cursor` values, with the mutants
   `search_query_interpolated` and `customer_sort_allows_priority`.
 - Markdown (KB, messages) rendered client-side with a sanitising renderer (no raw HTML).
+  *Planned, not built yet:* today messages are shown as plain React text (escaped, no Markdown).
 - Security headers via middleware/Next config: CSP (no inline scripts), HSTS (hosted), `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`.
 
   *Implemented in P2-T7.2 as a **partial** CSP* (`frontend/src/lib/security-headers.ts`, applied
@@ -500,8 +501,8 @@ detector tests fail, with no setup errors and the baseline's test count.
   string-to-code (production), plugins (`object-src`), `<base>` hijacking, form posts to other
   origins, and framing (clickjacking). What it does **not** do: stop an injected **inline**
   script (`'unsafe-inline'`). Until SEC-FU-1, XSS protection rests on React's output escaping,
-  the sanitising Markdown renderer, access tokens held only in memory and the httpOnly refresh
-  cookie. Browser tests prove the policy is enforced (with a no-CSP control), not just sent.
+  messages rendered as plain text (no Markdown or raw HTML yet), access tokens held only in
+  memory and the httpOnly refresh cookie. Browser tests prove the policy is enforced (with a no-CSP control), not just sent.
 
   Deferred:
   - **SEC-FU-1 Strict script CSP**: `script-src` without `'unsafe-inline'`, a stricter
