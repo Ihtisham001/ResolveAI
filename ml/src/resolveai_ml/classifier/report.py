@@ -211,10 +211,10 @@ def render(stats: dict[str, Any], names: list[str]) -> str:
         for p in tuning[key]["points"]
     ]
     edge = [
-        key
+        f"{key} {g}={tuning[key]['params'][g]}"
         for key in CONFIGS
         for g, values in CONFIGS[key].grid.items()
-        if len(values) > 1 and tuning[key]["params"].get(g) in (values[0], values[-1])
+        if len(values) > 2 and tuning[key]["params"].get(g) in (values[0], values[-1])
     ]
     r2 = cells[sel]["R2"]
     r1 = cells[sel]["R1"]
@@ -319,12 +319,12 @@ def render(stats: dict[str, Any], names: list[str]) -> str:
         _table(["Config", "Parameters", "CV macro-F1", "Chosen"], grid_rows),
         "",
         (
-            f"- Chosen values on the edge of their grid: {', '.join(sorted(set(edge)))}. The grid "
+            f"- Chosen values at the end of their grid: {', '.join(edge)}. The grid "
             "was frozen and was not extended; a wider search might score a little higher."
             if edge
             else "- No chosen value is on the edge of its grid."
         ),
-        "- Logistic regression convergence warnings during CV: "
+        "- Convergence warnings during CV: "
         + ", ".join(f"{k} {tuning[k]['not_converged']}" for k in ELIGIBLE)
         + ".",
         "- The CV scores used for selection are the same scores reported above, so the selected "
@@ -465,6 +465,7 @@ def render_card(stats: dict[str, Any]) -> str:
     r1 = stats["cells"][sel]["R1"]
     entry = stats["artifacts"][SHIPPING_REGIME]
     held = r2["d1_heldout"]
+    beh = stats["diagnostics"]["behaviour"][SHIPPING_REGIME]
     weakest = min(r2["oof"]["all"]["per_class"].items(), key=lambda kv: kv[1]["f1"])
     lines = [
         f"# Model card: {entry['version']}",
@@ -535,6 +536,9 @@ def render_card(stats: dict[str, Any]) -> str:
         f"- D1-only counterpart on D7 rows: macro-F1 {_f(r1['d7_probe']['macro_f1'])} "
         "(it cannot predict two categories), showing the cost of the D1 domain alone.",
         f"- Weakest category in CV: {weakest[0]} (F1 {_f(weakest[1]['f1'])}).",
+        f"- Handwritten behavioural sentences: top-1 {beh['top1']}/{beh['cases']}, top-2 "
+        f"{beh['top2']}/{beh['cases']}, well below the CV accuracy: phrasing unlike the "
+        "training sources is the main risk.",
         "",
         "## Limitations and risks",
         "",
@@ -543,7 +547,7 @@ def render_card(stats: dict[str, Any]) -> str:
         "- Category boundaries follow ResolveAI's labelling guide; organisations that rename or "
         "add categories need retraining.",
         "- Confidence is better calibrated on the training sources than it will be on new text; "
-        "monitor override rates and the share below the review threshold (AI_ML_STRATEGY §6).",
+        "monitor override rates and the share below the review threshold (AI_ML_STRATEGY §4).",
         "",
         "## Reproduce",
         "",
