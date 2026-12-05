@@ -23,7 +23,7 @@ from typing import Any
 from ..data.sources import RAW_DIR
 from ..eda.report import OPEN, d7_category, load_d7
 from ..eda.text import abcd_ticket, normalise
-from ..labels import CATEGORIES
+from ..labels import CATEGORIES, SENTIMENTS
 from .paths import (
     GUIDE_PATH,
     LABELLING_DIR,
@@ -42,7 +42,6 @@ SECOND_PASS_SIZE = 90
 PASS1_ORDER_SEED = 4201
 PASS2_ORDER_SEED = 4203
 SPLITS = ("dev", "test")
-SENTIMENTS = ("negative", "neutral", "positive")
 
 Candidate = dict[str, Any]  # convo_id (int), split, stratum, ticket
 

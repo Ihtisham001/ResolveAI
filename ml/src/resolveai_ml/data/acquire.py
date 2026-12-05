@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         for file in entry["files"]:
             stats = entry["stats"][file["name"]]
-            rows = stats.get("rows", stats.get("conversations"))
+            rows = stats.get("rows", stats.get("conversations", len(stats.get("emotions", []))))
             print(f"{dataset} {file['name']}: {file['bytes']} bytes, {rows} records, verified")
             print(f"  sha256 {file['sha256']}")
     return 0

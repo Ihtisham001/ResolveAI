@@ -114,3 +114,18 @@ and is never used for training. Row counts are D6's test split (40 per intent).
 To decide borderline intents, examples from D6's **train** split (not acquired, not the
 evaluation rows) were read; the evaluation rows were used only to list the intents and count them.
 
+## D8 (GoEmotions): emotion → sentiment (P5-T6)
+
+`GOEMOTIONS_SENTIMENT` in `labels.py`, committed 2026-12-06 before the data was acquired or any
+model run. It is the dataset authors' own grouping (`sentiment_mapping.json` at the pinned
+commit), not ours. A row gets a sentiment only when all its emotions agree.
+
+| Sentiment | Emotions |
+|---|---|
+| Positive | admiration, amusement, approval, caring, desire, excitement, gratitude, joy, love, optimism, pride, relief |
+| Negative | anger, annoyance, disappointment, disapproval, disgust, embarrassment, fear, grief, nervousness, remorse, sadness |
+| Neutral | neutral |
+| *left out* | realization, surprise, curiosity, confusion (the authors' "ambiguous"), and any row mixing groups |
+
+Usable rows: train 36,172, test 4,539.
+

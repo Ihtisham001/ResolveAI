@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- D8 GoEmotions (P5-T6, PR 1): train and test splits (Apache 2.0, google-research `7951440`,
+  sha256 in the manifest) for sentiment only, with `GOEMOTIONS_SENTIMENT` (the authors' own
+  grouping) frozen in `labels.py` before acquisition. Usable rows: train 36,172, test 4,539.
+  Licence record lists the sentiment candidates not used (EmoWOZ non-commercial; others
+  unverifiable). Data card, mapping page, strategy §3.2 revision, tests.
 - Held-out classifier evaluation (P5-T5 PR 2). `python -m resolveai_ml.classifier evaluate`
   scores the shipped artifacts (sha256 checked against the report; no refitting or tuning) on
   ABCD dev + test (2,005 tickets, dataset scenario labels via the frozen map; also the

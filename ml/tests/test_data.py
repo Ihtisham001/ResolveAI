@@ -134,7 +134,7 @@ def test_the_committed_manifest_pins_every_approved_file() -> None:
             assert len(file["sha256"]) == 64
             assert file["bytes"] > 0
             stats = entry["stats"][file["name"]]
-            assert stats.get("rows", stats.get("conversations", 0)) > 0
+            assert stats.get("rows", stats.get("conversations", len(stats.get("emotions", []))))
 
 
 def test_verify_reports_missing_and_changed_files(tmp_path: Path) -> None:
@@ -171,6 +171,7 @@ def test_raw_data_is_git_ignored_and_the_records_are_not() -> None:
         "GOLD_SET.md",
         "cards/D1.md",
         "cards/D6_banking77.md",
+        "cards/D8_goemotions.md",
     )
     for record in records:
         assert not ignored(f"ml/data/{record}"), record
@@ -208,3 +209,19 @@ def test_abcd_stats_measures_splits_and_refuses_other_shapes(tmp_path: Path) -> 
     path.write_bytes(b"not gzip")
     with pytest.raises(VerificationError, match="gzipped"):
         abcd_stats(path)
+
+
+def test_goemotions_stats_reads_the_tsv_and_emotion_list(tmp_path: Path) -> None:
+    from resolveai_ml.data.verify import goemotions_stats
+
+    tsv = tmp_path / "test.tsv"
+    tsv.write_text('so happy\t17\tc1\nugh "fine"\t3,27\tc2\nso happy\t17\tc3\n', encoding="utf-8")
+    stats = goemotions_stats(tsv)
+    assert stats["rows"] == 3 and stats["multi_label_rows"] == 1
+    assert stats["label_id_counts"] == {"3": 1, "17": 2, "27": 1}
+    assert stats["duplicate_texts"] == {"rows": 1, "distinct_texts": 2}
+    (tmp_path / "emotions.txt").write_text("joy\nneutral\n", encoding="utf-8")
+    assert goemotions_stats(tmp_path / "emotions.txt") == {"emotions": ["joy", "neutral"]}
+    tsv.write_text("only two\tfields\n", encoding="utf-8")
+    with pytest.raises(VerificationError, match="3 fields"):
+        goemotions_stats(tsv)

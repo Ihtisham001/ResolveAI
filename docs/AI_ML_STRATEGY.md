@@ -112,8 +112,7 @@ replaced; the details and limits are in [GOLD_SET.md](../ml/data/GOLD_SET.md#sta
   later are named as weak or AI-generated and kept out of these rows.
 - An LLM labeller was considered and not built: it needs a local LLM (Ollama, most of the 8 GB
   RAM) and its labels could not support an accuracy claim.
-- Sentiment (P5-T6) lost its planned gold labels; its evaluation data is decided when P5-T6
-  starts, subject to the licence rules.
+- Sentiment (P5-T6) lost its planned gold labels; it uses D8 GoEmotions instead (§3.2).
 - §4's "must beat the old one on the gold set" means the D7 test + dev evaluation above.
 
 ## 3. Component designs
@@ -171,6 +170,18 @@ M5 embedder), which is often stronger on short noisy text. It is compared, not a
 
 **Plan:** evaluate A, B (and C as reference) on the same test sets and report all of them. Serve A locally
 and B on the hosted demo (profile setting). The model version shown in the UI makes the difference visible.
+
+**Revised (P5-T6, approved 2026-12-06).** No human-labelled customer-support sentiment set has a
+licence we may use (research in [LICENSES.md](../ml/data/LICENSES.md#d8-goemotions-acquired-2026-12-06-sentiment)).
+- Data: **D8 GoEmotions** (Apache 2.0; Reddit comments, human emotion labels grouped into three
+  sentiments by the dataset's authors). B is trained on its train split instead of TweetEval;
+  A and B are evaluated once on its test split ({b[3]:,} rows). Results are out of domain and
+  reported as such.
+- A runs only offline in `ml/`, through an optional dependency group (torch, transformers), as a
+  comparison. **B ships** whatever the comparison shows: it runs on free hosting like the
+  classifier, and there is no per-profile switch. C is not run.
+- Behaviour checks: about 30 handwritten support sentences, written by us and labelled as
+  authored test cases, never as a benchmark.
 
 ### 3.3 Priority recommendation (M4): transparent scoring model
 
