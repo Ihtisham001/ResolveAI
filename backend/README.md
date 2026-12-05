@@ -2,9 +2,10 @@
 
 FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 
-> **Status:** foundation (P1-T2 to P1-T4), identity schema (P2-T1), authentication core (P2-T2)
-> auth endpoints (P2-T3), permission/tenant-context dependencies with a scoped repository base
-> (P2-T4), and invitations and user management (P2-T5). There are no ticket features yet.
+> **Status:** Phases 1–4 complete. Foundation (P1), identity, authentication, RBAC and tenant
+> context (P2), ticket management with search, attachments and feedback (P3), and the agent
+> features of Phase 4: assignment and escalation, the customer profile and in-app notifications.
+> The ML runtime and AI features start in Phase 5.
 
 ## What exists now
 
@@ -21,13 +22,17 @@ FastAPI modular-monolith backend for ResolveAI (Python 3.12).
 | Database | `app/core/database.py` | Async engine + pool, `DbSession` request dependency, `Base` with naming convention |
 | Organisation scoping | `app/core/tenancy.py` | `bind_tenant()`, per-transaction `app.org_id`, RLS policy template |
 | Readiness | `app/modules/health/router.py` | `GET /health/ready`: database + Redis |
-| Migrations | `alembic.ini`, `migrations/` | Async Alembic, owner role only; `0001` baseline, `0002` identity & tenancy |
+| Migrations | `alembic.ini`, `migrations/` | Async Alembic, owner role only; `0001` baseline, `0002` identity & tenancy, `0003` tickets (categories, sequences, tickets, messages, events, attachments, feedback, notifications), `0004` customer category source, `0005` ticket list indexes, `0006` every attachment belongs to a message |
 | Identity schema (P2-T1) | `app/modules/{organizations,users,customers,auth,audit}/models.py`, `app/models.py` | Organisations, RBAC, users, customers, sessions, invitations, audit log; see below |
 | IDs | `app/core/ids.py` | `uuid7()`: time-ordered random UUIDv7 primary keys |
 | Authentication core (P2-T2) | `app/modules/auth/{passwords,tokens,throttle,service}.py` | Argon2id, HS256 access JWT, refresh rotation with reuse detection, login throttling |
 | Permissions and tenant context (P2-T4) | `app/modules/auth/{dependencies,permissions}.py`, `app/core/repository.py`, `TenantContext` in `app/core/tenancy.py` | `require()`, `CurrentContext`, `TenantDb`, `TenantRepository`; see below |
 | Invitations and user management (P2-T5) | `app/modules/users/{router,service,repository,schemas}.py`, `app/modules/auth/invitations.py`, `app/core/{mailer,pagination}.py` | see below |
 | Auth endpoints (P2-T3) | `app/modules/auth/{router,registration,schemas,password_policy,rate_limit}.py`, `app/core/client_ip.py` | signup, register, login, refresh, logout, me; see below |
+| Tickets (P3-T2 to P3-T6, P4-T2, P4-T3) | `app/modules/tickets/{router,service,repository,state_machine,search,views,schemas}.py` | Customer (`/portal/...`) and staff (`/tickets`) routes, status state machine, `If-Match` optimistic locking, events, internal notes, search and sorting, feedback, assignment and escalation |
+| Attachments (P3-T5) | `app/modules/tickets/{attachments,uploads}.py`, `app/core/storage.py` | Streaming validation (signature, extension, type, size), local-disk storage with organisation-scoped random keys, downloads with the message's visibility |
+| Customer profile (P4-T3b) | `app/modules/customers/{router,service,schemas}.py` | `GET /customers/{id}`: contact details, ticket counts, past CSAT |
+| Notifications (P4-T4) | `app/modules/notifications/{router,service,repository,schemas}.py` | The caller's own notifications, unread count, mark read |
 
 ## Run with Docker (recommended)
 

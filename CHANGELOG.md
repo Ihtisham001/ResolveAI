@@ -273,6 +273,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - API error-type catalogue in `docs/API_DESIGN.md` §4 (P1-T2).
 
 ### Changed
+- Phase 4 closed (P4-T5): the roadmap marks Phase 4 done, lists the tests behind each Phase 4 DoD
+  item and the deferred items, and adds P4-T6 (admin settings screens). The README no longer says
+  that no code exists: a status column separates implemented features (accounts and tenancy,
+  ticketing, agent workspace) from planned AI/ML features, and the badges, status table, folder
+  tree and getting-started text match the code. The backend and frontend READMEs say Phase 4 is
+  complete. The security mutation job's timeout went from 30 to 45 minutes (27 mutants took
+  20.5 minutes).
 - Phase 3 closed (P3-T7, docs only): the roadmap marks Phases 0–3 and P2-T7, P3-T1, P3-T2 as done
   and lists the tests behind each Phase 3 DoD item. Corrected stale statements: SECURITY_DESIGN.md
   §5 no longer lists a sanitising Markdown renderer as a current protection (planned; messages are
@@ -307,6 +314,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   All TCP connections now require SCRAM passwords (P1-T3).
 
 ### Fixed
+- `test_signup_creates_organisation_admin_and_session` failed on a slow CI runner (`expires_in`
+  898, test expected 899–900): the response counts from when it is built, so over a second can
+  pass after the token is issued. The test now accepts 890–900 (P4-T5, test only).
 - The db health check could report healthy during first-run setup (socket-only temporary server),
   letting `migrate` start too early on a fresh volume. It now requires TCP plus a query against
   `resolveai` (P1-T4, review finding M3; reproduced 3/3 before, 0/3 after).
