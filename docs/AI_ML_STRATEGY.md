@@ -254,7 +254,7 @@ score = base[category]                                  # e.g. Account Access 30
 
 ## 4. ML operations (lightweight, ₹0)
 
-- **Registry:** `ml_models` table + artifacts in `models/` (git-ignored). Published as GitHub Release assets for reproducibility. Large artifacts (roberta) are referenced by Hugging Face model ID + revision hash instead.
+- **Registry:** `ml_models` table + artifacts in `models/` (git-ignored). Published as GitHub Release assets for reproducibility; `backend/ml_runtime/models.lock.json` names the release and the sha256 of every file, `python -m ml_runtime.fetch` downloads and checks them, and the loader refuses a file whose hash, `prepare()` version or scikit-learn version differs (P5-T7). CI checks that the runtime reproduces the offline pipeline's probabilities on 600 committed rows and that macro-F1 there stays above recorded floors. Large artifacts (roberta) are referenced by Hugging Face model ID + revision hash instead.
 - **Monitoring in-app:** override rate per category, share below the confidence threshold, prediction distribution drift vs training (population stability index), weekly.
 - **Retraining:** manual script that includes agent-corrected labels; a new version must beat the old one on the D7 test + dev evaluation (§2.5) before it can be activated.
 
