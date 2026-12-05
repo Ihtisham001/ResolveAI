@@ -14,6 +14,7 @@ Raw data is never committed to this repository (see [README.md](README.md)).
 | D4 | TweetEval (`sentiment`) | **Unverified** (`unknown`) | **Excluded**: not acquired, not redistributed, not in the training pipeline |
 | D5 | Customer Support Ticket Dataset (suraj520) | CC0 1.0 (as stated on Kaggle) | Recorded only; not acquired |
 | **D6** | Banking77 | **CC BY 4.0** | **Acquired** 2026-12-06, test split only, **evaluation only** (P5-T5 PR 2) |
+| **D8** | GoEmotions | **Apache 2.0** | **Acquired** 2026-12-06 (train + test): sentiment training and evaluation (P5-T6) |
 | **D7** | ABCD (Action-Based Conversations Dataset) | **MIT** | **Acquired** in P5-T2 (approved 2026-12-05): gold-set source (test and dev splits) and training data (train split) |
 
 ## D1: Bitext customer support (acquired)
@@ -115,6 +116,30 @@ Raw data is never committed to this repository (see [README.md](README.md)).
   (https://arxiv.org/abs/2003.04807), in the data card and the evaluation report.
 - **Use:** the test split only, as an independent evaluation set; never trained or tuned on.
   [Data card](cards/D6_banking77.md).
+
+## D8: GoEmotions (acquired 2026-12-06, sentiment)
+
+- **Source:** https://github.com/google-research/google-research, revision
+  `7951440944924ac61b6e2f9a2a3c715834005c40`, files `goemotions/data/emotions.txt`, `train.tsv`,
+  `test.tsv`.
+- **Licence:** Apache License 2.0: the repository's LICENSE file; the dataset's Hugging Face card
+  (`google-research-datasets/go_emotions`) states the same. Checked 2026-12-06.
+- **What it allows:** use, modification and distribution, including commercial, with the licence
+  and notices kept.
+- **Obligations:** keep the licence and attribution with any copy; we do not redistribute the
+  data, and reports that quote it carry the attribution.
+- **Attribution we give:** "GoEmotions, Google Research, Apache License 2.0", citing Demszky et
+  al., ACL 2020. [Data card](cards/D8_goemotions.md).
+- **Provenance note:** the text is Reddit comments selected by the authors; names are masked.
+
+### Sentiment candidates not used (P5-T6 research, 2026-12-06)
+
+| Dataset | Licence found | Why not used |
+|---|---|---|
+| EmoWOZ (task-oriented dialogue emotions) | **CC BY-NC 4.0** in the authors' repository (the Hugging Face mirror's `apache-2.0` tag is not the dataset's licence) | non-commercial |
+| D4 TweetEval, SST-2/5, IMDB, Rotten Tomatoes, dair-ai/emotion | unknown or "other" | licence not verifiable |
+| Financial PhraseBank | CC BY-NC-SA 3.0 | non-commercial |
+| Yelp reviews, Amazon reviews | provider terms restrict use | terms |
 
 ## Pretrained model noted for later (P5-T6)
 

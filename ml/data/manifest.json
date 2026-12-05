@@ -611,6 +611,148 @@
         }
       },
       "title": "Action-Based Conversations Dataset (ABCD) v1.1"
+    },
+    "D8": {
+      "files": [
+        {
+          "bytes": 248,
+          "name": "emotions.txt",
+          "sha256": "45c3ef86782d2a4d7fedcd6d8c111aa0d0e94720689bd164fac94fefb4495a89",
+          "url": "https://raw.githubusercontent.com/google-research/google-research/7951440944924ac61b6e2f9a2a3c715834005c40/goemotions/data/emotions.txt"
+        },
+        {
+          "bytes": 3519053,
+          "name": "train.tsv",
+          "sha256": "1c254a142be5c00e80d819b9ae1bbd36d94b2eeb8f4b1271846508d57e57d9c5",
+          "url": "https://raw.githubusercontent.com/google-research/google-research/7951440944924ac61b6e2f9a2a3c715834005c40/goemotions/data/train.tsv"
+        },
+        {
+          "bytes": 436706,
+          "name": "test.tsv",
+          "sha256": "0587b2dd8b27b97352adbfc3fb083d46005c8946657fdc2b1ca8b1cc7f1f8be4",
+          "url": "https://raw.githubusercontent.com/google-research/google-research/7951440944924ac61b6e2f9a2a3c715834005c40/goemotions/data/test.tsv"
+        }
+      ],
+      "homepage": "https://github.com/google-research/google-research/tree/master/goemotions",
+      "licence": "Apache-2.0",
+      "licence_url": "https://github.com/google-research/google-research/blob/7951440944924ac61b6e2f9a2a3c715834005c40/LICENSE",
+      "retrieved_at": "2026-12-05",
+      "revision": "7951440944924ac61b6e2f9a2a3c715834005c40",
+      "stats": {
+        "emotions.txt": {
+          "emotions": [
+            "admiration",
+            "amusement",
+            "anger",
+            "annoyance",
+            "approval",
+            "caring",
+            "confusion",
+            "curiosity",
+            "desire",
+            "disappointment",
+            "disapproval",
+            "disgust",
+            "embarrassment",
+            "excitement",
+            "fear",
+            "gratitude",
+            "grief",
+            "joy",
+            "love",
+            "nervousness",
+            "optimism",
+            "pride",
+            "realization",
+            "relief",
+            "remorse",
+            "sadness",
+            "surprise",
+            "neutral"
+          ]
+        },
+        "test.tsv": {
+          "duplicate_ids": 0,
+          "duplicate_texts": {
+            "distinct_texts": 5421,
+            "rows": 6
+          },
+          "empty_texts": 0,
+          "label_id_counts": {
+            "0": 504,
+            "1": 264,
+            "10": 267,
+            "11": 123,
+            "12": 37,
+            "13": 103,
+            "14": 78,
+            "15": 352,
+            "16": 6,
+            "17": 161,
+            "18": 238,
+            "19": 23,
+            "2": 198,
+            "20": 186,
+            "21": 16,
+            "22": 145,
+            "23": 11,
+            "24": 56,
+            "25": 156,
+            "26": 141,
+            "27": 1787,
+            "3": 320,
+            "4": 351,
+            "5": 135,
+            "6": 153,
+            "7": 284,
+            "8": 83,
+            "9": 151
+          },
+          "multi_label_rows": 837,
+          "rows": 5427
+        },
+        "train.tsv": {
+          "duplicate_ids": 0,
+          "duplicate_texts": {
+            "distinct_texts": 43189,
+            "rows": 221
+          },
+          "empty_texts": 0,
+          "label_id_counts": {
+            "0": 4130,
+            "1": 2328,
+            "10": 2022,
+            "11": 793,
+            "12": 303,
+            "13": 853,
+            "14": 596,
+            "15": 2662,
+            "16": 77,
+            "17": 1452,
+            "18": 2086,
+            "19": 164,
+            "2": 1567,
+            "20": 1581,
+            "21": 111,
+            "22": 1110,
+            "23": 153,
+            "24": 545,
+            "25": 1326,
+            "26": 1060,
+            "27": 14219,
+            "3": 2470,
+            "4": 2939,
+            "5": 1087,
+            "6": 1368,
+            "7": 2191,
+            "8": 641,
+            "9": 1269
+          },
+          "multi_label_rows": 7102,
+          "rows": 43410
+        }
+      },
+      "title": "GoEmotions (train and test splits)"
     }
   },
   "schema": 1

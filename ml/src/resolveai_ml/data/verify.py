@@ -17,6 +17,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from .goemotions import read_emotions, read_examples
 from .sources import MANIFEST_PATH, RAW_DIR, SOURCES, Source
 
 # Columns whose distinct values are counted (labels); other columns only get empty counts.
@@ -119,9 +120,34 @@ def abcd_stats(path: Path) -> dict[str, Any]:
     }
 
 
+def goemotions_stats(path: Path) -> dict[str, Any]:
+    """emotions.txt: the emotion list. A TSV split: rows, emotion counts, multi-label rows."""
+    try:
+        if path.suffix == ".txt":
+            return {"emotions": read_emotions(path)}
+        examples = read_examples(path)
+    except (UnicodeDecodeError, ValueError) as error:
+        raise VerificationError(f"{path.name}: {error}") from None
+    counts: Counter[int] = Counter(i for e in examples for i in e.labels)
+    texts = Counter(_normalised(e.text) for e in examples)
+    return {
+        "rows": len(examples),
+        "empty_texts": sum(not e.text.strip() for e in examples),
+        "multi_label_rows": sum(len(e.labels) > 1 for e in examples),
+        "label_id_counts": {str(k): counts[k] for k in sorted(counts)},
+        "duplicate_ids": len(examples) - len({e.id for e in examples}),
+        "duplicate_texts": {
+            "rows": sum(count - 1 for count in texts.values() if count > 1),
+            "distinct_texts": len(texts),
+        },
+    }
+
+
 def measure(path: Path, source: Source) -> dict[str, Any]:
     if source.format == "abcd-json-gz":
         return abcd_stats(path)
+    if source.format == "goemotions":
+        return goemotions_stats(path)
     return csv_stats(path, source.expected_columns)
 
 

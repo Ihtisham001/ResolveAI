@@ -14,7 +14,11 @@ from resolveai_ml.labels import (
     CATEGORIES,
     D1_INTENTS,
     D7_SUBFLOWS,
+    GOEMOTIONS_EMOTIONS,
+    GOEMOTIONS_SENTIMENT,
+    SENTIMENTS,
     d7_subflow_key,
+    goemotions_sentiment,
 )
 
 SCENARIO = {
@@ -131,6 +135,20 @@ def test_label_maps_cover_every_label_in_the_acquired_files() -> None:
     d6 = manifest["D6"]["stats"]["test.csv"]["label_counts"]["category"]
     assert set(BANKING77_EVAL) == set(d6)  # every intent decided: mapped or excluded
     assert set(BANKING77_EVAL.values()) - {None} <= set(CATEGORIES)
+    d8 = manifest["D8"]["stats"]
+    assert d8["emotions.txt"]["emotions"] == list(GOEMOTIONS_EMOTIONS)  # ids index this order
+    assert set(GOEMOTIONS_SENTIMENT) == set(GOEMOTIONS_EMOTIONS)
+    assert set(GOEMOTIONS_SENTIMENT.values()) == {*SENTIMENTS, None}
+    for split in ("train.tsv", "test.tsv"):
+        assert max(int(i) for i in d8[split]["label_id_counts"]) < len(GOEMOTIONS_EMOTIONS)
+
+
+def test_goemotions_sentiment_needs_one_agreeing_group() -> None:
+    assert goemotions_sentiment(["joy", "gratitude"]) == "positive"
+    assert goemotions_sentiment(["neutral"]) == "neutral"
+    assert goemotions_sentiment(["anger", "joy"]) is None  # mixed
+    assert goemotions_sentiment(["confusion"]) is None  # the authors' ambiguous group
+    assert goemotions_sentiment(["neutral", "annoyance"]) is None
 
 
 def test_d6_is_evaluation_only() -> None:
@@ -138,6 +156,7 @@ def test_d6_is_evaluation_only() -> None:
     for path in (ML_ROOT / "src" / "resolveai_ml" / "preprocess").glob("*.py"):
         code = path.read_text(encoding="utf-8")
         assert '"D6"' not in code and "BANKING77" not in code, path.name
+        assert '"D8"' not in code and "GOEMOTIONS" not in code, path.name  # sentiment only
 
 
 def test_the_committed_report_matches_the_committed_stats() -> None:

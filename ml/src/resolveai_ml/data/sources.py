@@ -2,7 +2,7 @@
 
 Only datasets approved for use are listed here. The licence findings for every candidate,
 including those not acquired (D2-D5), are recorded in ml/data/LICENSES.md. D6 is evaluation
-only: it is never read by preprocessing or training.
+only: it is never read by preprocessing or training. D8 is for sentiment (P5-T6) only.
 
 Expected checksums are not kept here: they live in ml/data/manifest.json, written once with
 ``--pin`` from the downloaded file and committed, so every later download is verified against it.
@@ -35,7 +35,7 @@ class Source:
     licence_url: str
     files: tuple[SourceFile, ...]
     # How the files are measured: a CSV with these exact columns, or ABCD's gzipped JSON.
-    format: Literal["csv", "abcd-json-gz"] = "csv"
+    format: Literal["csv", "abcd-json-gz", "goemotions"] = "csv"
     expected_columns: tuple[str, ...] = ()
 
 
@@ -44,6 +44,12 @@ _BITEXT_REVISION = "430d1a89bd93bd1fa23c16f29dd53e73f0087443"
 _BITEXT_FILE = "Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv"
 
 _ABCD_REVISION = "6b8700ce67c6b37b062dd7a60abc76d7ef832a97"
+
+_GOEMOTIONS_REVISION = "7951440944924ac61b6e2f9a2a3c715834005c40"  # google-research/google-research
+_GOEMOTIONS_RAW = (
+    "https://raw.githubusercontent.com/google-research/google-research/"
+    f"{_GOEMOTIONS_REVISION}/goemotions/data"
+)
 
 # The authors' own CSV (the Hugging Face mirror is Parquet, which would need a new dependency).
 _BANKING77_REVISION = "57ec275d8078af65b7731c2a98be812d844a6d6b"
@@ -108,5 +114,21 @@ SOURCES: dict[str, Source] = {
             ),
         ),
         expected_columns=("text", "category"),
+    ),
+    "D8": Source(
+        id="D8",
+        title="GoEmotions (train and test splits)",
+        homepage="https://github.com/google-research/google-research/tree/master/goemotions",
+        revision=_GOEMOTIONS_REVISION,
+        licence="Apache-2.0",
+        licence_url=(
+            "https://github.com/google-research/google-research/blob/"
+            f"{_GOEMOTIONS_REVISION}/LICENSE"
+        ),
+        files=tuple(
+            SourceFile(name=name, url=f"{_GOEMOTIONS_RAW}/{name}", max_bytes=20 * 1024 * 1024)
+            for name in ("emotions.txt", "train.tsv", "test.tsv")
+        ),
+        format="goemotions",
     ),
 }
