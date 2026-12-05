@@ -84,7 +84,8 @@ def select(oof_macro_f1: dict[str, float]) -> dict[str, Any]:
     best_lr = max(LR_CONFIGS, key=lambda k: (oof_macro_f1[k], -LR_CONFIGS.index(k)))
     svm = oof_macro_f1[SVM_CONFIG]
     lr = oof_macro_f1[best_lr]
-    chosen = SVM_CONFIG if svm - lr > LR_MARGIN else best_lr
+    # Rounded so that a difference of exactly 1.0 point is not "more than" it by float error.
+    chosen = SVM_CONFIG if round(svm - lr, 9) > LR_MARGIN else best_lr
     return {
         "best_lr": best_lr,
         "best_lr_macro_f1": lr,
