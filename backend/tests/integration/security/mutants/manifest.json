@@ -192,6 +192,13 @@
       "detectors": [
         "test_ticket_access.py::test_another_customers_ticket_is_indistinguishable_from_a_missing_one[POST/feedback]"
       ]
+    },
+    {
+      "name": "notifications_not_filtered_by_user",
+      "weakens": "a user's notification list includes colleagues' notifications in the same organisation",
+      "detectors": [
+        "test_notification_access.py::test_a_colleague_never_sees_or_counts_your_notifications"
+      ]
     }
   ]
 }

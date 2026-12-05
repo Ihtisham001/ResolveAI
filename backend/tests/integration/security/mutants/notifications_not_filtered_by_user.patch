@@ -1,0 +1,8 @@
+diff --git a/backend/app/modules/notifications/repository.py b/backend/app/modules/notifications/repository.py
+--- a/backend/app/modules/notifications/repository.py
++++ b/backend/app/modules/notifications/repository.py
+@@ -40,3 +40,3 @@
+         """The user's notifications, newest first; one extra row tells if there is more."""
+-        statement = self._select().where(Notification.user_id == user_id)
++        statement = self._select()  # MUTANT
+         if unread_only:

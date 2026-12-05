@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- In-app notifications (P4-T4, FR-2.13): a bell in the staff top bar with the unread count
+  (polled every 30 seconds and on window focus) and the latest 20 notifications in words, for
+  assignments, customer replies and escalations; opening one marks it read and opens the ticket,
+  and "Mark all read" clears them, with loading, empty and error (retry) states. Backend:
+  `GET /notifications` (own, newest first, cursor paging, `?unread=true`),
+  `GET /notifications/unread-count` and `POST /notifications/read` (`ids` or `all`), staff only;
+  every query filters on the caller, other ids are ignored, and payloads stay pointers (no
+  message text). Security harness routes and a new mutant (`notifications_not_filtered_by_user`,
+  27 in total). shadcn `popover` added (no new package). No migration.
 - Customer profile panel in the ticket workspace (P4-T3b, FR-2.12): agents and admins see the
   customer's contact details (email and phone links, external reference, portal account, customer
   since), ticket counts (total, open, resolved), past CSAT as PRODUCT_REQUIREMENTS §6 defines it

@@ -55,3 +55,9 @@ export type TicketEventPage = Schemas["Page_TicketEventOut_"];
 // Staff app (P4-T3b customer profile panel, FR-2.12).
 export type CustomerProfile = Schemas["CustomerProfile"];
 export type CustomerCsat = Schemas["Csat"];
+
+// Staff app (P4-T4 in-app notifications, FR-2.13).
+export type NotificationOut = Schemas["NotificationOut"];
+export type NotificationType = NotificationOut["type"];
+export type NotificationPage = Schemas["Page_NotificationOut_"];
+export type UnreadCount = Schemas["UnreadCount"];

@@ -12,6 +12,7 @@ import type { SessionManager } from "@/lib/auth/session-manager";
 import { cn } from "@/lib/utils";
 
 import { isActive, STAFF_NAV, visibleNav } from "./nav";
+import { NotificationBell } from "./notification-bell";
 import { SessionGuard, useMe } from "./session-guard";
 import { UserMenu } from "./user-menu";
 
@@ -26,7 +27,8 @@ export function StaffApp({ children, manager }: { children: ReactNode; manager?:
   );
 }
 
-/** Collapsible sidebar (items by permission) and top bar (organisation, theme, user menu). */
+/** Collapsible sidebar (items by permission) and top bar (organisation, notifications, theme,
+ * user menu). */
 export function AppShell({ children }: { children: ReactNode }) {
   const me = useMe();
   const pathname = usePathname();
@@ -87,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="flex h-14 items-center justify-between gap-3 border-b px-4">
           <p className="truncate font-medium">{me.organization.name}</p>
           <div className="flex items-center gap-1">
+            {me.permissions.includes("tickets.read.all") && <NotificationBell />}
             <ThemeToggle />
             <UserMenu />
           </div>
