@@ -65,6 +65,8 @@ blob-report/
 !/ml/data/gold/
 # Labelling batches hold ticket text: generated locally, never committed.
 /ml/labelling/batch-*.js
+# Labelling progress saved by `gold label` (imported into ml/data/gold/ when complete).
+/ml/labelling/progress-*
 /ml/artifacts/
 /ml/reports/tmp/
 /models/

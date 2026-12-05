@@ -338,3 +338,105 @@ def test_guide_and_page_agree_on_keys_and_never_show_the_stratum() -> None:
     assert not re.search(r"\.(convo_id|stratum|flow|subflow)\b", app)
     page = (LABELLING_DIR / "index.html").read_text(encoding="utf-8")
     assert "default-src 'none'" in page
+
+
+# --- local labelling server ----------------------------------------------------------------
+
+
+@pytest.fixture
+def server(tmp_path):
+    import threading
+
+    from resolveai_ml.gold import serve
+
+    for name in ("index.html", "app.js", "style.css"):
+        (tmp_path / name).write_text(name, encoding="utf-8")
+    items = [(f"p1-00{i}", {"convo_id": i, "stratum": "x", "ticket": f"text {i}"}) for i in (1, 2)]
+    (tmp_path / "batch-pass1.js").write_text(
+        batch_script(b"sample", 1, items, "guide"), encoding="utf-8"
+    )
+    httpd = serve.make_server(0, tmp_path)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield httpd, tmp_path
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def call(httpd, method: str, path: str, body: object = None, **headers: str):
+    import http.client
+
+    port = httpd.server_address[1]
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    data = json.dumps(body).encode() if body is not None else None
+    sent = {"Content-Type": "application/json", **headers} if data else headers
+    conn.request(method, path, body=data, headers=sent)
+    response = conn.getresponse()
+    status, text = response.status, response.read()
+    conn.close()
+    return status, text
+
+
+def progress(*entries: tuple[str, str, str]) -> dict[str, object]:
+    return {"batch_id": batch_id(b"sample", 1), "pass": 1, "items": [
+        {"key": k, "category": c, "sentiment": "neutral", "labelled_at": t} for k, c, t in entries
+    ]}  # fmt: skip
+
+
+def test_server_serves_only_the_page_files(server) -> None:
+    httpd, _ = server
+    assert call(httpd, "GET", "/")[0] == 200
+    assert call(httpd, "GET", "/batch-pass1.js")[0] == 200
+    for path in ("/../gold/sample.csv", "/GUIDE.md", "/progress-pass1.json", "/batch-pass2.js"):
+        assert call(httpd, "GET", path)[0] == 404
+    assert call(httpd, "GET", "/", Host="evil.example:80")[0] == 403
+
+
+def test_server_saves_merges_and_never_loses_labels(server) -> None:
+    httpd, folder = server
+    early, late = "2026-12-06T10:00:00Z", "2026-12-06T11:00:00Z"
+    status, _ = call(
+        httpd,
+        "POST",
+        "/progress?pass=1",
+        progress(("p1-001", "payment_issues", early), ("p1-002", "unclear", late)),
+    )
+    assert status == 200
+    # A stale tab sends one older label and nothing else: the saved labels survive.
+    status, text = call(httpd, "POST", "/progress?pass=1",
+                        progress(("p1-002", "refund_requests", early)))  # fmt: skip
+    assert status == 200 and json.loads(text)["saved"] == 2
+    saved = json.loads((folder / "progress-pass1.json").read_text(encoding="utf-8"))
+    assert saved["batch_id"] == batch_id(b"sample", 1)
+    assert {i["key"]: i["category"] for i in saved["items"]} == {
+        "p1-001": "payment_issues", "p1-002": "unclear"}  # fmt: skip
+    assert (folder / "progress-pass1.bak").exists()
+    status, text = call(httpd, "GET", "/progress?pass=1")
+    assert status == 200 and len(json.loads(text)["items"]) == 2
+
+
+def test_server_rejects_foreign_or_malformed_saves(server) -> None:
+    httpd, folder = server
+    good = progress(("p1-001", "payment_issues", "2026-12-06T10:00:00Z"))
+    assert call(httpd, "POST", "/progress?pass=1", {**good, "batch_id": "other-p1"})[0] == 400
+    assert call(httpd, "POST", "/progress?pass=1", progress(("p9-999", "x", "t")))[0] == 400
+    assert call(httpd, "POST", "/progress?pass=2", good)[0] == 400  # no pass-2 batch here
+    assert call(httpd, "POST", "/progress?pass=1", good, Origin="https://evil.example")[0] == 403
+    assert call(httpd, "POST", "/progress?pass=1", good, **{"Content-Type": "text/plain"})[0] == 415
+    assert not (folder / "progress-pass1.json").exists()
+
+
+def test_saved_progress_is_what_import_reads(tmp_path) -> None:
+    from resolveai_ml.gold import __main__ as cli
+    from resolveai_ml.gold import serve
+    from resolveai_ml.gold.paths import progress_path
+
+    sample_path = tmp_path / "sample.csv"
+    write_csv(sample_path, SAMPLE_COLUMNS, SAMPLE)  # type: ignore[arg-type]
+    payload = export(1, [item("p1-001"), item("p1-002")])
+    payload["batch_id"] = batch_id(sample_path.read_bytes(), 1)
+    saved = progress_path(1, tmp_path)
+    serve.write_progress(saved, serve.merge(None, payload))
+    kwargs = {"sample_path": sample_path, "gold_dir": tmp_path, "labelling_dir": tmp_path}
+    out = ingest.import_export(saved, 1, **kwargs)
+    assert [r["convo_id"] for r in read_csv(out)] == ["10", "11"]
+    assert cli.main(["import", str(tmp_path / "missing.json"), "--pass", "1"]) == 1

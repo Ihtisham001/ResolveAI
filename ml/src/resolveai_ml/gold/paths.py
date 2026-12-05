@@ -31,6 +31,11 @@ def batch_id(sample_bytes: bytes, pass_no: int) -> str:
     return f"{hashlib.sha256(sample_bytes).hexdigest()[:12]}-p{pass_no}"
 
 
+def progress_path(pass_no: int, labelling_dir: Path = LABELLING_DIR) -> Path:
+    """Saved by ``gold label`` after every label; export format, no ticket text; git-ignored."""
+    return labelling_dir / f"progress-pass{pass_no}.json"
+
+
 def read_csv(path: Path) -> list[dict[str, str]]:
     with path.open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))

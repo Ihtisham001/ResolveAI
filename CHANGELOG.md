@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Easier gold-set labelling (P5-T3). `python -m resolveai_ml.gold label [--pass N]` serves the
+  labelling page on 127.0.0.1 only (standard library) and saves every label to a git-ignored
+  `ml/labelling/progress-passN.json`, merged label by label so a save never removes one; no
+  download is needed and progress survives a cleared browser. `gold import --pass N` reads that
+  file by default. The page gains a "saved to disk" line, first-visit instructions and a key
+  table (**?**). Labels, categories, sample and blind design are unchanged.
 - Ticket classifier training and evaluation (P5-T5, PR 1). `python -m resolveai_ml.classifier
   train` runs the approved matrix (dummy, ComplementNB, LR word, LR word+char, LinearSVC
   word+char; D1 only vs D1 + D7 train) with 5-fold grouped CV on the P5-T4 near-duplicate groups,

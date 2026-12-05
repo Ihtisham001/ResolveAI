@@ -22,7 +22,7 @@ Planned layout (see [AI_ML_STRATEGY.md](../docs/AI_ML_STRATEGY.md)):
 ml/
   data/          # NOT committed (git-ignored) except data/README.md: download scripts fetch raw data
   notebooks/     # EDA (outputs cleared before commit)
-  labelling/     # gold-set labelling guide and offline page (P5-T3); batches with text are git-ignored
+  labelling/     # gold-set labelling guide and local page (P5-T3); batches with text are git-ignored
   src/           # resolveai_ml: data acquisition (P5-T1), EDA (P5-T2), gold set (P5-T3), preprocessing (P5-T4), classifier (P5-T5)
   reports/       # generated metrics, confusion matrices, model cards (committed)
   artifacts/     # trained models (git-ignored; published as GitHub Release assets)

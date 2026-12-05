@@ -22,5 +22,16 @@ kbd { font: .8em ui-monospace, monospace; border: 1px solid var(--border); borde
 textarea { width: 100%; font: inherit; padding: .5rem; border: 1px solid var(--border); border-radius: .4rem; background: transparent; color: inherit; }
 .move { display: flex; justify-content: space-between; margin-top: 1rem; }
 #guide { border-top: 1px solid var(--border); margin-top: 1.5rem; padding-top: 1rem; }
-#guide-text { white-space: pre-wrap; font: .9rem/1.45 ui-monospace, monospace; }
+#guide-text { white-space: pre-wrap; font: .95rem/1.55 system-ui, sans-serif; max-width: 70ch; }
 pre { padding: .75rem; border: 1px solid var(--border); border-radius: .4rem; }
+#saved { margin: .5rem 0 0; font-weight: 600; min-height: 1.5em; }
+#saved.ok { color: #15803d; }
+#saved.error, .warning { color: #b45309; }
+.warning { border: 1px solid currentColor; border-radius: .4rem; padding: .5rem .75rem; }
+.help { margin-top: .75rem; border: 1px solid var(--border); border-radius: .5rem; padding: .5rem 1rem; }
+.help summary { cursor: pointer; font-weight: 600; }
+.help table { border-collapse: collapse; margin: .5rem 0; }
+.help th, .help td { padding: .2rem .6rem; text-align: left; }
+.help caption { text-align: left; font-weight: 600; }
+.choices button { min-height: 2.5rem; }
+.actions { margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: .75rem; }

@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- Offline only: no network access, no inline code; ticket text is rendered as plain text. -->
+  <!-- Local only: the page talks to nothing but the `gold label` server on 127.0.0.1 (or to
+       nothing at all when opened as a file). No inline code; ticket text is plain text. -->
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; form-action 'none'; base-uri 'none'">
+        content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; connect-src 'self'; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <title>ResolveAI gold-set labelling</title>
   <link rel="stylesheet" href="style.css">
@@ -16,14 +17,38 @@
       <progress id="progress" max="1" value="0"></progress>
       <span id="progress-text"></span>
     </div>
-    <div class="actions">
-      <button type="button" id="next-unlabelled">Next unlabelled</button>
-      <button type="button" id="export">Export</button>
-      <label class="file">Restore from export <input type="file" id="restore" accept="application/json,.json"></label>
-      <button type="button" id="toggle-guide">Guide (G)</button>
-    </div>
+    <p id="saved" role="status" aria-live="polite"></p>
+    <p id="file-mode" class="warning" hidden>
+      This page was opened as a file, so labels are kept only inside this browser.
+      For automatic saving to disk, close this tab and start the page from a terminal in the
+      repository's <code>ml/</code> folder with:
+      <code>uv run python -m resolveai_ml.gold label</code>
+    </p>
     <p id="status" role="status" aria-live="polite"></p>
   </header>
+
+  <details id="help" class="help">
+    <summary>How to label (read once)</summary>
+    <ol>
+      <li>Read the ticket. Press <kbd>G</kbd> or click <b>Guide</b> whenever you are unsure.</li>
+      <li>Pick a <b>category</b>: keys <kbd>1</kbd>–<kbd>8</kbd>, or <kbd>U</kbd> for Unclear.
+        Clicking the buttons works too.</li>
+      <li>Pick a <b>sentiment</b>: <kbd>Q</kbd> negative, <kbd>W</kbd> neutral,
+        <kbd>E</kbd> positive.</li>
+      <li>Once both are picked, the next ticket opens by itself. Every label is saved at once;
+        the green line at the top says when.</li>
+      <li>Made a mistake? Press <kbd>←</kbd> to go back and pick again.</li>
+      <li>Stop whenever you like: close the tab, then press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the
+        terminal. Run the same command later to carry on where you left off.</li>
+    </ol>
+    <table>
+      <caption>All keys</caption>
+      <tr><th>1–8, U</th><td>category</td><th>Q W E</th><td>sentiment</td></tr>
+      <tr><th>← →</th><td>previous / next ticket</td><th>N</th><td>write a note (Esc to leave)</td></tr>
+      <tr><th>G</th><td>show or hide the guide</td><th>?</th><td>show or hide these instructions</td></tr>
+    </table>
+    <p>Notes are optional and are published: never copy ticket text into them.</p>
+  </details>
 
   <main id="workspace" hidden>
     <section class="ticket">
@@ -32,25 +57,32 @@
     </section>
 
     <section aria-labelledby="category-heading">
-      <h3 id="category-heading">Category</h3>
+      <h3 id="category-heading">Category <small>keys 1–8, U</small></h3>
       <div id="categories" class="choices"></div>
     </section>
 
     <section aria-labelledby="sentiment-heading">
-      <h3 id="sentiment-heading">Sentiment</h3>
+      <h3 id="sentiment-heading">Sentiment <small>keys Q, W, E</small></h3>
       <div id="sentiments" class="choices"></div>
     </section>
 
     <section>
-      <label for="note"><h3>Note <small>(N; Esc to leave. Published: never copy ticket text.)</small></h3></label>
+      <label for="note"><h3>Note <small>optional · N to write, Esc to leave · never copy ticket text</small></h3></label>
       <textarea id="note" maxlength="200" rows="2"></textarea>
     </section>
 
     <nav class="move">
       <button type="button" id="prev">← Previous</button>
+      <button type="button" id="next-unlabelled">Next unlabelled</button>
       <button type="button" id="next">Next →</button>
     </nav>
   </main>
+
+  <div class="actions">
+    <button type="button" id="toggle-guide">Guide (G)</button>
+    <button type="button" id="export">Download a backup copy</button>
+    <label class="file">Load a backup copy <input type="file" id="restore" accept="application/json,.json"></label>
+  </div>
 
   <aside id="guide" hidden>
     <h2>Labelling guide</h2>
@@ -61,8 +93,8 @@
     <h2>No batch loaded</h2>
     <p>Generate the batches first. In a terminal, from the repository's <code>ml/</code> folder:</p>
     <pre>uv run python -m resolveai_ml.data.acquire D1 D7
-uv run python -m resolveai_ml.gold sample</pre>
-    <p>then reload this page. Open <code>index.html?pass=2</code> for the second pass.</p>
+uv run python -m resolveai_ml.gold sample
+uv run python -m resolveai_ml.gold label</pre>
   </section>
 
   <script src="app.js"></script>
