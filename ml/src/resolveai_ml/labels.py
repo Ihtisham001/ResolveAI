@@ -11,6 +11,13 @@ Two maps per source:
   subscription services and credit → Subscription Issues (rule 3). D1's ``complaint`` (about
   service in general, not a product) stays out (``None``).
 
+- ``BANKING77_EVAL``: D6 BANKING77 intents → categories, **for evaluation only** (P5-T5 PR 2).
+  Committed before any model saw D6. An intent is mapped only when the labelling guide's
+  definition and rules place all of it in one category; ``None`` excludes it (banking operations
+  with no e-commerce counterpart, card or app faults that are not the website, and intents that
+  straddle two categories). Technical Problems, Subscription Issues and Product Complaints get
+  no intent.
+
 Category keys are the defaults every organisation gets (backend/app/modules/tickets/defaults.py).
 """
 
@@ -139,6 +146,96 @@ TRAINING_D7: dict[str, str | None] = {
     "manage_account/status_credit_missing": "subscription_issues",  # rule 3
     "manage_account/status_service_added": "subscription_issues",  # rule 3
     "manage_account/status_service_removed": "subscription_issues",  # rule 3
+}
+
+BANKING77_EVAL: dict[str, str | None] = {
+    # Payment Issues: a charge or fee the customer is querying (guide: "a charge, a fee").
+    "card_payment_fee_charged": "payment_issues",
+    "card_payment_not_recognised": "payment_issues",
+    "card_payment_wrong_exchange_rate": "payment_issues",
+    "cash_withdrawal_charge": "payment_issues",
+    "direct_debit_payment_not_recognised": "payment_issues",
+    "extra_charge_on_statement": "payment_issues",
+    "pending_card_payment": "payment_issues",
+    "reverted_card_payment?": "payment_issues",
+    "transaction_charged_twice": "payment_issues",
+    "transfer_fee_charged": "payment_issues",
+    # Refund Requests: money back, or news of a refund.
+    "Refund_not_showing_up": "refund_requests",
+    "request_refund": "refund_requests",
+    # Account Access: login and account details (D1's delete_account is Account Access too).
+    "edit_personal_details": "account_access",
+    "passcode_forgotten": "account_access",
+    "terminate_account": "account_access",
+    # Delivery Issues: where the ordered item (a card) is, and when it arrives.
+    "card_arrival": "delivery_issues",
+    "card_delivery_estimate": "delivery_issues",
+    # General Enquiries: information about products and policies.
+    "age_limit": "general_enquiries",
+    "atm_support": "general_enquiries",
+    "card_acceptance": "general_enquiries",
+    "country_support": "general_enquiries",
+    "fiat_currency_support": "general_enquiries",
+    "supported_cards_and_currencies": "general_enquiries",
+    "top_up_limits": "general_enquiries",
+    "visa_or_mastercard": "general_enquiries",
+    # Excluded: straddle two categories (fee policy question vs charge; declined payment is
+    # Technical or Payment under rule 2; mixed limit and how-to questions).
+    "declined_card_payment": None,
+    "disposable_card_limits": None,
+    "exchange_charge": None,
+    "top_up_by_bank_transfer_charge": None,
+    "top_up_by_card_charge": None,
+    # Excluded: physical card, PIN or app faults, not the website (Technical Problems is only
+    # the website in the guide).
+    "apple_pay_or_google_pay": None,
+    "card_not_working": None,
+    "card_swallowed": None,
+    "contactless_not_working": None,
+    "virtual_card_not_working": None,
+    # Excluded: banking operations with no e-commerce counterpart.
+    "activate_my_card": None,
+    "automatic_top_up": None,
+    "balance_not_updated_after_bank_transfer": None,
+    "balance_not_updated_after_cheque_or_cash_deposit": None,
+    "beneficiary_not_allowed": None,
+    "cancel_transfer": None,
+    "card_about_to_expire": None,
+    "card_linking": None,
+    "cash_withdrawal_not_recognised": None,
+    "change_pin": None,
+    "compromised_card": None,
+    "declined_cash_withdrawal": None,
+    "declined_transfer": None,
+    "exchange_rate": None,
+    "exchange_via_app": None,
+    "failed_transfer": None,
+    "get_disposable_virtual_card": None,
+    "get_physical_card": None,
+    "getting_spare_card": None,
+    "getting_virtual_card": None,
+    "lost_or_stolen_card": None,
+    "lost_or_stolen_phone": None,
+    "order_physical_card": None,
+    "pending_cash_withdrawal": None,
+    "pending_top_up": None,
+    "pending_transfer": None,
+    "pin_blocked": None,
+    "receiving_money": None,
+    "top_up_by_cash_or_cheque": None,
+    "top_up_failed": None,
+    "top_up_reverted": None,
+    "topping_up_by_card": None,
+    "transfer_into_account": None,
+    "transfer_not_received_by_recipient": None,
+    "transfer_timing": None,
+    "unable_to_verify_identity": None,
+    "verify_my_identity": None,
+    "verify_source_of_funds": None,
+    "verify_top_up": None,
+    "why_verify_identity": None,
+    "wrong_amount_of_cash_received": None,
+    "wrong_exchange_rate_for_cash_withdrawal": None,
 }
 
 _SUFFIX = re.compile(r"_\d+$")
