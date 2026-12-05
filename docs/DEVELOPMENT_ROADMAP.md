@@ -74,7 +74,7 @@ Deferred from Phase 4 (documented): SLA-risk notifications, the At risk / Breach
 - ✅ P5-T2 EDA notebook/report (class balance, lengths, duplicates, leakage check). Done 2026-12-05 as a script-generated report (`ml/reports/eda/`), plus D7 ABCD acquired (MIT) as the gold-set source and for the two categories D1 lacks; gold-set sampling rules fixed in `ml/data/GOLD_SET.md`.
 - P5-T3 Labelling guide + gold-set labelling (with agreement measurement). *Your manual effort is needed here.* In progress: PR A (guide, offline labelling page, deterministic sample of 600 + 90, validated import, agreement report) merged; PR B (labels and report) after both passes.
 - ✅ P5-T4 Preprocessing module + tests. Done 2026-12-05: shared versioned `prepare()` with a golden fixture for P5-T7, guide-based training map, deduplication, gold-set protection, near-duplicate groups and a grouped D1 held-out split (`ml/reports/preprocess/`).
-- P5-T5 Classifier training/comparison/tuning script → evaluation report.
+- P5-T5 Classifier training/comparison/tuning script → evaluation report. In progress: PR 1 (matrix of 5 configs × 2 regimes, grouped CV, frozen selection rule → LR word+char on D1 + D7, D1 held-out, domain-shift probe, artifacts, `ml/reports/classifier/`); PR 2 (gold-set evaluation) after P5-T3 PR B.
 - P5-T6 Sentiment: pretrained vs trained baseline evaluation.
 - P5-T7 Model registry table, artifact loading, `ml_runtime` predict API.
 - P5-T8 Worker job `analyse_ticket` + `ticket_ai_analyses` + sweeper + AI triage panel (category, sentiment, needs-review, apply/override).

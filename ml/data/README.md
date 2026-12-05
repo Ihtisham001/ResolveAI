@@ -33,6 +33,7 @@ uv run python -m resolveai_ml.data.verify           # offline: re-hash and re-me
 uv run python -m resolveai_ml.eda                   # regenerate reports/eda/ (P5-T2)
 uv run python -m resolveai_ml.gold sample           # gold sample + local labelling batches (P5-T3)
 uv run python -m resolveai_ml.preprocess            # data/processed/train.jsonl + reports/preprocess/ (P5-T4)
+uv run python -m resolveai_ml.classifier train      # artifacts/<version>/ + reports/classifier/ (P5-T5)
 ```
 
 - A download is moved into `data/raw/` only if its sha256 matches `manifest.json`; otherwise it

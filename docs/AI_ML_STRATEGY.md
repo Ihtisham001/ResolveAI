@@ -115,6 +115,25 @@ M5 embedder), which is often stronger on short noisy text. It is compared, not a
 
 **Tests:** artifact loads; deterministic output for fixed inputs; minimum-performance regression test on a small frozen fixture (fails CI if macro-F1 drops below a recorded floor); behavioural tests (e.g. "my card was charged twice" → Payment in top-2).
 
+**As built (P5-T5 PR 1, approved 2026-12-06):** [evaluation report](../ml/reports/classifier/EVAL_REPORT.md),
+[model card](../ml/reports/classifier/MODEL_CARD.md).
+- Matrix: C0 dummy, C1 ComplementNB (word), C2 LR (word), C3 LR (word + char), C4 LinearSVC
+  (word + char), each on R1 (D1 train) and R2 (D1 train + D7 train). The sentence-embedding
+  stretch was not run.
+- Protocol: 5-fold StratifiedGroupKFold on the P5-T4 near-duplicate groups (not plain stratified
+  CV), small grids tuned on R2 only, `class_weight="balanced"`, no resampling. Rule frozen before
+  the first run: best LR unless LinearSVC is more than 1.0 macro-F1 point better (a selected
+  LinearSVC would be calibrated with group-aware folds). Result: **C3 on R2**, native LR
+  probabilities.
+- The shipped artifact is fitted without the D1 held-out rows, so the reported numbers describe it
+  exactly. The 0.60 review threshold is unchanged; the report gives the coverage evidence.
+- Findings to carry into P5-T7/P5-T8: D1 scores are near 1.0 and say little; a D1-only model
+  reaches macro-F1 0.29 on D7 rows; the shipped model gets 30 of 40 handwritten sentences right
+  (38 in the top two). The top features show source artefacts (e.g. Subscription Issues weighted
+  on "newsletter" and "charged twice"; "premium membership" pulling towards General Enquiries,
+  the provisional-mapping ambiguity recorded in the labelling guide). The gold set will show how
+  much this matters.
+
 ### 3.2 Sentiment (M4)
 
 | Option | Pros | Cons |
