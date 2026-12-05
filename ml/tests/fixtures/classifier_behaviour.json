@@ -1,0 +1,165 @@
+{
+ "note": "Handwritten for P5-T5 behavioural checks (not dataset text). Expected = the category a human labeller would choose under ml/labelling/GUIDE.md.",
+ "cases": [
+  {
+   "text": "My card was charged twice for the same order.",
+   "expected": "payment_issues"
+  },
+  {
+   "text": "Why is there an extra fee on my bill that I never agreed to?",
+   "expected": "payment_issues"
+  },
+  {
+   "text": "I want to change the credit card saved on my account.",
+   "expected": "payment_issues"
+  },
+  {
+   "text": "Can I get a copy of the invoice for last month's purchase?",
+   "expected": "payment_issues"
+  },
+  {
+   "text": "I bought this yesterday and today the price dropped, can I pay the lower price?",
+   "expected": "payment_issues"
+  },
+  {
+   "text": "Where is my package? It was supposed to arrive yesterday.",
+   "expected": "delivery_issues"
+  },
+  {
+   "text": "The tracking number you sent me doesn't show any updates.",
+   "expected": "delivery_issues"
+  },
+  {
+   "text": "I need to change the shipping address for my order.",
+   "expected": "delivery_issues"
+  },
+  {
+   "text": "How long does standard delivery take to my area?",
+   "expected": "delivery_issues"
+  },
+  {
+   "text": "The courier says the parcel was delivered but I never got it.",
+   "expected": "delivery_issues"
+  },
+  {
+   "text": "I returned the item two weeks ago and still have no refund.",
+   "expected": "refund_requests"
+  },
+  {
+   "text": "How do I get my money back for an order I cancelled?",
+   "expected": "refund_requests"
+  },
+  {
+   "text": "What is your refund policy for unopened items?",
+   "expected": "refund_requests"
+  },
+  {
+   "text": "Can you tell me the status of my refund?",
+   "expected": "refund_requests"
+  },
+  {
+   "text": "I'd like a refund, the product was not what I ordered.",
+   "expected": "refund_requests"
+  },
+  {
+   "text": "I forgot my password and the reset email never arrives.",
+   "expected": "account_access"
+  },
+  {
+   "text": "I can't log in to my account, it says my username doesn't exist.",
+   "expected": "account_access"
+  },
+  {
+   "text": "How do I delete my account permanently?",
+   "expected": "account_access"
+  },
+  {
+   "text": "I want to update the phone number on my profile.",
+   "expected": "account_access"
+  },
+  {
+   "text": "My two-factor authentication code is not working.",
+   "expected": "account_access"
+  },
+  {
+   "text": "How do I cancel my premium membership before it renews?",
+   "expected": "subscription_issues"
+  },
+  {
+   "text": "I was charged for the yearly plan but I chose monthly.",
+   "expected": "subscription_issues"
+  },
+  {
+   "text": "Can I upgrade my subscription to the family plan?",
+   "expected": "subscription_issues"
+  },
+  {
+   "text": "My subscription renewed automatically and I did not want it to.",
+   "expected": "subscription_issues"
+  },
+  {
+   "text": "My membership benefits disappeared after the renewal.",
+   "expected": "subscription_issues"
+  },
+  {
+   "text": "What are your customer service opening hours?",
+   "expected": "general_enquiries"
+  },
+  {
+   "text": "I would like to speak to a human agent please.",
+   "expected": "general_enquiries"
+  },
+  {
+   "text": "Do you have this jacket in a medium size?",
+   "expected": "general_enquiries"
+  },
+  {
+   "text": "I want to add another item to the order I placed this morning.",
+   "expected": "general_enquiries"
+  },
+  {
+   "text": "Do you offer gift wrapping?",
+   "expected": "general_enquiries"
+  },
+  {
+   "text": "The website keeps crashing when I open the checkout page.",
+   "expected": "technical_problems"
+  },
+  {
+   "text": "The search bar shows no results no matter what I type.",
+   "expected": "technical_problems"
+  },
+  {
+   "text": "Items disappear from my shopping cart when I refresh.",
+   "expected": "technical_problems"
+  },
+  {
+   "text": "Your site is extremely slow and pages won't load.",
+   "expected": "technical_problems"
+  },
+  {
+   "text": "The credit card form gives an error and won't let me submit.",
+   "expected": "technical_problems"
+  },
+  {
+   "text": "The shirt I received has a big stain on the front.",
+   "expected": "product_complaints"
+  },
+  {
+   "text": "The colour of the jeans is completely different from the photo.",
+   "expected": "product_complaints"
+  },
+  {
+   "text": "The shoes are the wrong size even though I ordered my usual size.",
+   "expected": "product_complaints"
+  },
+  {
+   "text": "The dress arrived torn at the seam.",
+   "expected": "product_complaints"
+  },
+  {
+   "text": "The fabric quality is really poor, it fell apart after one wash.",
+   "expected": "product_complaints"
+  }
+ ]
+}

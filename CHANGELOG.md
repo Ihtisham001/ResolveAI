@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Ticket classifier training and evaluation (P5-T5, PR 1). `python -m resolveai_ml.classifier
+  train` runs the approved matrix (dummy, ComplementNB, LR word, LR word+char, LinearSVC
+  word+char; D1 only vs D1 + D7 train) with 5-fold grouped CV on the P5-T4 near-duplicate groups,
+  class weights and macro-F1, applies the selection rule frozen in `configs.py` before the first
+  run (selected: LR word 1–2 + char 3–5 on D1 + D7), evaluates the sealed D1 held-out split once,
+  probes D1-only models on D7, and writes `ml/reports/classifier/` (EVAL_REPORT.md, MODEL_CARD.md,
+  stats.json, figures) and git-ignored `ml/artifacts/<version>/` (joblib + metadata.json with
+  sha256, checked before loading). Gold labels are never read; gold evaluation is PR 2.
 - Preprocessing (P5-T4). `resolveai_ml.preprocess.text.prepare` (standard library only,
   `PREPROCESS_VERSION` 1, pinned by `ml/tests/fixtures/preprocess_golden.json` for the online
   runtime) maps URLs, emails, phone numbers, long numbers, D1 placeholders and D7 scrubbing tokens
