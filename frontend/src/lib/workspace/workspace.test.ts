@@ -6,6 +6,7 @@ import type { StaffTicket, TicketEvent } from "@/lib/api/types";
 import { workspaceApi } from "./api";
 import {
   assignmentActions,
+  csatSummary,
   describeEvent,
   escalationReasonProblem,
   filterStaff,
@@ -252,6 +253,20 @@ describe("workspaceApi", () => {
   }
   const ticket = { id: TICKET_ID, version: 7 } as StaffTicket;
 
+  it("reads a customer's profile and latest tickets by id only (P4-T3b)", async () => {
+    const { api, calls } = recorder();
+    const customer = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a88";
+    await workspaceApi.getCustomer(api, customer);
+    await workspaceApi.customerTickets(api, customer, 6);
+    expect(calls.map((call) => call.path)).toEqual([
+      `/customers/${customer}`,
+      `/tickets?customer_id=${customer}&limit=6`,
+    ]);
+    expect(() => workspaceApi.getCustomer(api, "../users")).toThrow(TypeError);
+    expect(() => workspaceApi.customerTickets(api, "x&assignee_id=me", 6)).toThrow(TypeError);
+    expect(calls).toHaveLength(2);
+  });
+
   it("sends the version the page saw as If-Match on every change", async () => {
     const { api, calls } = recorder();
     await workspaceApi.changeStatus(api, ticket, "resolved");
@@ -296,5 +311,25 @@ describe("workspaceApi", () => {
     expect((await workspaceApi.listMessages(api, TICKET_ID)).map((m) => m.id)).toEqual(["1", "2"]);
     expect(paths[0]).toBe(`/tickets/${TICKET_ID}/messages?limit=100`);
     expect(paths[1]).toContain("cursor=c2");
+  });
+});
+
+describe("csatSummary (P4-T3b, PRD §6)", () => {
+  it("is the share of ratings at 4 or 5, with the mean and the count", () => {
+    expect(csatSummary({ ratings: 2, satisfied: 1, average: 3.5 })).toEqual({
+      percent: "50%",
+      detail: "1 of 2 ratings at 4 or 5 · average 3.5 / 5",
+    });
+    expect(csatSummary({ ratings: 3, satisfied: 2, average: 4.33 })).toEqual({
+      percent: "67%",
+      detail: "2 of 3 ratings at 4 or 5 · average 4.3 / 5",
+    });
+    expect(csatSummary({ ratings: 1, satisfied: 1, average: 5 })?.detail).toBe(
+      "1 of 1 rating at 4 or 5 · average 5.0 / 5",
+    );
+  });
+
+  it("is null without ratings", () => {
+    expect(csatSummary({ ratings: 0, satisfied: 0, average: null })).toBeNull();
   });
 });

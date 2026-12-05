@@ -51,3 +51,7 @@ export type StaffMessage = Schemas["StaffMessage"];
 export type StaffMessagePage = Schemas["Page_StaffMessage_"];
 export type TicketEvent = Schemas["TicketEventOut"];
 export type TicketEventPage = Schemas["Page_TicketEventOut_"];
+
+// Staff app (P4-T3b customer profile panel, FR-2.12).
+export type CustomerProfile = Schemas["CustomerProfile"];
+export type CustomerCsat = Schemas["Csat"];

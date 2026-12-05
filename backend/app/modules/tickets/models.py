@@ -48,6 +48,8 @@ MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024  # FR-2.7 default; the service may enforc
 NOTIFICATION_TYPES = ("ticket_assigned", "customer_replied", "ticket_escalated")
 SHA256_BYTES = 32
 MAX_BODY_CHARS = 10_000
+# CSAT counts ratings of 4 or 5 as satisfied (PRODUCT_REQUIREMENTS.md §6).
+SATISFIED_RATING = 4
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:

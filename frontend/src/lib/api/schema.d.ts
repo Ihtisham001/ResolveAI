@@ -140,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{customer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A customer's profile: contact details, ticket counts and past CSAT (FR-2.12) */
+        get: operations["get_customer_api_v1_customers__customer_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations": {
         parameters: {
             query?: never;
@@ -633,6 +650,26 @@ export interface components {
             name?: string | null;
         };
         /**
+         * Csat
+         * @description Past CSAT as PRODUCT_REQUIREMENTS.md §6 defines it: ratings of 4 or 5 count as satisfied.
+         */
+        Csat: {
+            /**
+             * Average
+             * @description Mean rating (1-5), or null without ratings
+             */
+            average: number | null;
+            /** Ratings */
+            ratings: number;
+            /**
+             * Recent
+             * @description The latest ratings, newest first (up to 5)
+             */
+            recent: components["schemas"]["RecentRating"][];
+            /** Satisfied */
+            satisfied: number;
+        };
+        /**
          * CustomerMessage
          * @description Public messages only; staff authors are shown by name.
          */
@@ -663,6 +700,31 @@ export interface components {
              * Format: uuid
              */
             ticket_id: string;
+        };
+        /** CustomerProfile */
+        CustomerProfile: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            csat: components["schemas"]["Csat"];
+            /** Email */
+            email: string | null;
+            /** External Ref */
+            external_ref: string | null;
+            /** Full Name */
+            full_name: string | null;
+            /** Has Portal Account */
+            has_portal_account: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Phone */
+            phone: string | null;
+            tickets: components["schemas"]["TicketCounts"];
         };
         /** CustomerRef */
         CustomerRef: {
@@ -1024,6 +1086,27 @@ export interface components {
              */
             status: "ready" | "not_ready";
         };
+        /** RecentRating */
+        RecentRating: {
+            /** Comment */
+            comment: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Rating */
+            rating: number;
+            /** Reference */
+            reference: string;
+            /** Subject */
+            subject: string;
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
+        };
         /** Reopen */
         Reopen: {
             /** Message */
@@ -1193,6 +1276,21 @@ export interface components {
              * @enum {string}
              */
             status: "in_progress" | "pending" | "resolved" | "closed";
+        };
+        /** TicketCounts */
+        TicketCounts: {
+            /**
+             * Open
+             * @description Open, In progress, Pending or Escalated
+             */
+            open: number;
+            /**
+             * Resolved
+             * @description Resolved or Closed
+             */
+            resolved: number;
+            /** Total */
+            total: number;
         };
         /** TicketEventOut */
         TicketEventOut: {
@@ -1576,6 +1674,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_customer_api_v1_customers__customer_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerProfile"];
                 };
             };
             /** @description Validation Error */

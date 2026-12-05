@@ -45,10 +45,12 @@ Permission column legend: **C** customer (own resources only) · **Ag** agent ·
 | GET | `/roles` | Ad | Roles + permissions |
 
 ### Customers (M2)
-| GET | `/customers` | Ag, Ad | Search customers |
+| GET | `/customers` | Ag, Ad | Search customers *(planned, with the customers pages)* |
 |---|---|---|---|
-| GET | `/customers/{id}` | Ag, Ad | Profile + stats |
-| GET | `/customers/{id}/tickets` | Ag, Ad | History |
+| GET | `/customers/{id}` | `tickets.read.all` | *Implemented in P4-T3b (FR-2.12).* Contact details (`full_name`, `email`, `phone`, `external_ref`, `has_portal_account`, `created_at`), `tickets: {total, open, resolved}` (open = Open, In progress, Pending or Escalated; resolved = Resolved or Closed) and `csat: {ratings, satisfied, average, recent}`: CSAT as PRODUCT_REQUIREMENTS §6 defines it (ratings of 4 or 5 are satisfied; `average` is the mean to two decimals, null without ratings) and the latest five ratings with their ticket's id, reference and subject. Another organisation's customer is 404 |
+
+A customer's ticket history is the staff list filtered by customer, `GET /tickets?customer_id={id}`
+(P4-T3b), so there is no separate `/customers/{id}/tickets`.
 
 ### Tickets (M2)
 

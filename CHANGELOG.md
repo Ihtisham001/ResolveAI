@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Customer profile panel in the ticket workspace (P4-T3b, FR-2.12): agents and admins see the
+  customer's contact details (email and phone links, external reference, portal account, customer
+  since), ticket counts (total, open, resolved), past CSAT as PRODUCT_REQUIREMENTS §6 defines it
+  (share of ratings at 4 or 5, mean, count) with the latest five ratings and comments, and the
+  customer's other tickets (latest five, linked), with loading, empty and error (retry) states.
+  On phones the panel follows the conversation. Backend: `GET /customers/{id}` (needs
+  `tickets.read.all`; another organisation's customer is 404), registered in the security
+  harness; the ticket list comes from the existing `GET /tickets?customer_id=`. No migration.
 - Assigning others and escalation in the ticket workspace (P4-T3, D-P4T3-1..4): admins (who
   hold `tickets.assign.any` and `users.manage`) get "Assign to…", a dialog listing active staff
   from `GET /users` with search by name or email, an Unassigned choice, the current assignee

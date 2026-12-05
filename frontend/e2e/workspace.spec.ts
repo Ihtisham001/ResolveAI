@@ -328,6 +328,8 @@ test.describe("conflicts, errors and layout", () => {
 
     await openWorkspace(page, ticket);
     await expect(page.getByTestId("message")).toHaveCount(1);
+    // The customer panel (P4-T3b) is loaded before the width is measured.
+    await expect(page.getByText("No other tickets.")).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
@@ -353,4 +355,44 @@ test.describe("conflicts, errors and layout", () => {
     await error.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByTestId("ticket-reference")).toHaveText(ticket.reference);
   });
+});
+
+test("an agent sees the customer's profile, other tickets and past CSAT beside the ticket", async ({
+  page,
+  request,
+}) => {
+  const tenant = await createTenant(request, "ws-customer");
+  const earlier = await newTicket(request, tenant, "Wrong size delivered");
+  await staffChange(request, tenant.admin.token, earlier.id, "POST", "/status", {
+    status: "in_progress",
+  });
+  await staffChange(request, tenant.admin.token, earlier.id, "POST", "/status", {
+    status: "resolved",
+  });
+  const rated = await apiRequest(request, "POST", `/portal/tickets/${earlier.id}/feedback`, {
+    token: tenant.customer.token,
+    data: { rating: 4, comment: "Swapped quickly, thanks" },
+  });
+  expect(rated.status()).toBe(201);
+  const current = await newTicket(request, tenant, "Parcel marked delivered but missing");
+
+  await staffLogin(page, tenant.org, tenant.agent);
+  await openWorkspace(page, current);
+  const panel = page.getByTestId("customer-panel");
+  await expect(panel.getByTestId("customer-name")).toHaveText(tenant.customer.fullName);
+  await expect(panel.getByRole("link", { name: tenant.customer.email })).toBeVisible();
+  await expect(panel.getByTestId("customer-ticket-counts")).toHaveText("Tickets2Open1Resolved1");
+  const csat = panel.getByTestId("customer-csat");
+  await expect(csat.getByText("100%")).toBeVisible();
+  await expect(csat.getByText("1 of 1 rating at 4 or 5 · average 4.0 / 5")).toBeVisible();
+  await expect(csat.getByText("Swapped quickly, thanks")).toBeVisible();
+
+  // The other ticket is listed (the current one is not) and opens in the workspace.
+  const others = panel.getByRole("list", { name: "Other tickets" });
+  await expect(others.getByRole("link")).toHaveText(["Wrong size delivered"]);
+  await others.getByRole("link", { name: "Wrong size delivered" }).click();
+  await expect(page.getByTestId("ticket-reference")).toHaveText(earlier.reference);
+  await expect(panel.getByRole("list", { name: "Other tickets" }).getByRole("link")).toHaveText([
+    "Parcel marked delivered but missing",
+  ]);
 });

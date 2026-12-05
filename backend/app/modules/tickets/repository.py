@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import REGCONFIG
 
 from app.core.repository import TenantRepository
 from app.modules.tickets.models import (
+    SATISFIED_RATING,
     Attachment,
     CustomerFeedback,
     Ticket,
@@ -116,6 +117,16 @@ class TicketRepository(TenantRepository[Ticket]):
 
     async def find(self, ticket_id: uuid.UUID, *, customer_id: uuid.UUID | None) -> Ticket | None:
         return await self._one_or_none(self._scoped(customer_id).where(Ticket.id == ticket_id))
+
+    async def status_counts(self, customer_id: uuid.UUID) -> dict[str, int]:
+        """How many of one customer's tickets are in each status (P4-T3b, FR-2.12)."""
+        statement = (
+            self._scoped(customer_id)
+            .with_only_columns(Ticket.status, func.count())
+            .group_by(Ticket.status)
+        )
+        rows = (await self._session.execute(statement)).all()
+        return {status: count for status, count in rows}
 
     async def find_for_update(
         self, ticket_id: uuid.UUID, *, customer_id: uuid.UUID | None
@@ -352,3 +363,37 @@ class CustomerFeedbackRepository(TenantRepository[CustomerFeedback]):
         return await self._one_or_none(
             self._select().where(CustomerFeedback.ticket_id == ticket_id)
         )
+
+    async def summary(self, customer_id: uuid.UUID) -> tuple[int, int, float | None]:
+        """One customer's ratings: how many, how many are 4 or 5, and the mean (P4-T3b)."""
+        statement = (
+            self._select()
+            .where(CustomerFeedback.customer_id == customer_id)
+            .with_only_columns(
+                func.count(),
+                func.count().filter(CustomerFeedback.rating >= SATISFIED_RATING),
+                func.avg(CustomerFeedback.rating),
+            )
+        )
+        total, satisfied, mean = (await self._session.execute(statement)).one()
+        return int(total), int(satisfied), float(mean) if mean is not None else None
+
+    async def recent(
+        self, customer_id: uuid.UUID, *, limit: int
+    ) -> Sequence[tuple[CustomerFeedback, uuid.UUID, str, str]]:
+        """One customer's latest ratings with their ticket's id, reference and subject."""
+        statement = (
+            self._select()
+            .join(
+                Ticket,
+                and_(
+                    Ticket.organization_id == CustomerFeedback.organization_id,
+                    Ticket.id == CustomerFeedback.ticket_id,
+                ),
+            )
+            .where(CustomerFeedback.customer_id == customer_id)
+            .add_columns(Ticket.id, Ticket.reference, Ticket.subject)
+            .order_by(CustomerFeedback.created_at.desc(), CustomerFeedback.id.desc())
+            .limit(limit)
+        )
+        return (await self._session.execute(statement)).all()

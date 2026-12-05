@@ -176,6 +176,47 @@
         "title": "CategoryUpdate",
         "type": "object"
       },
+      "Csat": {
+        "description": "Past CSAT as PRODUCT_REQUIREMENTS.md §6 defines it: ratings of 4 or 5 count as satisfied.",
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean rating (1-5), or null without ratings",
+            "title": "Average"
+          },
+          "ratings": {
+            "title": "Ratings",
+            "type": "integer"
+          },
+          "recent": {
+            "description": "The latest ratings, newest first (up to 5)",
+            "items": {
+              "$ref": "#/components/schemas/RecentRating"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "satisfied": {
+            "title": "Satisfied",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ratings",
+          "satisfied",
+          "average",
+          "recent"
+        ],
+        "title": "Csat",
+        "type": "object"
+      },
       "CustomerMessage": {
         "description": "Public messages only; staff authors are shown by name.",
         "properties": {
@@ -236,6 +277,87 @@
           "created_at"
         ],
         "title": "CustomerMessage",
+        "type": "object"
+      },
+      "CustomerProfile": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "csat": {
+            "$ref": "#/components/schemas/Csat"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "external_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Ref"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "has_portal_account": {
+            "title": "Has Portal Account",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "tickets": {
+            "$ref": "#/components/schemas/TicketCounts"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "email",
+          "phone",
+          "external_ref",
+          "has_portal_account",
+          "created_at",
+          "tickets",
+          "csat"
+        ],
+        "title": "CustomerProfile",
         "type": "object"
       },
       "CustomerRef": {
@@ -1218,6 +1340,53 @@
         "title": "ReadinessResponse",
         "type": "object"
       },
+      "RecentRating": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "ticket_id": {
+            "format": "uuid",
+            "title": "Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "reference",
+          "subject",
+          "rating",
+          "comment",
+          "created_at"
+        ],
+        "title": "RecentRating",
+        "type": "object"
+      },
       "Reopen": {
         "additionalProperties": false,
         "properties": {
@@ -1668,6 +1837,31 @@
           "status"
         ],
         "title": "StatusChange",
+        "type": "object"
+      },
+      "TicketCounts": {
+        "properties": {
+          "open": {
+            "description": "Open, In progress, Pending or Escalated",
+            "title": "Open",
+            "type": "integer"
+          },
+          "resolved": {
+            "description": "Resolved or Closed",
+            "title": "Resolved",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "open",
+          "resolved"
+        ],
+        "title": "TicketCounts",
         "type": "object"
       },
       "TicketEventOut": {
@@ -2363,6 +2557,65 @@
         "summary": "Customer self-registration on an organisation's portal (FR-1.2)",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/customers/{customer_id}": {
+      "get": {
+        "operationId": "get_customer_api_v1_customers__customer_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Customer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A customer's profile: contact details, ticket counts and past CSAT (FR-2.12)",
+        "tags": [
+          "customers"
         ]
       }
     },

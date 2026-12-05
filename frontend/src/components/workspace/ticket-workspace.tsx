@@ -41,6 +41,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { AssigneePicker } from "./assignee-picker";
+import { CustomerPanel } from "./customer-panel";
 import { EscalateDialog } from "./escalate-dialog";
 import {
   type TicketAction,
@@ -104,9 +105,15 @@ function Workspace({ ticketId }: { ticketId: string }) {
         </span>
         <h1 className="text-xl font-semibold break-words">{data.subject}</h1>
       </header>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      {/* Phones: details, conversation, customer. Wide screens: details and customer on the left. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
         <Details ticket={data} />
         <Main ticket={data} />
+        <CustomerPanel
+          customerId={data.customer.id}
+          ticketId={data.id}
+          className="lg:col-start-1 lg:row-start-2 lg:self-start"
+        />
       </div>
     </>
   );
@@ -135,7 +142,10 @@ function Details({ ticket }: { ticket: StaffTicket }) {
   const run = (next: TicketAction) => action.mutate(next);
 
   return (
-    <aside aria-label="Ticket details" className="flex flex-col gap-4">
+    <aside
+      aria-label="Ticket details"
+      className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1"
+    >
       <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
         <dt className="text-muted-foreground">Status</dt>
         <dd>
@@ -157,15 +167,6 @@ function Details({ ticket }: { ticket: StaffTicket }) {
             )
           ) : (
             <span className="text-muted-foreground">Unassigned</span>
-          )}
-        </dd>
-        <dt className="text-muted-foreground">Customer</dt>
-        <dd className="min-w-0">
-          <span className="block truncate">{ticket.customer.full_name ?? "Customer"}</span>
-          {ticket.customer.email && (
-            <span className="block truncate text-xs text-muted-foreground">
-              {ticket.customer.email}
-            </span>
           )}
         </dd>
         <Dated label="Created" at={ticket.created_at} />
@@ -328,7 +329,7 @@ function Main({ ticket }: { ticket: StaffTicket }) {
     { id: "history", label: "History" },
   ];
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
       <div role="tablist" aria-label="Ticket" className="flex gap-1 border-b">
         {tabs.map((item) => (
           <button
