@@ -6,12 +6,12 @@ Online inference code lives in `backend/ml_runtime/` and only loads versioned ar
 
 > **Status:** P5-T1 and P5-T2 done: dataset licences verified, D1 and D7 acquired reproducibly
 > ([data/README.md](data/README.md)), and the [EDA report](reports/eda/EDA_REPORT.md) generated.
-> P5-T3 in progress: the gold-set labelling tools and guide are in [labelling/](labelling/README.md);
-> labels and the agreement report follow. P5-T4 done: preprocessing builds the training data
+> P5-T3 closed without human labels (owner's decision): the guide and labelling tools stay in
+> [labelling/](labelling/README.md) for optional use; see [data/GOLD_SET.md](data/GOLD_SET.md). P5-T4 done: preprocessing builds the training data
 > ([report](reports/preprocess/PREPROCESS_REPORT.md)). P5-T5 PR 1: classifier trained and
 > evaluated ([evaluation report](reports/classifier/EVAL_REPORT.md),
-> [model card](reports/classifier/MODEL_CARD.md)); the gold-set evaluation (PR 2) follows the
-> P5-T3 labels.
+> [model card](reports/classifier/MODEL_CARD.md)); PR 2 evaluates it on D7 test + dev and a
+> Banking77 subset.
 
 Run from `ml/` with [uv](https://docs.astral.sh/uv/): `uv sync`, then `uv run ruff check .` and
 `uv run pytest` (offline; CI runs both). Dataset commands are in [data/README.md](data/README.md).

@@ -10,8 +10,8 @@ Only the records about the data live in git.
 | [LICENSES.md](LICENSES.md) | Licence and attribution record for every candidate dataset, with the decision taken |
 | [cards/](cards/) | One data card per acquired dataset |
 | [LABEL_MAPPING.md](LABEL_MAPPING.md) | Source labels → ResolveAI categories (provisional until P5-T3) |
-| [GOLD_SET.md](GOLD_SET.md) | How the hand-labelled gold evaluation set is sampled and labelled (P5-T2 spec, P5-T3 decisions) |
-| [gold/](gold/) | Gold-set sample (ids, split, stratum, page positions) and, once labelled, our labels; never ticket text |
+| [GOLD_SET.md](GOLD_SET.md) | Gold-set sampling and labelling spec (P5-T2, P5-T3); human labelling deferred, and what evaluates the classifier instead |
+| [gold/](gold/) | Gold-set sample (ids, split, stratum, page positions); no labels (human labelling deferred); never ticket text |
 
 ## Acquired datasets
 
@@ -21,6 +21,18 @@ Only the records about the data live in git.
 | D7 | [ABCD](cards/D7_abcd.md) | MIT | 10,042 conversations | `6b8700c` |
 
 D2–D6 were evaluated and are **not** acquired; see [LICENSES.md](LICENSES.md).
+
+## How the data is used
+
+| Data | Used for | Never used for |
+|---|---|---|
+| D1 train, D7 train | training; grouped-CV tuning and model selection | evaluation claims beyond CV |
+| D1 held-out (grouped) | optimistic in-source check | training, tuning, selection |
+| D7 test + dev | headline evaluation (labels: the dataset's scenarios, mapped) | training, tuning, selection |
+| D6 Banking77 subset (planned) | independent out-of-domain check (human intent labels, mapped) | training, tuning, selection |
+
+There are no human-labelled gold labels and no weak or AI-generated labels in any of these
+([GOLD_SET.md](GOLD_SET.md)).
 
 ## Acquire and verify (reproducible)
 

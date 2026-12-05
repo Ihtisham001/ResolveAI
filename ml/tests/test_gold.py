@@ -313,7 +313,7 @@ def test_committed_sample_matches_the_specification() -> None:
 
 def test_committed_report_matches_committed_labels() -> None:
     if not labels_path(1).exists():
-        pytest.skip("no labels imported yet (PR B)")
+        pytest.skip("no human labels: labelling deferred (GOLD_SET.md)")
     second = labels_path(2)
     result = report.compute(
         read_csv(SAMPLE_PATH),
