@@ -46,6 +46,8 @@ class Org:
     # P3-T3: two tickets of the organisation's customer and the organisation's categories.
     ticket_ids: list[uuid.UUID] = field(default_factory=list)
     category_ids: set[uuid.UUID] = field(default_factory=set)
+    # P4-T4: each staff role's notification ids (harness world only, see build_world).
+    notification_ids: dict[str, set[uuid.UUID]] = field(default_factory=dict)
     # Every identifier of this organisation that the API has handed out (users, invitations,
     # sessions, the organisation itself). Used to prove another organisation never sees one.
     known_ids: set[uuid.UUID] = field(default_factory=set)
@@ -197,5 +199,35 @@ def build_org(client: TestClient, tokens: AccessTokenService, label: str) -> Org
     return org
 
 
+def add_notifications(client: TestClient, org: Org) -> None:
+    """Two notifications for each staff role (P4-T4), so the list has a page to cursor through:
+    on two more tickets, the admin assigns the agent (ticket_assigned) and the agent escalates
+    (ticket_escalated, to the admin)."""
+    for _ in range(2):
+        ticket_id = create_ticket(client, org)
+        for who, path, body, version in (
+            (org.admin, "assign", {"assignee_id": str(org.agent.user_id)}, 1),
+            (org.agent, "escalate", {"reason": "Harness escalation"}, 2),
+        ):
+            response = client.post(
+                f"{API}/tickets/{ticket_id}/{path}",
+                json=body,
+                headers={**who.headers, "If-Match": f'"{version}"'},
+            )
+            assert response.status_code == 200, response.text
+    # Picked by type, so this setup does not rely on the per-user filter that
+    # test_notification_access.py (and its mutant) is about.
+    for role, kind in (("admin", "ticket_escalated"), ("agent", "ticket_assigned")):
+        response = client.get(f"{API}/notifications", headers=org.principals[role].headers)
+        assert response.status_code == 200, response.text
+        ids = {uuid.UUID(item["id"]) for item in response.json()["items"] if item["type"] == kind}
+        assert len(ids) == 2, response.text
+        org.notification_ids[role] = ids
+        org.known_ids |= ids
+
+
 def build_world(client: TestClient, tokens: AccessTokenService) -> World:
-    return World(a=build_org(client, tokens, "a"), b=build_org(client, tokens, "b"))
+    world = World(a=build_org(client, tokens, "a"), b=build_org(client, tokens, "b"))
+    for org in (world.a, world.b):
+        add_notifications(client, org)
+    return world

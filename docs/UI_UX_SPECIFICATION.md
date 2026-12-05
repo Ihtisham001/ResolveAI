@@ -64,6 +64,10 @@ Settings              (Ad)
 ```
 
 Top bar: global search (tickets by reference/text), notifications bell, theme toggle, user menu.
+*Built in P4-T4:* the bell shows the unread count (polled every 30 s and on window focus, "99+"
+above 99) and opens a list of the latest 20 notifications in words ("Alex Admin assigned you
+ACME-000123", time ago, unread marked); opening one marks it read and goes to the ticket;
+"Mark all read"; loading, empty and error (retry) states. Global search is not built yet.
 
 | Route | Page | Key elements |
 |---|---|---|

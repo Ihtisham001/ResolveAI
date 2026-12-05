@@ -305,6 +305,11 @@ def _category_ids(org: Org, role: str) -> set[uuid.UUID]:
     return set(org.category_ids)
 
 
+def _notification_ids(org: Org, role: str) -> set[uuid.UUID]:
+    """The caller's own notifications (customers get none: the routes are staff only)."""
+    return set(org.notification_ids.get(role, set()))
+
+
 # --------------------------------------------------------------- expected role permissions
 
 # SECURITY_DESIGN.md §3, written out by hand. The matrix tests compare the application and the
@@ -675,6 +680,31 @@ ROUTES: tuple[Route, ...] = (
         ),
         own_ids=_organisation_id,
         binary=True,
+    ),
+    # P4-T4 in-app notifications (FR-2.13): staff, each their own -----------------------------
+    Route(
+        "GET",
+        f"{API}/notifications",
+        Access.PROTECTED,
+        READ_ALL,
+        prepare=lambda ctx: Call("GET", f"{API}/notifications"),
+        own_ids=_notification_ids,
+        paginated=True,
+    ),
+    Route(
+        "GET",
+        f"{API}/notifications/unread-count",
+        Access.PROTECTED,
+        READ_ALL,
+        prepare=lambda ctx: Call("GET", f"{API}/notifications/unread-count"),
+        no_tenant_data=True,
+    ),
+    Route(
+        "POST",
+        f"{API}/notifications/read",
+        Access.PROTECTED,
+        READ_ALL,
+        prepare=lambda ctx: Call("POST", f"{API}/notifications/read", {"ids": [str(uuid.uuid4())]}),
     ),
     # P4-T3b customer profile (FR-2.12) -------------------------------------------------------
     Route(

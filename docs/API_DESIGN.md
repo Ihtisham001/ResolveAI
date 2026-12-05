@@ -92,7 +92,9 @@ use separate routes, each needing one permission set (D-P3T3-1): customer routes
 Closed tickets are final: every staff change is 409 (internal notes are still allowed).
 Every change writes a `ticket_events` row (`created`, `status_changed`, `priority_changed`,
 `category_changed`, `assigned`, `escalated`, `reopened`); assignment, customer replies and
-escalation create in-app notification records.
+escalation create in-app notification records (read with `/notifications`, P4-T4): the new
+assignee, the assignee of a ticket the customer replied to, and the active admins on an
+escalation; never the person who caused it.
 
 **Ticket list search and sorting** (P3-T4, D-P3T4-1 to D-P3T4-6). Both ticket lists accept:
 
@@ -215,7 +217,9 @@ All accept `from, to, category_id[], priority[], agent_id[]`; Ad (and Ag for own
 | GET | `/ml/models` | Ad: active models + offline metrics |
 |---|---|---|
 | GET | `/ml/monitoring` | Ad: override rate, low-confidence share, drift |
-| GET | `/notifications`, POST `/notifications/read` | any |
+| GET | `/notifications` | `tickets.read.all`. *Implemented in P4-T4 (FR-2.13).* The caller's own notifications, newest first (cursor paging, `?unread=true`): `{id, type (ticket_assigned, customer_replied, ticket_escalated), ticket_id, reference, actor {id, full_name} or null, read_at, created_at}`. Pointers only, never message text |
+| GET | `/notifications/unread-count` | `tickets.read.all`: `{unread}` for the caller (the bell polls it) |
+| POST | `/notifications/read` | `tickets.read.all`: `{ids: [1–100 ids]}` or `{all: true}` → `{unread}`. Only the caller's unread notifications change; other ids are ignored |
 | GET | `/audit-logs` | Ad |
 | GET | `/health` (liveness), `/health/ready` (DB, Redis, model, LLM status) | P (minimal output) |
 

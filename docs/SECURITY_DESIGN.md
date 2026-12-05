@@ -424,6 +424,20 @@ D-P3T5-1 to D-P3T5-4 (approved 2026-12-04). The API rules are in API_DESIGN.md ย
   the bearer token as a Blob and saved through a short-lived object URL with the original file
   name; the file is never rendered in the app's origin.
 
+### 3.4 Implementation notes (P4-T3b customer profile, P4-T4 notifications)
+
+- **Customer profile** (`GET /customers/{id}`) needs `tickets.read.all`; customers get 403 and
+  another organisation's customer is a 404 like a missing one. Its queries start from the
+  organisation-scoped repository select (RLS underneath). Covered by the registry.
+- **Notifications are personal.** `GET /notifications`, `GET /notifications/unread-count` and
+  `POST /notifications/read` need `tickets.read.all` (every notification type points to the staff
+  workspace). RLS keeps rows inside the organisation; every query and the read update also filter
+  on the caller's user id, and ids that are not the caller's unread notifications are ignored, so
+  marking read reveals nothing about colleagues' rows. Payloads stay pointers (ticket id,
+  reference, actor id); names are looked up when read and message text is never included.
+  Covered by the registry (matrix, cross-organisation, cursors) and `test_notification_access.py`;
+  mutant `notifications_not_filtered_by_user` (27 in total).
+
 ## 4. Multi-tenancy enforcement
 
 Detailed in [DATABASE_DESIGN.md ยง5](DATABASE_DESIGN.md). Summary of the four layers:
