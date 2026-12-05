@@ -143,7 +143,7 @@ Task-level plan: [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)
 ResolveAI/
 ├── backend/     # FastAPI modular monolith (auth, tickets, customers, notifications; ML runtime from Phase 5)
 ├── frontend/    # Next.js customer portal, agent workspace and admin settings
-├── ml/          # Offline datasets, training, evaluation reports   (empty until Phase 5)
+├── ml/          # Offline ML: dataset acquisition and records (P5-T1); training and reports next
 ├── infra/       # Docker Compose, PostgreSQL init, stack and test scripts
 ├── docs/        # Approved planning & design documentation
 ├── CONTRIBUTING.md · CHANGELOG.md · LICENSE
@@ -189,3 +189,8 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 [MIT](LICENSE) · Contribution conventions: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+The MIT licence covers this repository's code. Datasets are not part of the repository and keep
+their own licences: the classifier's training data is the
+[Bitext customer support dataset](https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset)
+(© Bitext, CDLA-Sharing-1.0), downloaded by a script. See [ml/data/LICENSES.md](ml/data/LICENSES.md).

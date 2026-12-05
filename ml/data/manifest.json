@@ -1,0 +1,139 @@
+{
+  "datasets": {
+    "D1": {
+      "files": [
+        {
+          "bytes": 19202474,
+          "name": "Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv",
+          "sha256": "6f81102b0100b97b8468eb04368033a23206bf1fde9d53500d5806ec1001a434",
+          "url": "https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset/resolve/430d1a89bd93bd1fa23c16f29dd53e73f0087443/Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv"
+        }
+      ],
+      "homepage": "https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset",
+      "licence": "CDLA-Sharing-1.0",
+      "licence_url": "https://cdla.dev/sharing-1-0/",
+      "retrieved_at": "2026-12-05",
+      "revision": "430d1a89bd93bd1fa23c16f29dd53e73f0087443",
+      "stats": {
+        "Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv": {
+          "columns": [
+            "flags",
+            "instruction",
+            "category",
+            "intent",
+            "response"
+          ],
+          "duplicate_texts": {
+            "distinct_texts": 24274,
+            "rows": 2598
+          },
+          "empty_cells": {
+            "category": 0,
+            "flags": 0,
+            "instruction": 0,
+            "intent": 0,
+            "response": 0
+          },
+          "intents_by_category": {
+            "ACCOUNT": [
+              "create_account",
+              "delete_account",
+              "edit_account",
+              "recover_password",
+              "registration_problems",
+              "switch_account"
+            ],
+            "CANCEL": [
+              "check_cancellation_fee"
+            ],
+            "CONTACT": [
+              "contact_customer_service",
+              "contact_human_agent"
+            ],
+            "DELIVERY": [
+              "delivery_options",
+              "delivery_period"
+            ],
+            "FEEDBACK": [
+              "complaint",
+              "review"
+            ],
+            "INVOICE": [
+              "check_invoice",
+              "get_invoice"
+            ],
+            "ORDER": [
+              "cancel_order",
+              "change_order",
+              "place_order",
+              "track_order"
+            ],
+            "PAYMENT": [
+              "check_payment_methods",
+              "payment_issue"
+            ],
+            "REFUND": [
+              "check_refund_policy",
+              "get_refund",
+              "track_refund"
+            ],
+            "SHIPPING": [
+              "change_shipping_address",
+              "set_up_shipping_address"
+            ],
+            "SUBSCRIPTION": [
+              "newsletter_subscription"
+            ]
+          },
+          "label_counts": {
+            "category": {
+              "ACCOUNT": 5986,
+              "CANCEL": 950,
+              "CONTACT": 1999,
+              "DELIVERY": 1994,
+              "FEEDBACK": 1997,
+              "INVOICE": 1999,
+              "ORDER": 3988,
+              "PAYMENT": 1998,
+              "REFUND": 2992,
+              "SHIPPING": 1970,
+              "SUBSCRIPTION": 999
+            },
+            "intent": {
+              "cancel_order": 998,
+              "change_order": 997,
+              "change_shipping_address": 973,
+              "check_cancellation_fee": 950,
+              "check_invoice": 1000,
+              "check_payment_methods": 999,
+              "check_refund_policy": 997,
+              "complaint": 1000,
+              "contact_customer_service": 1000,
+              "contact_human_agent": 999,
+              "create_account": 997,
+              "delete_account": 995,
+              "delivery_options": 995,
+              "delivery_period": 999,
+              "edit_account": 1000,
+              "get_invoice": 999,
+              "get_refund": 997,
+              "newsletter_subscription": 999,
+              "payment_issue": 999,
+              "place_order": 998,
+              "recover_password": 995,
+              "registration_problems": 999,
+              "review": 997,
+              "set_up_shipping_address": 997,
+              "switch_account": 1000,
+              "track_order": 995,
+              "track_refund": 998
+            }
+          },
+          "rows": 26872
+        }
+      },
+      "title": "Bitext - Customer Service Tagged Training Dataset for LLM-based Virtual Assistants"
+    }
+  },
+  "schema": 1
+}

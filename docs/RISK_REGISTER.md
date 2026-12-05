@@ -5,9 +5,9 @@
 
 | ID | Risk | L | I | Mitigation |
 |---|---|:-:|:-:|---|
-| R-01 | **No suitable real labelled dataset for all 8 categories.** Public labelled sets are synthetic or domain-specific. | H | H | Combine D1 + labelled D2 subset; hand-labelled gold eval set; report synthetic vs realistic metrics separately; document limitation. |
+| R-01 | **No suitable real labelled dataset for all 8 categories.** Public labelled sets are synthetic or domain-specific. | H | H | Combine D1 + labelled D2 subset; hand-labelled gold eval set; report synthetic vs realistic metrics separately; document limitation. **P5-T1:** D2 is not used (licence), so *Technical Problems* and *Product Complaints* and the gold set's text source are open decisions (AI_ML_STRATEGY §2.4). |
 | R-02 | **Synthetic data gives inflated accuracy** (e.g. 99%), which looks fake. | H | M | Headline metric is on the realistic gold set; cross-split near-duplicate removal; explain the gap in MODEL_EVALUATION.md. |
-| R-03 | **Dataset licences** incompatible (e.g. NC clauses) or misunderstood. | M | M | Verify in P5-T1; data card per dataset; raw data never redistributed; non-commercial nature stated. |
+| R-03 | **Dataset licences** incompatible (e.g. NC clauses) or misunderstood. | M | M | Verify in P5-T1; data card per dataset; raw data never redistributed; non-commercial nature stated. **Done in P5-T1:** licences verified and recorded (ml/data/LICENSES.md); only D1 (CDLA-Sharing-1.0) acquired; NC and unverified sets excluded. |
 | R-04 | **Free hosting cannot run transformers/LLMs** (RAM/CPU). | H | M | `full` vs `lite` profiles; ONNX/precomputed embeddings; passages-only RAG on demo; recorded video of full features. |
 | R-05 | **Free tiers change or disappear** (HF Spaces Docker already appears to need a paid plan). | M | M | Provider-agnostic Docker image + env config; re-verify in Phase 13; alternatives listed. |
 | R-06 | **Cold starts** (Render ~15 min sleep, Neon scale-to-zero) make the demo look broken. | H | M | "Waking up demo" screen polling `/health`; keep-warm only within free hours; README sets expectations. |

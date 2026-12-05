@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Dataset acquisition, licence record and data card (P5-T1). Licences of the six candidate
+  datasets verified against their sources and recorded in `ml/data/LICENSES.md`. Only D1 (Bitext
+  customer support, CDLA-Sharing-1.0) is acquired. D2 (CC BY-NC-SA 4.0) and D4 (licence
+  unverified) are excluded; D3, D5 and D6 are recorded only. New `ml/` uv project (standard library
+  only; pytest and ruff for development): `resolveai_ml.data.acquire` downloads a pinned upstream
+  revision and moves it into git-ignored `ml/data/raw/` only if its sha256 matches the committed
+  `ml/data/manifest.json`; `resolveai_ml.data.verify` re-checks offline. Measured D1: 26,872 rows,
+  11 categories, 27 intents (the upstream card says 10 categories). Data card, provisional label
+  mapping (with the two uncovered categories and the gold set's open text source recorded) and
+  AI_ML_STRATEGY §2.4. CI gains an "ML (ruff, pytest)" job.
 - Admin settings screens (P4-T6), frontend only on the existing APIs: a Settings item in the
   staff sidebar (shown to holders of `users.manage` or `settings.manage`) with tabs.
   **Team & invitations** lists staff with role, status and last sign-in; admins make others
