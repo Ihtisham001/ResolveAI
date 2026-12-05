@@ -2,7 +2,7 @@
 
 Next.js (App Router) + TypeScript (strict) + Tailwind CSS v4 + shadcn/ui frontend for ResolveAI.
 
-> **Status:** Phase 4 complete. Auth pages (staff login, organisation signup, invitation accept,
+> **Status:** Phase 4 complete, plus admin settings (P4-T6: Team & invitations, Categories). Auth pages (staff login, organisation signup, invitation accept,
 > customer login/register), route guards and app shells (P2-T7), and the customer portal (P3-T6:
 > my tickets, new ticket with files, ticket detail, replies, reopen, confirm and rate). Staff app:
 > the agent inbox (P4-T1: views, filters, search and sort kept in the URL) and the ticket

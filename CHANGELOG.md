@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Admin settings screens (P4-T6), frontend only on the existing APIs: a Settings item in the
+  staff sidebar (shown to holders of `users.manage` or `settings.manage`) with tabs.
+  **Team & invitations** lists staff with role, status and last sign-in; admins make others
+  admin or agent and disable or enable them, each after a confirmation (disabling signs the
+  person out everywhere), and the server's refusals (yourself, the last active admin) are shown
+  in the dialog. Invite takes an email and role, checks them inline and shows the single-use link
+  once (useful when email is off); invitations show status, inviter and expiry, and pending or
+  expired ones can be revoked. What each staff role can do is listed from `GET /roles`.
+  **Categories** lists active and inactive categories; admins add one (key suggested from the
+  name), rename it (the key never changes) and deactivate or reactivate it. Loading, empty and
+  error (retry) states throughout; phone and dark-mode layouts covered by E2E. No backend change,
+  no migration, no new dependency.
 - In-app notifications (P4-T4, FR-2.13): a bell in the staff top bar with the unread count
   (polled every 30 seconds and on window focus) and the latest 20 notifications in words, for
   assignments, customer replies and escalations; opening one marks it read and opens the ticket,

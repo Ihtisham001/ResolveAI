@@ -44,6 +44,18 @@ export type CategoryOut = Schemas["CategoryOut"];
 export type UserOut = Schemas["UserOut"];
 export type UserPage = Schemas["Page_UserOut_"];
 
+// Admin settings (P4-T6): team, invitations and categories.
+export type StaffRole = NonNullable<Schemas["UserUpdate"]["role"]>;
+export type UserStatus = UserOut["status"];
+export type UserUpdate = Schemas["UserUpdate"];
+export type RoleOut = Schemas["RoleOut"];
+export type InvitationOut = Schemas["InvitationOut"];
+export type InvitationStatus = InvitationOut["status"];
+export type InvitationCreated = Schemas["InvitationCreated"];
+export type InvitationPage = Schemas["Page_InvitationOut_"];
+export type CategoryCreate = Schemas["CategoryCreate"];
+export type CategoryUpdate = Schemas["CategoryUpdate"];
+
 // Staff app (P4-T2 ticket workspace).
 export type StaffTicket = Schemas["StaffTicket"];
 export type StaffStatusTarget = StaffTicket["next_statuses"][number];
