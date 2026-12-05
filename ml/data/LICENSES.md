@@ -2,7 +2,8 @@
 
 Checked on **2026-12-05** against the sources linked in each row. This record says what each
 licence allows; it is **not** legal advice and claims no clearance beyond the licence text.
-Raw data is never committed to this repository (see [README.md](README.md)).
+Raw data is never committed to this repository (see [README.md](README.md)); the one exception is
+the 400-row runtime parity fixture described under D6 and D8 below.
 
 ## Decisions
 
@@ -111,7 +112,10 @@ Raw data is never committed to this repository (see [README.md](README.md)).
 - **What it allows:** sharing and adapting for any purpose, including commercial, with
   attribution, an indication of changes and no added restrictions.
 - **Obligations:** credit the creator, link the licence, say if changes were made. We do not
-  redistribute the data; reports that quote it give the attribution below.
+  redistribute the data, with one exception: 200 test rows (text unchanged, with their mapped
+  category) are committed in `backend/tests/fixtures/ml_runtime_parity.json` so CI can check the
+  online model runtime (P5-T7), with the attribution and licence link in that file and in
+  `backend/tests/fixtures/README.md`. Reports that quote it give the attribution below.
 - **Attribution we give:** "BANKING77, PolyAI, CC BY 4.0", citing Casanueva et al. 2020
   (https://arxiv.org/abs/2003.04807), in the data card and the evaluation report.
 - **Use:** the test split only, as an independent evaluation set; never trained or tuned on.
@@ -127,7 +131,10 @@ Raw data is never committed to this repository (see [README.md](README.md)).
 - **What it allows:** use, modification and distribution, including commercial, with the licence
   and notices kept.
 - **Obligations:** keep the licence and attribution with any copy; we do not redistribute the
-  data, and reports that quote it carry the attribution.
+  data, with one exception: 200 test rows (the authors' `[NAME]` mask written as `<PII>`, with
+  their sentiment) are committed in `backend/tests/fixtures/ml_runtime_parity.json` for the CI
+  runtime check (P5-T7), with the licence and attribution in `backend/tests/fixtures/README.md`.
+  Reports that quote it carry the attribution.
 - **Attribution we give:** "GoEmotions, Google Research, Apache License 2.0", citing Demszky et
   al., ACL 2020. [Data card](cards/D8_goemotions.md).
 - **Provenance note:** the text is Reddit comments selected by the authors; names are masked.

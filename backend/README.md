@@ -282,6 +282,29 @@ or CI fails. Views must be created `WITH (security_invoker = true)`.
 each dependency reported as `ok`, `unavailable` or `not_configured`. Failure reasons are logged
 server-side and never included in the response.
 
+## ML runtime (P5-T7)
+
+`ml_runtime/` is the online side of the models trained in `ml/` (which it never imports).
+
+- `text.py`: an exact copy of `prepare()`; it must pass `ml/tests/fixtures/preprocess_golden.json`.
+- `models.lock.json`: the model versions the backend loads, their GitHub release, and the sha256
+  of each file. `uv run python -m ml_runtime.fetch` puts them in `models/` at the repo root
+  (git-ignored; `RESOLVEAI_MODELS_DIR` overrides it), or copies local training output with
+  `--from-dir ../ml/artifacts`.
+- `artifacts.load`: hashes the bytes before unpickling them and refuses a file that differs from
+  the lock, or that was built for another `prepare()` or scikit-learn version.
+- `predict.py`: `Classifier.predict(text)` → category, confidence, top 3, `needs_review` (below
+  0.60); `Sentiment.predict(text)` → label, confidence, polarity. A text with no words left after
+  `prepare()` gets `None`.
+
+`tests/test_ml_runtime.py` checks all of this; its parity and floor tests need the fetched models
+and skip without them (CI's ML-runtime job sets `RESOLVEAI_REQUIRE_MODELS=1`, so there they
+fail instead). `tests/fixtures/ml_runtime_parity.json` is written by
+`python -m resolveai_ml.runtime_fixture` in `ml/`; its rows come from the ABCD (MIT), BANKING77
+(CC BY 4.0) and GoEmotions (Apache 2.0) test splits, attributed in the file. Its floors are a
+regression guard on those rows, not evaluation results (those are in
+[MODEL_EVALUATION.md](../docs/MODEL_EVALUATION.md)).
+
 ## Quality checks
 
 ```bash
@@ -289,7 +312,7 @@ server-side and never included in the response.
 uv run pytest --cov            # unit tests only (integration tests skip without the stack)
 uv run ruff check .            # lint
 uv run ruff format --check .   # formatting
-uv run mypy app tests          # strict type checking
+uv run mypy app tests migrations ml_runtime   # strict type checking
 ../infra/scripts/security-mutation.sh   # security mutation testing (stack must run; not concurrently with test-backend.sh)
 ```
 

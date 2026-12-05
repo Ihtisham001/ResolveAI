@@ -57,13 +57,14 @@ Examples: `feat(tickets): add status transition validation` · `ml(classifier): 
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request to `main` and
-every push to `main`. A pull request should only be merged when all five jobs are green, and,
+every push to `main`. A pull request should only be merged when all six jobs are green, and,
 when it ran, the security mutation workflow below as well.
 
 | Job | What it runs | Reproduce locally (repo root) |
 |---|---|---|
-| **Backend** | `uv sync --frozen`, `ruff check`, `ruff format --check`, `mypy app tests migrations` (strict), then the full Docker Compose stack, `infra/scripts/test-backend.sh` (unit + integration on the isolated `resolveai_test` database and Redis db 15) and `infra/scripts/check-stack.sh` | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests migrations && cd ..`, then `docker compose up -d --build --wait`, `infra/scripts/test-backend.sh`, `infra/scripts/check-stack.sh` |
+| **Backend** | `uv sync --frozen`, `ruff check`, `ruff format --check`, `mypy app tests migrations ml_runtime` (strict), then the full Docker Compose stack, `infra/scripts/test-backend.sh` (unit + integration on the isolated `resolveai_test` database and Redis db 15) and `infra/scripts/check-stack.sh` | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests migrations ml_runtime && cd ..`, then `docker compose up -d --build --wait`, `infra/scripts/test-backend.sh`, `infra/scripts/check-stack.sh` |
 | **ML** | `uv sync --frozen`, `ruff check`, `ruff format --check`, `pytest` in `ml/` (offline; datasets are never downloaded in CI) | `cd ml && uv sync --frozen && uv run ruff check . && uv run ruff format --check . && uv run pytest` |
+| **ML runtime** | `uv sync --frozen` in `backend/`, `python -m ml_runtime.fetch` (the release assets named in `backend/ml_runtime/models.lock.json`, sha256 checked), then `tests/test_ml_runtime.py` with `RESOLVEAI_REQUIRE_MODELS=1`: identical predictions to the offline pipeline and macro-F1 floors on the committed parity rows | `cd backend && uv run python -m ml_runtime.fetch && RESOLVEAI_REQUIRE_MODELS=1 uv run pytest tests/test_ml_runtime.py` |
 | **Frontend** | `pnpm install --frozen-lockfile`, `pnpm check` (ESLint, typecheck, Prettier, Vitest, production build) on Node.js 24 | `cd frontend && pnpm install --frozen-lockfile && pnpm check` |
 | **E2E** | The API and its dependencies via Docker Compose (random secrets, auth rate limit raised to 10000 in the throwaway `.env` only), `pnpm install --frozen-lockfile`, Playwright Chromium, `pnpm build`, `pnpm e2e` against `next start`. On failure: Playwright report/traces uploaded (3-day retention) and service logs printed; the stack is always removed (`down -v`) | See [frontend/README.md](frontend/README.md#end-to-end-tests) |
 | **Secret scan** | gitleaks 8.30.1 over the full git history, default rules, values redacted | `gitleaks git --redact --no-banner .` (e.g. `brew install gitleaks`) |

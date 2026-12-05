@@ -1,6 +1,7 @@
 # Continuous integration (P1-T6). Runs the same commands contributors run locally:
 #   backend:  ruff, mypy (strict), infra/scripts/test-backend.sh, infra/scripts/check-stack.sh
 #   ml:       ruff and pytest in ml/ (offline; no dataset download)
+#   ml-runtime: backend/ml_runtime against the released models (parity with training, floors)
 #   frontend: pnpm check (lint, typecheck, format, Vitest, production build)
 #   e2e:      Playwright (Chromium) against `next start` + the Docker Compose stack (P2-T7.1)
 #   secrets:  gitleaks over the full git history
@@ -65,7 +66,7 @@ jobs:
 
       - name: mypy (strict, from pyproject.toml)
         working-directory: backend
-        run: uv run mypy app tests migrations
+        run: uv run mypy app tests migrations ml_runtime
 
       - name: Create a CI-only .env with random passwords
         # The Compose stack and the test scripts read .env, exactly as on a developer machine.
@@ -134,6 +135,38 @@ jobs:
       - name: Tests (offline; datasets are never downloaded in CI)
         working-directory: ml
         run: uv run pytest
+
+  ml-runtime:
+    name: ML runtime (released models, parity, metric floors)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv (version as in backend/Dockerfile)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.10"
+          working-directory: backend
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies (locked)
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Fetch the released models (sha256 checked against models.lock.json)
+        working-directory: backend
+        run: uv run python -m ml_runtime.fetch
+
+      - name: Runtime tests (a missing model fails here instead of skipping)
+        working-directory: backend
+        env:
+          RESOLVEAI_REQUIRE_MODELS: "1"
+        run: uv run pytest tests/test_ml_runtime.py
 
   frontend:
     name: Frontend (pnpm check)

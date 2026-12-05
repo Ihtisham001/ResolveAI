@@ -1,0 +1,33 @@
+{
+  "comment": "Models the backend loads (P5-T7). Release assets are <version>.<file>; fetch and load refuse any file whose sha256 differs. Change only together with backend/tests/fixtures/ml_runtime_parity.json.",
+  "release": "models-2026-12-06",
+  "base_url": "https://github.com/Ihtisham001/ResolveAI/releases/download/models-2026-12-06",
+  "models": [
+    {
+      "task": "classification",
+      "name": "tfidf-lr",
+      "version": "clf-tfidf-lr-20261205-3bb8b66",
+      "sha256": {
+        "model.joblib": "98449f9342d3694e1e1c6409a451a32e3e818d3cc9d8bedf9012db0b622da7df",
+        "metadata.json": "2d5411fd4d0e12a695c3e1b99dca1ab6aa5c11be22c3139f66db0ad962622adc"
+      },
+      "bytes": {
+        "model.joblib": 1309748,
+        "metadata.json": 1914
+      }
+    },
+    {
+      "task": "sentiment",
+      "name": "tfidf-lr",
+      "version": "sent-tfidf-lr-20261205-cbc6cda",
+      "sha256": {
+        "model.joblib": "46eba5d673a68be51687ee5cad8ee8c97c69971ce645a622a710ba7eb6c879c0",
+        "metadata.json": "6204a0b3d7bcebb55ebda1beb3a7a4f766ade701d7388080c50ad23310b8e6da"
+      },
+      "bytes": {
+        "model.joblib": 6568569,
+        "metadata.json": 1107
+      }
+    }
+  ]
+}
