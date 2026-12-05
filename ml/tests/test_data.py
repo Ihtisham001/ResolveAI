@@ -1,5 +1,6 @@
 """Offline tests of dataset acquisition and verification (P5-T1). No test touches the network."""
 
+import gzip
 import hashlib
 import io
 import json
@@ -10,7 +11,7 @@ import pytest
 
 from resolveai_ml.data import acquire as acq
 from resolveai_ml.data.sources import MANIFEST_PATH, ML_ROOT, SOURCES, Source, SourceFile
-from resolveai_ml.data.verify import VerificationError, csv_stats, verify_all
+from resolveai_ml.data.verify import VerificationError, abcd_stats, csv_stats, verify_all
 
 COLUMNS = ("flags", "instruction", "category", "intent", "response")
 CSV = (
@@ -132,7 +133,8 @@ def test_the_committed_manifest_pins_every_approved_file() -> None:
         for file in entry["files"]:
             assert len(file["sha256"]) == 64
             assert file["bytes"] > 0
-            assert entry["stats"][file["name"]]["rows"] > 0
+            stats = entry["stats"][file["name"]]
+            assert stats.get("rows", stats.get("conversations", 0)) > 0
 
 
 def test_verify_reports_missing_and_changed_files(tmp_path: Path) -> None:
@@ -145,7 +147,7 @@ def test_verify_reports_missing_and_changed_files(tmp_path: Path) -> None:
     name = manifest["datasets"]["D1"]["files"][0]["name"]
     (tmp_path / "raw" / "D1").mkdir(parents=True)
     (tmp_path / "raw" / "D1" / name).write_bytes(b"not the dataset")
-    assert verify_all(path, tmp_path / "raw") == [f"D1/{name}: sha256 mismatch"]
+    assert f"D1/{name}: sha256 mismatch" in verify_all(path, tmp_path / "raw")
 
 
 def test_raw_data_is_git_ignored_and_the_records_are_not() -> None:
@@ -161,5 +163,47 @@ def test_raw_data_is_git_ignored_and_the_records_are_not() -> None:
 
     assert ignored("ml/data/raw/D1/data.csv")
     assert ignored("ml/data/raw/anything.parquet")
-    for record in ("README.md", "manifest.json", "LICENSES.md", "LABEL_MAPPING.md", "cards/D1.md"):
+    records = (
+        "README.md",
+        "manifest.json",
+        "LICENSES.md",
+        "LABEL_MAPPING.md",
+        "GOLD_SET.md",
+        "cards/D1.md",
+    )
+    for record in records:
         assert not ignored(f"ml/data/{record}"), record
+
+
+def test_abcd_stats_measures_splits_and_refuses_other_shapes(tmp_path: Path) -> None:
+    def convo(convo_id: int, flow: str, subflow: str) -> dict[str, object]:
+        turns = [["customer", "hi"], ["agent", "hello"], ["customer", "my cart is broken"]]
+        return {
+            "convo_id": convo_id,
+            "scenario": {"flow": flow, "subflow": subflow},
+            "original": turns,
+        }
+
+    data = {
+        "train": [
+            convo(1, "troubleshoot_site", "shopping_cart"),
+            convo(2, "shipping_issue", "cost"),
+        ],
+        "dev": [convo(3, "shipping_issue", "cost")],
+        "test": [convo(3, "account_access", "reset_2fa")],
+    }
+    path = tmp_path / "abcd.json.gz"
+    path.write_bytes(gzip.compress(json.dumps(data).encode()))
+    stats = abcd_stats(path)
+    assert stats["conversations"] == 4
+    assert stats["duplicate_convo_ids"] == 1
+    assert stats["splits"]["train"]["customer_turns"] == 4
+    assert stats["splits"]["train"]["flows"] == {"shipping_issue": 1, "troubleshoot_site": 1}
+    assert stats["splits"]["test"]["subflows"] == {"account_access/reset_2fa": 1}
+
+    path.write_bytes(gzip.compress(json.dumps({"train": []}).encode()))
+    with pytest.raises(VerificationError, match="splits"):
+        abcd_stats(path)
+    path.write_bytes(b"not gzip")
+    with pytest.raises(VerificationError, match="gzipped"):
+        abcd_stats(path)
