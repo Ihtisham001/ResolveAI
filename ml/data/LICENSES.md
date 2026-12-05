@@ -13,7 +13,7 @@ Raw data is never committed to this repository (see [README.md](README.md)).
 | D3 | CFPB Consumer Complaint Database | No formal licence; "freely available for anyone to use" | Recorded only; not acquired |
 | D4 | TweetEval (`sentiment`) | **Unverified** (`unknown`) | **Excluded**: not acquired, not redistributed, not in the training pipeline |
 | D5 | Customer Support Ticket Dataset (suraj520) | CC0 1.0 (as stated on Kaggle) | Recorded only; not acquired |
-| D6 | Banking77 | CC BY 4.0 | Recorded only; not acquired |
+| **D6** | Banking77 | **CC BY 4.0** | **Acquired** 2026-12-06, test split only, **evaluation only** (P5-T5 PR 2) |
 | **D7** | ABCD (Action-Based Conversations Dataset) | **MIT** | **Acquired** in P5-T2 (approved 2026-12-05): gold-set source (test and dev splits) and training data (train split) |
 
 ## D1: Bitext customer support (acquired)
@@ -97,11 +97,24 @@ Raw data is never committed to this repository (see [README.md](README.md)).
   `@example.com`).
 - **Not verified:** whether the text is synthetic or matches its labels. Not acquired.
 
-## D6: Banking77 (recorded)
+## D6: Banking77 (acquired 2026-12-06, evaluation only)
 
-- **Source:** https://huggingface.co/datasets/PolyAI/banking77 (revision
-  `1846984189f2bc0ac51c6fc3a600fa9e1714e0c6`); licence tag `cc-by-4.0`. 77 banking intents;
-  banking only. Not acquired.
+- **Source:** the authors' repository https://github.com/PolyAI-LDN/task-specific-datasets,
+  revision `57ec275d8078af65b7731c2a98be812d844a6d6b`, file `banking_data/test.csv`. The
+  Hugging Face mirror recorded earlier (https://huggingface.co/datasets/PolyAI/banking77,
+  revision `1846984`, tag `cc-by-4.0`) now serves Parquet, which would need a new dependency, so
+  the authors' CSV is used.
+- **Licence:** Creative Commons Attribution 4.0 International (SPDX `CC-BY-4.0`): the
+  repository's LICENSE file and GitHub's licence detection; its README says the datasets are
+  licensed under that file. Checked 2026-12-06.
+- **What it allows:** sharing and adapting for any purpose, including commercial, with
+  attribution, an indication of changes and no added restrictions.
+- **Obligations:** credit the creator, link the licence, say if changes were made. We do not
+  redistribute the data; reports that quote it give the attribution below.
+- **Attribution we give:** "BANKING77, PolyAI, CC BY 4.0", citing Casanueva et al. 2020
+  (https://arxiv.org/abs/2003.04807), in the data card and the evaluation report.
+- **Use:** the test split only, as an independent evaluation set; never trained or tuned on.
+  [Data card](cards/D6_banking77.md).
 
 ## Pretrained model noted for later (P5-T6)
 

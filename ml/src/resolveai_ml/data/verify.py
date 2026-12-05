@@ -21,7 +21,7 @@ from .sources import MANIFEST_PATH, RAW_DIR, SOURCES, Source
 
 # Columns whose distinct values are counted (labels); other columns only get empty counts.
 LABEL_COLUMNS = ("category", "intent")
-TEXT_COLUMN = "instruction"
+TEXT_COLUMNS = ("instruction", "text")  # the first one present is the text
 
 
 class VerificationError(Exception):
@@ -47,6 +47,7 @@ def csv_stats(path: Path, expected_columns: tuple[str, ...]) -> dict[str, Any]:
             labels: dict[str, Counter[str]] = {c: Counter() for c in LABEL_COLUMNS if c in columns}
             pairs: Counter[tuple[str, str]] = Counter()
             texts: Counter[str] = Counter()
+            text_column = next((c for c in TEXT_COLUMNS if c in columns), None)
             for row in reader:
                 rows += 1
                 for column in columns:
@@ -56,8 +57,8 @@ def csv_stats(path: Path, expected_columns: tuple[str, ...]) -> dict[str, Any]:
                     counter[row[column]] += 1
                 if "category" in columns and "intent" in columns:
                     pairs[(row["category"], row["intent"])] += 1
-                if TEXT_COLUMN in columns:
-                    texts[_normalised(row[TEXT_COLUMN])] += 1
+                if text_column:
+                    texts[_normalised(row[text_column])] += 1
     except UnicodeDecodeError as error:
         raise VerificationError(f"{path.name} is not valid UTF-8: {error}") from None
 

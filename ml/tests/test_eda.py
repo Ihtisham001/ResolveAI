@@ -9,7 +9,13 @@ from resolveai_ml.data.sources import MANIFEST_PATH, ML_ROOT
 from resolveai_ml.eda import leakage, stats
 from resolveai_ml.eda.report import render
 from resolveai_ml.eda.text import abcd_ticket, has_content, scrub, strip_placeholders
-from resolveai_ml.labels import CATEGORIES, D1_INTENTS, D7_SUBFLOWS, d7_subflow_key
+from resolveai_ml.labels import (
+    BANKING77_EVAL,
+    CATEGORIES,
+    D1_INTENTS,
+    D7_SUBFLOWS,
+    d7_subflow_key,
+)
 
 SCENARIO = {
     "personal": {
@@ -122,6 +128,16 @@ def test_label_maps_cover_every_label_in_the_acquired_files() -> None:
     assert keys == set(D7_SUBFLOWS)
     mapped = set(D1_INTENTS.values()) | set(D7_SUBFLOWS.values())
     assert mapped - {None} == set(CATEGORIES)
+    d6 = manifest["D6"]["stats"]["test.csv"]["label_counts"]["category"]
+    assert set(BANKING77_EVAL) == set(d6)  # every intent decided: mapped or excluded
+    assert set(BANKING77_EVAL.values()) - {None} <= set(CATEGORIES)
+
+
+def test_d6_is_evaluation_only() -> None:
+    # Preprocessing builds the training data: it must never read D6 or the evaluation map.
+    for path in (ML_ROOT / "src" / "resolveai_ml" / "preprocess").glob("*.py"):
+        code = path.read_text(encoding="utf-8")
+        assert '"D6"' not in code and "BANKING77" not in code, path.name
 
 
 def test_the_committed_report_matches_the_committed_stats() -> None:

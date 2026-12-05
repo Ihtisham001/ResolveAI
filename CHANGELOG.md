@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- D6 BANKING77 test split (CC BY 4.0, the authors' CSV pinned to `57ec275`, sha256 in the
+  manifest) for **evaluation only**, with `BANKING77_EVAL` in `labels.py`: 25 intents → 5
+  categories (1,000 of 3,080 rows), committed before any model run. Data card, licence record
+  and mapping page; tests check every intent is decided and preprocessing never reads D6.
+
 ### Changed
 - Gold-set labelling deferred (P5-T3, owner's decision 2026-12-06): no human labels exist and
   PR B (labels, κ) is cancelled. The classifier will be evaluated on D7 test + dev (the dataset's

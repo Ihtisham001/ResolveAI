@@ -95,3 +95,22 @@ service in general, not a product). Revisit if the gold set shows many real tick
 - **Domain shift:** D1 texts are short (median 9 words) and D7 tickets longer (21); a D7 test
   ticket's nearest D1 text has similarity ≥ 0.8 in only 0.2% of cases. This is why both models
   (D1 only; D1 + D7 train) are reported on the gold set.
+
+## D6 (BANKING77): intent → category (evaluation only)
+
+`BANKING77_EVAL` in `labels.py`, committed 2026-12-06 before any model was run on D6. It maps an
+intent only when the labelling guide's definition and rules place all of it in one category,
+and is never used for training. Row counts are D6's test split (40 per intent).
+
+| Category | Intents | Rows |
+|---|---|---:|
+| Payment Issues | card_payment_fee_charged, card_payment_not_recognised, card_payment_wrong_exchange_rate, cash_withdrawal_charge, direct_debit_payment_not_recognised, extra_charge_on_statement, pending_card_payment, reverted_card_payment?, transaction_charged_twice, transfer_fee_charged | 400 |
+| Refund Requests | Refund_not_showing_up, request_refund | 80 |
+| Account Access | edit_personal_details, passcode_forgotten, terminate_account (as D1's delete_account) | 120 |
+| Delivery Issues | card_arrival, card_delivery_estimate (the ordered card is the delivery) | 80 |
+| General Enquiries | age_limit, atm_support, card_acceptance, country_support, fiat_currency_support, supported_cards_and_currencies, top_up_limits, visa_or_mastercard | 320 |
+| *excluded* | 52 intents: those straddling two categories (fee-policy questions, declined card payment under rule 2, mixed limit questions); physical card, PIN or app faults (Technical Problems is the website only); banking operations with no e-commerce counterpart (top-ups, transfers, cash, exchange, card management, identity checks) | 2,080 |
+
+To decide borderline intents, examples from D6's **train** split (not acquired, not the
+evaluation rows) were read; the evaluation rows were used only to list the intents and count them.
+
