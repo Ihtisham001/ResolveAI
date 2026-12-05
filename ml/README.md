@@ -6,7 +6,8 @@ Online inference code lives in `backend/ml_runtime/` and only loads versioned ar
 
 > **Status:** P5-T1 and P5-T2 done: dataset licences verified, D1 and D7 acquired reproducibly
 > ([data/README.md](data/README.md)), and the [EDA report](reports/eda/EDA_REPORT.md) generated.
-> Labelling and training follow (P5-T3 onwards).
+> P5-T3 in progress: the gold-set labelling tools and guide are in [labelling/](labelling/README.md);
+> labels and the agreement report follow. Training follows (P5-T4 onwards).
 
 Run from `ml/` with [uv](https://docs.astral.sh/uv/): `uv sync`, then `uv run ruff check .` and
 `uv run pytest` (offline; CI runs both). Dataset commands are in [data/README.md](data/README.md).
@@ -17,7 +18,8 @@ Planned layout (see [AI_ML_STRATEGY.md](../docs/AI_ML_STRATEGY.md)):
 ml/
   data/          # NOT committed (git-ignored) except data/README.md: download scripts fetch raw data
   notebooks/     # EDA (outputs cleared before commit)
-  src/           # resolveai_ml: data acquisition (P5-T1), EDA (P5-T2), later preprocessing and training
+  labelling/     # gold-set labelling guide and offline page (P5-T3); batches with text are git-ignored
+  src/           # resolveai_ml: data acquisition (P5-T1), EDA (P5-T2), gold set (P5-T3), later training
   reports/       # generated metrics, confusion matrices, model cards (committed)
   artifacts/     # trained models (git-ignored; published as GitHub Release assets)
 ```

@@ -72,7 +72,7 @@ Deferred from Phase 4 (documented): SLA-risk notifications, the At risk / Breach
 ## Phase 5 — ML classification & sentiment
 - ✅ P5-T1 **Dataset acquisition + licence verification + data card** (D1–D4). Done 2026-12-05 with a revised scope: only D1 acquired (D2 and D4 excluded on licence grounds; D3, D5, D6 recorded). Both open sources were settled in P5-T2.
 - ✅ P5-T2 EDA notebook/report (class balance, lengths, duplicates, leakage check). Done 2026-12-05 as a script-generated report (`ml/reports/eda/`), plus D7 ABCD acquired (MIT) as the gold-set source and for the two categories D1 lacks; gold-set sampling rules fixed in `ml/data/GOLD_SET.md`.
-- P5-T3 Labelling guide + gold-set labelling (with agreement measurement). *Your manual effort is needed here.*
+- P5-T3 Labelling guide + gold-set labelling (with agreement measurement). *Your manual effort is needed here.* In progress: PR A (guide, offline labelling page, deterministic sample of 600 + 90, validated import, agreement report) ready; PR B (labels and report) after both passes.
 - P5-T4 Preprocessing module + tests.
 - P5-T5 Classifier training/comparison/tuning script → evaluation report.
 - P5-T6 Sentiment: pretrained vs trained baseline evaluation.

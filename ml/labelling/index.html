@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Offline only: no network access, no inline code; ticket text is rendered as plain text. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>ResolveAI gold-set labelling</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Gold-set labelling <span id="pass-name"></span></h1>
+    <div class="progress-row">
+      <progress id="progress" max="1" value="0"></progress>
+      <span id="progress-text"></span>
+    </div>
+    <div class="actions">
+      <button type="button" id="next-unlabelled">Next unlabelled</button>
+      <button type="button" id="export">Export</button>
+      <label class="file">Restore from export <input type="file" id="restore" accept="application/json,.json"></label>
+      <button type="button" id="toggle-guide">Guide (G)</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </header>
+
+  <main id="workspace" hidden>
+    <section class="ticket">
+      <h2 id="position"></h2>
+      <p id="ticket-text"></p>
+    </section>
+
+    <section aria-labelledby="category-heading">
+      <h3 id="category-heading">Category</h3>
+      <div id="categories" class="choices"></div>
+    </section>
+
+    <section aria-labelledby="sentiment-heading">
+      <h3 id="sentiment-heading">Sentiment</h3>
+      <div id="sentiments" class="choices"></div>
+    </section>
+
+    <section>
+      <label for="note"><h3>Note <small>(N; Esc to leave. Published: never copy ticket text.)</small></h3></label>
+      <textarea id="note" maxlength="200" rows="2"></textarea>
+    </section>
+
+    <nav class="move">
+      <button type="button" id="prev">← Previous</button>
+      <button type="button" id="next">Next →</button>
+    </nav>
+  </main>
+
+  <aside id="guide" hidden>
+    <h2>Labelling guide</h2>
+    <div id="guide-text"></div>
+  </aside>
+
+  <section id="missing" hidden>
+    <h2>No batch loaded</h2>
+    <p>Generate the batches first. In a terminal, from the repository's <code>ml/</code> folder:</p>
+    <pre>uv run python -m resolveai_ml.data.acquire D1 D7
+uv run python -m resolveai_ml.gold sample</pre>
+    <p>then reload this page. Open <code>index.html?pass=2</code> for the second pass.</p>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
