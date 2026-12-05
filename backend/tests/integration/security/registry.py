@@ -202,6 +202,23 @@ def customer_ticket_snapshot(ctx: Ctx, ticket_id: uuid.UUID) -> dict[str, Any] |
     return dict(response.json())
 
 
+def customer_with_ticket(ctx: Ctx) -> uuid.UUID:
+    """The customer profile id of ctx.org's customer, who has at least one ticket (P4-T3b)."""
+    ticket = ticket_snapshot(ctx, new_ticket(ctx))
+    assert ticket is not None
+    customer_id = uuid.UUID(ticket["customer"]["id"])
+    ctx.org.known_ids.add(customer_id)
+    return customer_id
+
+
+def customer_profile_snapshot(ctx: Ctx, customer_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(f"{API}/customers/{customer_id}", headers=ctx.org.admin.headers)
+    if response.status_code == 404:
+        return None
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
 def new_category(ctx: Ctx) -> uuid.UUID:
     response = ctx.client.post(
         f"{API}/ticket-categories",
@@ -658,6 +675,18 @@ ROUTES: tuple[Route, ...] = (
         ),
         own_ids=_organisation_id,
         binary=True,
+    ),
+    # P4-T3b customer profile (FR-2.12) -------------------------------------------------------
+    Route(
+        "GET",
+        f"{API}/customers/{{customer_id}}",
+        Access.PROTECTED,
+        READ_ALL,
+        resource=Resource(
+            create=customer_with_ticket,
+            call=lambda cid: Call("GET", f"{API}/customers/{cid}"),
+            snapshot=customer_profile_snapshot,
+        ),
     ),
     Route(
         "GET",

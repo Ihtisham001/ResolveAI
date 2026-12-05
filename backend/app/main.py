@@ -21,6 +21,7 @@ from app.modules.auth.rate_limit import AuthRateLimiter
 from app.modules.auth.registration import RegistrationService
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import AuthService
+from app.modules.customers.router import router as customers_router
 from app.modules.health.router import router as health_router
 from app.modules.tickets.router import portal_router as tickets_portal_router
 from app.modules.tickets.router import router as tickets_router
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(users_router, prefix=settings.api_v1_prefix)
     app.include_router(tickets_router, prefix=settings.api_v1_prefix)
     app.include_router(tickets_portal_router, prefix=settings.api_v1_prefix)
+    app.include_router(customers_router, prefix=settings.api_v1_prefix)
 
     return app
 

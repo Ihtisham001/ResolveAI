@@ -17,13 +17,36 @@ export const workspaceKeys = {
   ticket: (id: string) => [...inboxKeys.all, "ticket", id] as const,
   messages: (id: string) => [...inboxKeys.all, "ticket", id, "messages"] as const,
   events: (id: string) => [...inboxKeys.all, "ticket", id, "events"] as const,
+  // P4-T3b: under the inbox lists, so any ticket change refreshes a customer's counts and list.
+  customer: (id: string) => [...inboxKeys.lists(), "customer", id] as const,
+  customerTickets: (id: string) => [...inboxKeys.lists(), "customer", id, "tickets"] as const,
 };
+
+/** Tickets the customer panel lists (newest first); the profile's counts give the total. */
+export const CUSTOMER_TICKETS_SHOWN = 5;
 
 export function useStaffTicket(ticketId: string) {
   const api = useApi();
   return useQuery({
     queryKey: workspaceKeys.ticket(ticketId),
     queryFn: () => workspaceApi.getTicket(api, ticketId),
+  });
+}
+
+export function useCustomerProfile(customerId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: workspaceKeys.customer(customerId),
+    queryFn: () => workspaceApi.getCustomer(api, customerId),
+  });
+}
+
+export function useCustomerTickets(customerId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: workspaceKeys.customerTickets(customerId),
+    // One more than shown, so the current ticket can be left out and five others still shown.
+    queryFn: () => workspaceApi.customerTickets(api, customerId, CUSTOMER_TICKETS_SHOWN + 1),
   });
 }
 

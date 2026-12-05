@@ -25,13 +25,20 @@ vi.mock("@/lib/auth/session-provider", () => ({ useSessionManager: () => ({}) })
 
 import { DataProvider } from "@/components/data/query-provider";
 import { ApiError, type ApiFetch, type ApiRequestOptions } from "@/lib/api/client";
-import type { StaffMessage, StaffTicket, TicketEvent } from "@/lib/api/types";
+import type {
+  CustomerProfile,
+  StaffMessage,
+  StaffTicket,
+  StaffTicketSummary,
+  TicketEvent,
+} from "@/lib/api/types";
 
 import { TicketWorkspacePage } from "./ticket-workspace";
 
 const ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const CATEGORY = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a51";
 const NOW = "2026-12-04T10:00:00Z";
+const CUSTOMER = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
 
 function ticket(overrides: Partial<StaffTicket> = {}): StaffTicket {
   return {
@@ -42,7 +49,7 @@ function ticket(overrides: Partial<StaffTicket> = {}): StaffTicket {
     priority: "medium",
     category: { id: CATEGORY, key: "billing", name: "Billing" },
     assignee: null,
-    customer: { id: "c1", full_name: "Cara Customer", email: "cara@example.test" },
+    customer: { id: CUSTOMER, full_name: "Cara Customer", email: "cara@example.test" },
     escalated: false,
     version: 3,
     created_at: NOW,
@@ -110,10 +117,43 @@ const EVENTS: TicketEvent[] = [
   },
 ];
 
+function profile(overrides: Partial<CustomerProfile> = {}): CustomerProfile {
+  return {
+    id: CUSTOMER,
+    full_name: "Cara Customer",
+    email: "cara@example.test",
+    phone: null,
+    external_ref: null,
+    has_portal_account: true,
+    created_at: "2026-11-02T09:00:00Z",
+    tickets: { total: 1, open: 1, resolved: 0 },
+    csat: { ratings: 0, satisfied: 0, average: null, recent: [] },
+    ...overrides,
+  };
+}
+
+function summary(id: string, reference: string, subject: string): StaffTicketSummary {
+  const base = ticket();
+  return {
+    id,
+    reference,
+    subject,
+    status: base.status,
+    priority: base.priority,
+    category: base.category,
+    assignee: base.assignee,
+    customer: base.customer,
+    escalated: base.escalated,
+    version: 1,
+    created_at: NOW,
+    updated_at: NOW,
+  };
+}
+
 type Handler = (options: ApiRequestOptions) => unknown;
 
 function fakeApi(current: () => StaffTicket, extra: Record<string, Handler> = {}) {
-  const calls: { key: string; options: ApiRequestOptions }[] = [];
+  const calls: { key: string; options: ApiRequestOptions; path: string }[] = [];
   const routes: Record<string, Handler> = {
     [`GET /tickets/${ID}`]: () => current(),
     [`GET /tickets/${ID}/messages`]: () => ({ items: MESSAGES, next_cursor: null }),
@@ -121,11 +161,17 @@ function fakeApi(current: () => StaffTicket, extra: Record<string, Handler> = {}
     "GET /ticket-categories": () => [
       { id: CATEGORY, key: "billing", name: "Billing", is_active: true },
     ],
+    [`GET /customers/${CUSTOMER}`]: () => profile(),
+    // The customer panel's list (`/tickets?customer_id=…`): only this ticket by default.
+    "GET /tickets": () => ({
+      items: [summary(ID, "ACME-000042", "Charger stopped working")],
+      next_cursor: null,
+    }),
     ...extra,
   };
   const api = vi.fn(async (path: string, options: ApiRequestOptions = {}) => {
     const key = `${options.method ?? "GET"} ${path.split("?")[0]}`;
-    calls.push({ key, options });
+    calls.push({ key, options, path });
     const handler = routes[key];
     if (!handler) throw new Error(`unexpected call ${key}`);
     return handler(options);
@@ -181,9 +227,9 @@ describe("TicketWorkspacePage", () => {
     );
     expect(screen.getByRole("heading", { name: "Charger stopped working" })).toBeDefined();
     const details = screen.getByRole("complementary", { name: "Ticket details" });
-    expect(within(details).getByText("Cara Customer")).toBeDefined();
-    expect(within(details).getByText("cara@example.test")).toBeDefined();
     expect(within(details).getByTestId("assignee").textContent).toBe("Unassigned");
+    const customer = await screen.findByTestId("customer-name");
+    expect(customer.textContent).toBe("Cara Customer");
 
     const messages = await screen.findAllByTestId("message");
     expect(messages).toHaveLength(2);
@@ -663,5 +709,137 @@ describe("TicketWorkspacePage: assigning others and escalating (P4-T3)", () => {
     renderWorkspace(api);
     const details = await screen.findByRole("complementary", { name: "Ticket details" });
     expect(within(details).getByText("Earlier")).toBeDefined();
+  });
+});
+
+describe("TicketWorkspacePage: customer panel (P4-T3b)", () => {
+  const OTHER = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60";
+  const RATED = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61";
+
+  it("shows contact details, ticket counts, past CSAT and the customer's other tickets", async () => {
+    const { api, calls } = fakeApi(() => ticket(), {
+      [`GET /customers/${CUSTOMER}`]: () =>
+        profile({
+          phone: "+44 20 7946 0000",
+          external_ref: "CRM-881",
+          tickets: { total: 3, open: 1, resolved: 2 },
+          csat: {
+            ratings: 2,
+            satisfied: 1,
+            average: 3.5,
+            recent: [
+              {
+                ticket_id: RATED,
+                reference: "ACME-000040",
+                subject: "Late delivery",
+                rating: 2,
+                comment: "Took a week",
+                created_at: NOW,
+              },
+            ],
+          },
+        }),
+      "GET /tickets": () => ({
+        items: [
+          summary(ID, "ACME-000042", "Charger stopped working"),
+          summary(OTHER, "ACME-000041", "Wrong colour sent"),
+        ],
+        next_cursor: null,
+      }),
+    });
+    renderWorkspace(api);
+    const panel = await screen.findByTestId("customer-panel");
+    expect(within(panel).getByRole("heading", { name: "Customer" })).toBeDefined();
+    expect((await within(panel).findByTestId("customer-name")).textContent).toBe("Cara Customer");
+    expect(
+      within(panel).getByRole("link", { name: "cara@example.test" }).getAttribute("href"),
+    ).toBe("mailto:cara@example.test");
+    expect(within(panel).getByRole("link", { name: "+44 20 7946 0000" }).getAttribute("href")).toBe(
+      "tel:+44 20 7946 0000",
+    );
+    expect(within(panel).getByText("CRM-881")).toBeDefined();
+    expect(within(panel).getByText(/portal account/).textContent).toContain("· portal account");
+
+    const counts = within(panel).getByTestId("customer-ticket-counts");
+    expect(counts.textContent).toBe("Tickets3Open1Resolved2");
+
+    const csat = within(panel).getByTestId("customer-csat");
+    expect(within(csat).getByText("50%")).toBeDefined();
+    expect(within(csat).getByText("1 of 2 ratings at 4 or 5 · average 3.5 / 5")).toBeDefined();
+    const rating = within(csat).getByRole("list", { name: "Recent ratings" });
+    expect(within(rating).getByRole("link", { name: "ACME-000040" }).getAttribute("href")).toBe(
+      `/app/tickets/${RATED}`,
+    );
+    expect(within(rating).getByText("Took a week")).toBeDefined();
+
+    // The current ticket is left out of "Other tickets".
+    const others = await within(panel).findByRole("list", { name: "Other tickets" });
+    const links = within(others).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Wrong colour sent", `/app/tickets/${OTHER}`],
+    ]);
+    const list = calls.find((call) => call.key === "GET /tickets");
+    expect(list?.path).toBe(`/tickets?customer_id=${CUSTOMER}&limit=6`);
+  });
+
+  it("says when there are no ratings and no other tickets", async () => {
+    const { api } = fakeApi(() => ticket());
+    renderWorkspace(api);
+    const panel = await screen.findByTestId("customer-panel");
+    expect(await within(panel).findByText("No ratings yet.")).toBeDefined();
+    expect(await within(panel).findByText("No other tickets.")).toBeDefined();
+    expect(within(panel).getByText(/no phone/i)).toBeDefined();
+  });
+
+  it("says how many other tickets there are when it shows only the latest", async () => {
+    const items = [summary(ID, "ACME-000042", "Charger stopped working")];
+    for (let n = 0; n < 5; n += 1) {
+      items.push(
+        summary(`0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4b0${n}`, `ACME-00003${n}`, `Older ${n}`),
+      );
+    }
+    const { api } = fakeApi(() => ticket(), {
+      [`GET /customers/${CUSTOMER}`]: () =>
+        profile({ tickets: { total: 9, open: 2, resolved: 7 } }),
+      "GET /tickets": () => ({ items, next_cursor: "next" }),
+    });
+    renderWorkspace(api);
+    const panel = await screen.findByTestId("customer-panel");
+    const others = await within(panel).findByRole("list", { name: "Other tickets" });
+    expect(within(others).getAllByRole("link")).toHaveLength(5);
+    expect(within(panel).getByText("Latest 5 of 8 other tickets.")).toBeDefined();
+  });
+
+  it("shows an error with retry when the customer cannot be loaded, and keeps the ticket usable", async () => {
+    let fail = true;
+    const { api, calls } = fakeApi(() => ticket(), {
+      [`GET /customers/${CUSTOMER}`]: () => {
+        if (fail) throw new Error("network down");
+        return profile();
+      },
+    });
+    renderWorkspace(api);
+    const panel = await screen.findByTestId("customer-panel");
+    const error = await within(panel).findByTestId("error-state", {}, { timeout: 4000 });
+    expect(within(error).getByText("Could not load the customer")).toBeDefined();
+    // The rest of the workspace still works.
+    expect(await screen.findAllByTestId("message")).toHaveLength(2);
+    fail = false;
+    fireEvent.click(within(error).getByRole("button", { name: /try again/i }));
+    expect((await within(panel).findByTestId("customer-name")).textContent).toBe("Cara Customer");
+    expect(count(calls, `GET /customers/${CUSTOMER}`)).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows an error with retry when the customer's tickets cannot be loaded", async () => {
+    const { api } = fakeApi(() => ticket(), {
+      "GET /tickets": () => {
+        throw new Error("network down");
+      },
+    });
+    renderWorkspace(api);
+    const panel = await screen.findByTestId("customer-panel");
+    const error = await within(panel).findByTestId("error-state", {}, { timeout: 4000 });
+    expect(within(error).getByText("Could not load the customer's tickets")).toBeDefined();
+    expect(within(panel).getByTestId("customer-csat")).toBeDefined();
   });
 });

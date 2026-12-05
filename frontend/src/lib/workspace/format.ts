@@ -4,7 +4,13 @@
  */
 
 import { ApiError } from "@/lib/api/client";
-import type { StaffTicket, TicketEvent, TicketPriority, TicketStatus } from "@/lib/api/types";
+import type {
+  CustomerCsat,
+  StaffTicket,
+  TicketEvent,
+  TicketPriority,
+  TicketStatus,
+} from "@/lib/api/types";
 import { PRIORITY_LABELS, STATUS_LABELS } from "@/lib/inbox/query";
 
 /** Names the page knows for ids found in events (events store ids, not names). */
@@ -197,4 +203,21 @@ export function mayReplyPublicly(status: TicketStatus): boolean {
  */
 export function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409;
+}
+
+/**
+ * Past CSAT in words (FR-2.12, P4-T3b), as PRODUCT_REQUIREMENTS §6 defines it: the share of
+ * ratings that are 4 or 5, the mean rating and how many ratings there are. Null without ratings.
+ */
+export function csatSummary(csat: Pick<CustomerCsat, "ratings" | "satisfied" | "average">): {
+  percent: string;
+  detail: string;
+} | null {
+  if (csat.ratings === 0 || csat.average === null) return null;
+  const percent = Math.round((csat.satisfied / csat.ratings) * 100);
+  const ratings = csat.ratings === 1 ? "1 rating" : `${csat.ratings.toLocaleString("en")} ratings`;
+  return {
+    percent: `${percent}%`,
+    detail: `${csat.satisfied} of ${ratings} at 4 or 5 · average ${csat.average.toFixed(1)} / 5`,
+  };
 }

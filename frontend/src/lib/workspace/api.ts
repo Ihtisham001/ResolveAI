@@ -6,9 +6,11 @@
 
 import type { ApiFetch } from "@/lib/api/client";
 import type {
+  CustomerProfile,
   StaffMessage,
   StaffStatusTarget,
   StaffTicket,
+  StaffTicketPage,
   TicketEvent,
   TicketPriority,
 } from "@/lib/api/types";
@@ -75,7 +77,6 @@ export const workspaceApi = {
       headers: ifMatch(ticket.version),
     }),
 
-  /** "me" takes the ticket, null releases it (D-P4T2-3: no picker for others yet). */
   /** `"me"`, a staff member's id (needs `tickets.assign.any`, P4-T3), or null to unassign. */
   assign(api: ApiFetch, ticket: StaffTicket, assignee: Assignee): Promise<StaffTicket> {
     if (assignee !== null && assignee !== "me" && !isUuid(assignee)) {
@@ -103,5 +104,18 @@ export const workspaceApi = {
   downloadAttachment(api: ApiFetch, attachmentId: string): Promise<Blob> {
     if (!isUuid(attachmentId)) throw new TypeError("not an attachment id");
     return api<Blob>(`/attachments/${attachmentId}/download`, { responseType: "blob" });
+  },
+
+  /** FR-2.12 (P4-T3b): contact details, ticket counts and past CSAT. */
+  getCustomer(api: ApiFetch, customerId: string): Promise<CustomerProfile> {
+    if (!isUuid(customerId)) throw new TypeError("not a customer id");
+    return api<CustomerProfile>(`/customers/${customerId}`);
+  },
+
+  /** A customer's latest tickets, newest first (the inbox list, filtered by customer). */
+  customerTickets(api: ApiFetch, customerId: string, limit: number): Promise<StaffTicketPage> {
+    if (!isUuid(customerId)) throw new TypeError("not a customer id");
+    const params = new URLSearchParams({ customer_id: customerId, limit: String(limit) });
+    return api<StaffTicketPage>(`/tickets?${params.toString()}`);
   },
 };
