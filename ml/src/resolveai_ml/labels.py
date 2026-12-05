@@ -18,6 +18,11 @@ Two maps per source:
   straddle two categories). Technical Problems, Subscription Issues and Product Complaints get
   no intent.
 
+- ``GOEMOTIONS_SENTIMENT`` (P5-T6): D8 GoEmotions emotion → sentiment, the dataset authors' own
+  grouping (``data/sentiment_mapping.json`` at the pinned commit), with *neutral* as neutral and
+  their *ambiguous* emotions as ``None``. ``goemotions_sentiment`` gives a row one sentiment only
+  when all its emotions agree; mixed and ambiguous rows are left out.
+
 Category keys are the defaults every organisation gets (backend/app/modules/tickets/defaults.py).
 """
 
@@ -237,6 +242,39 @@ BANKING77_EVAL: dict[str, str | None] = {
     "wrong_amount_of_cash_received": None,
     "wrong_exchange_rate_for_cash_withdrawal": None,
 }
+
+SENTIMENTS: tuple[str, ...] = ("negative", "neutral", "positive")
+
+# emotions.txt order: a row's label ids index this tuple.
+GOEMOTIONS_EMOTIONS: tuple[str, ...] = (
+    "admiration", "amusement", "anger", "annoyance", "approval", "caring", "confusion",
+    "curiosity", "desire", "disappointment", "disapproval", "disgust", "embarrassment",
+    "excitement", "fear", "gratitude", "grief", "joy", "love", "nervousness", "optimism",
+    "pride", "realization", "relief", "remorse", "sadness", "surprise", "neutral",
+)  # fmt: skip
+
+_GOEMOTIONS_GROUPS = {
+    "positive": (
+        "amusement", "excitement", "joy", "love", "desire", "optimism", "caring", "pride",
+        "admiration", "gratitude", "relief", "approval",
+    ),
+    "negative": (
+        "fear", "nervousness", "remorse", "embarrassment", "disappointment", "sadness", "grief",
+        "disgust", "anger", "annoyance", "disapproval",
+    ),
+    "neutral": ("neutral",),
+    None: ("realization", "surprise", "curiosity", "confusion"),  # the authors' "ambiguous"
+}  # fmt: skip
+GOEMOTIONS_SENTIMENT: dict[str, str | None] = {
+    emotion: group for group, emotions in _GOEMOTIONS_GROUPS.items() for emotion in emotions
+}
+
+
+def goemotions_sentiment(emotions: list[str]) -> str | None:
+    """One sentiment when every emotion of the row maps to it; ``None`` if mixed or ambiguous."""
+    groups = {GOEMOTIONS_SENTIMENT[e] for e in emotions}
+    return groups.pop() if len(groups) == 1 else None
+
 
 _SUFFIX = re.compile(r"_\d+$")
 
