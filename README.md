@@ -8,16 +8,17 @@ Full-stack development · Machine learning · NLP · Data analytics · Generativ
 
 [![CI](https://github.com/Ihtisham001/ResolveAI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ihtisham001/ResolveAI/actions/workflows/ci.yml)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
-![Phase](https://img.shields.io/badge/phase-1%20dev%20environment-blue)
+![Phase](https://img.shields.io/badge/phases%200--4-complete-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Budget](https://img.shields.io/badge/budget-%E2%82%B90%20%2F%20open%20source-brightgreen)
 
 </div>
 
 > [!IMPORTANT]
-> **This project is under active development.** Phase 0 (product planning and architecture) is complete.
-> **No application code has been written yet.** Everything under *Features* below is **planned**, not implemented.
-> Progress is tracked in the [roadmap](#roadmap--status) and the [CHANGELOG](#changelog) as each phase ships.
+> **This project is under active development.** Phases 0–4 are complete: the multi-tenant ticketing
+> core, the customer portal and the agent workspace work end to end. **The AI/ML features (Phases
+> 5–10) are planned, not implemented yet.** The *Features* table below marks which is which, and
+> progress is tracked in the [roadmap](#roadmap--status) and the [CHANGELOG](#changelog).
 
 ---
 
@@ -39,20 +40,21 @@ machine learning and analytics:
 
 The goal is not just closing tickets. It is finding the recurring problems behind them.
 
-## Planned features
+## Features
 
-| Area | Planned capability |
-|---|---|
-| **Accounts & tenancy** | Organisations, customer / agent / admin roles, permission-based RBAC, invitations, strict tenant isolation (app layer + PostgreSQL Row-Level Security) |
-| **Ticketing** | Customer portal, unique references, status workflow, conversations, internal notes, attachments, full audit history, escalation, CSAT feedback |
-| **ML classification** | TF-IDF + Logistic Regression / Naive Bayes / Linear SVM, compared and tuned; confidence scores, model versions and human-review flags |
-| **Sentiment & priority** | Pretrained vs self-trained sentiment models; transparent priority scoring that combines business rules and ML signals |
-| **Duplicate detection** | Sentence-Transformer embeddings + pgvector similarity, thresholds chosen from labelled data, human-confirmed linking |
-| **RAG assistant** | Knowledge-base chunking, hybrid (vector + full-text) retrieval, local open-source LLM via Ollama, citations, abstention when evidence is missing |
-| **Analytics** | Resolution rate, first-response time, SLA compliance, CSAT, sentiment/category trends, agent performance, all from documented SQL definitions |
-| **SLA & assignment** | Configurable SLA policies, breach detection, workload- and skill-based auto-assignment |
-| **Business intelligence** | Daily aggregates, rolling z-score / trend tests, Isolation Forest; every insight carries its evidence and comparison period |
-| **Data import** | CSV ingestion with column mapping, validation, cleaning, de-duplication and error reports, processed in the background |
+| Area | Capability | Status |
+|---|---|---|
+| **Accounts & tenancy** | Organisations, customer / agent / admin roles, permission-based RBAC, invitations, strict tenant isolation (app layer + PostgreSQL Row-Level Security), security test harness with mutation testing | ✅ Implemented (admin settings screens: next) |
+| **Ticketing** | Customer portal, unique references, status workflow, conversations, internal notes, attachments, full audit history, search and filters, escalation, CSAT feedback | ✅ Implemented |
+| **Agent workspace** | Inbox views and filters, ticket workspace, assignment, escalation, customer profile with past CSAT, in-app notifications | ✅ Implemented |
+| **ML classification** | TF-IDF + Logistic Regression / Naive Bayes / Linear SVM, compared and tuned; confidence scores, model versions and human-review flags | Planned (Phase 5) |
+| **Sentiment & priority** | Pretrained vs self-trained sentiment models; transparent priority scoring that combines business rules and ML signals | Planned (Phases 5–6) |
+| **Duplicate detection** | Sentence-Transformer embeddings + pgvector similarity, thresholds chosen from labelled data, human-confirmed linking | Planned (Phase 6) |
+| **RAG assistant** | Knowledge-base chunking, hybrid (vector + full-text) retrieval, local open-source LLM via Ollama, citations, abstention when evidence is missing | Planned (Phase 7) |
+| **Analytics** | Resolution rate, first-response time, SLA compliance, CSAT, sentiment/category trends, agent performance, all from documented SQL definitions | Planned (Phase 8) |
+| **SLA & assignment** | Configurable SLA policies, breach detection, workload- and skill-based auto-assignment | Planned (Phase 9) |
+| **Business intelligence** | Daily aggregates, rolling z-score / trend tests, Isolation Forest; every insight carries its evidence and comparison period | Planned (Phase 10) |
+| **Data import** | CSV ingestion with column mapping, validation, cleaning, de-duplication and error reports, processed in the background | Planned (Phase 11) |
 
 ## Technology stack
 
@@ -103,10 +105,10 @@ See [AI/ML strategy & dataset plan](docs/AI_ML_STRATEGY.md). Model evaluation re
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Product planning & architecture | ✅ Complete |
-| 1 | Repository & development environment | 🚧 In progress |
-| 2 | Authentication, organisations, RBAC | Planned |
-| 3 | Customer portal & ticket management | Planned |
-| 4 | Agent workspace & conversations | Planned |
+| 1 | Repository & development environment | ✅ Complete |
+| 2 | Authentication, organisations, RBAC | ✅ Complete |
+| 3 | Customer portal & ticket management | ✅ Complete |
+| 4 | Agent workspace & conversations | ✅ Complete (admin settings screens next) |
 | 5 | ML classification & sentiment | Planned |
 | 6 | Duplicate detection & priority | Planned |
 | 7 | Knowledge base & RAG assistant | Planned |
@@ -139,23 +141,27 @@ Task-level plan: [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)
 
 ```
 ResolveAI/
-├── backend/     # FastAPI modular monolith + online ML runtime   (placeholder; P1-T2)
-├── frontend/    # Next.js customer portal, agent workspace, admin (skeleton; screens from P2)
-├── ml/          # Offline datasets, training, evaluation reports   (placeholder; Phase 5)
-├── infra/       # Docker Compose, DB init, deployment config       (placeholder; P1-T3)
+├── backend/     # FastAPI modular monolith (auth, tickets, customers, notifications; ML runtime from Phase 5)
+├── frontend/    # Next.js customer portal and agent workspace (admin settings next)
+├── ml/          # Offline datasets, training, evaluation reports   (empty until Phase 5)
+├── infra/       # Docker Compose, PostgreSQL init, stack and test scripts
 ├── docs/        # Approved planning & design documentation
 ├── CONTRIBUTING.md · CHANGELOG.md · LICENSE
 └── README.md
 ```
 
-Each folder's README describes what it will contain and which roadmap task creates it.
+Each folder's README describes what it contains and what comes next.
 
 ## Getting started
 
-The project is in early development. What runs today is the **local infrastructure** (PostgreSQL +
-pgvector, Redis, API, background worker, Mailpit), the **backend skeleton** (health endpoints,
-logging, error handling, database layer) and the **frontend skeleton** (one placeholder page, theme
-toggle, `/api` proxy). There are no product features yet.
+What runs today: the **local stack** (PostgreSQL + pgvector, Redis, API, background worker,
+Mailpit), the **API** (authentication, organisations and roles, invitations, tickets with search,
+attachments and feedback, assignment and escalation, customer profiles, notifications) and the
+**web app** (organisation signup and staff login, the customer portal, and the agent inbox and
+ticket workspace). There is no demo-data script yet (planned in P8-T0): sign up an organisation at
+`/signup`, then register a customer at `/portal/<your-org-slug>/register`. Agents are invited
+with `POST /api/v1/invitations` (the invitation email arrives in Mailpit at
+http://localhost:8025); the Team settings screen comes next (P4-T6).
 
 Requires Docker (Docker Desktop on macOS/Windows).
 

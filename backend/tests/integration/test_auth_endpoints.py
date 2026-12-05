@@ -100,7 +100,10 @@ def test_signup_creates_organisation_admin_and_session(client: TestClient) -> No
     body = response.json()
     assert set(body) == {"access_token", "token_type", "expires_in", "user_id", "organization_id"}
     assert body["token_type"] == "bearer"
-    assert 899 <= body["expires_in"] <= 900  # iat is whole seconds, so up to 1 s has passed
+    # The token's expiry is its issue time in whole seconds plus 900, and expires_in is counted
+    # from when the response is built, rounded down. A slow runner can take over a second between
+    # the two (CI saw 898), so allow a few seconds: the check is that the lifetime is 15 minutes.
+    assert 890 <= body["expires_in"] <= 900
     assert response.headers["cache-control"] == "no-store"
 
     cookie = refresh_cookie(response)["resolveai_refresh"]
