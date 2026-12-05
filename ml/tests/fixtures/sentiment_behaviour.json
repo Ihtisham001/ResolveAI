@@ -1,0 +1,125 @@
+{
+ "description": "Handwritten support sentences for behaviour checks (P5-T6). Written by the project (Claude, for the owner), labelled by the labelling guide's sentiment definitions (a problem stated factually is neutral). Authored test cases, not a benchmark and not human gold labels; no dataset text.",
+ "cases": [
+  {
+   "text": "This is ridiculous, I've been waiting three weeks for my refund.",
+   "expected": "negative"
+  },
+  {
+   "text": "I'm really frustrated, the app keeps logging me out.",
+   "expected": "negative"
+  },
+  {
+   "text": "Worst service ever. Nobody answers my emails.",
+   "expected": "negative"
+  },
+  {
+   "text": "I am so annoyed that I was charged twice for the same order.",
+   "expected": "negative"
+  },
+  {
+   "text": "Honestly fed up with these constant delivery delays.",
+   "expected": "negative"
+  },
+  {
+   "text": "Your website is a disaster, I can't even check out.",
+   "expected": "negative"
+  },
+  {
+   "text": "I'm worried my account has been hacked and nobody is helping.",
+   "expected": "negative"
+  },
+  {
+   "text": "Very disappointed, the jacket arrived torn.",
+   "expected": "negative"
+  },
+  {
+   "text": "Stop sending me promo emails, this is getting really annoying.",
+   "expected": "negative"
+  },
+  {
+   "text": "I hate that I have to ask about this for the fourth time.",
+   "expected": "negative"
+  },
+  {
+   "text": "Hi, I'd like to change the delivery address on my order.",
+   "expected": "neutral"
+  },
+  {
+   "text": "Can you tell me when my package will arrive?",
+   "expected": "neutral"
+  },
+  {
+   "text": "I need a copy of the invoice for my last order.",
+   "expected": "neutral"
+  },
+  {
+   "text": "How do I reset my password?",
+   "expected": "neutral"
+  },
+  {
+   "text": "I want to cancel my subscription at the end of this month.",
+   "expected": "neutral"
+  },
+  {
+   "text": "The promo code SAVE10 is not being accepted at checkout.",
+   "expected": "neutral"
+  },
+  {
+   "text": "Please update the phone number on my account.",
+   "expected": "neutral"
+  },
+  {
+   "text": "What are your store's opening hours on Sunday?",
+   "expected": "neutral"
+  },
+  {
+   "text": "My package never arrived.",
+   "expected": "neutral"
+  },
+  {
+   "text": "I was charged a fee I don't recognise. Please explain it.",
+   "expected": "neutral"
+  },
+  {
+   "text": "Thank you so much, the replacement arrived and it's perfect!",
+   "expected": "positive"
+  },
+  {
+   "text": "I love your store, the new collection is amazing.",
+   "expected": "positive"
+  },
+  {
+   "text": "Great service, the agent sorted everything out in minutes. Thanks!",
+   "expected": "positive"
+  },
+  {
+   "text": "So happy with my order, it fits perfectly.",
+   "expected": "positive"
+  },
+  {
+   "text": "Really appreciate the quick refund, you made my day.",
+   "expected": "positive"
+  },
+  {
+   "text": "Brilliant, the app update fixed the bug. Well done!",
+   "expected": "positive"
+  },
+  {
+   "text": "I'm excited to try the premium membership, it sounds great.",
+   "expected": "positive"
+  },
+  {
+   "text": "Thanks for the fast delivery, very impressed.",
+   "expected": "positive"
+  },
+  {
+   "text": "Your support team is wonderful, thank you for your patience.",
+   "expected": "positive"
+  },
+  {
+   "text": "Awesome, my account is working again. Thanks a lot!",
+   "expected": "positive"
+  }
+ ]
+}
