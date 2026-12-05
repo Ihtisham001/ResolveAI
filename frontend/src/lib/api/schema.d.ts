@@ -1081,6 +1081,11 @@ export interface components {
         /** StaffTicket */
         StaffTicket: {
             assignee: components["schemas"]["UserRef"] | null;
+            /**
+             * Can Escalate
+             * @description Whether POST /tickets/{id}/escalate accepts the current status (P4-T3)
+             */
+            can_escalate: boolean;
             category: components["schemas"]["CategoryRef"] | null;
             /** Category Source */
             category_source: string | null;

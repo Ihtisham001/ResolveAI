@@ -179,6 +179,9 @@ class StaffTicket(StaffTicketSummary):
     next_statuses: list[StaffStatusTarget] = Field(
         description="The statuses POST /tickets/{id}/status accepts from the current one (P4-T2)"
     )
+    can_escalate: bool = Field(
+        description="Whether POST /tickets/{id}/escalate accepts the current status (P4-T3)"
+    )
 
 
 class CustomerTicketSummary(BaseModel):

@@ -87,6 +87,7 @@ def staff_ticket(ticket: Ticket, names: Names) -> StaffTicket:
         resolved_at=ticket.resolved_at,
         closed_at=ticket.closed_at,
         next_statuses=sm.staff_next_statuses(ticket.status),
+        can_escalate=sm.can_escalate(ticket.status),
     )
 
 

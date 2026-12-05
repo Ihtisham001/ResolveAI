@@ -6,7 +6,8 @@ Next.js (App Router) + TypeScript (strict) + Tailwind CSS v4 + shadcn/ui fronten
 > customer login/register), route guards and app shells (P2-T7), and the customer portal (P3-T6:
 > my tickets, new ticket with files, ticket detail, replies, reopen, confirm and rate). Staff app:
 > the agent inbox (P4-T1: views, filters, search and sort kept in the URL) and the ticket
-> workspace (P4-T2: details and controls, conversation with internal notes, history).
+> workspace (P4-T2: details and controls, conversation with internal notes, history; P4-T3:
+> admins assign anyone with the "Assign to…" picker, staff escalate with a reason).
 
 ## Requirements
 

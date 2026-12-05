@@ -1352,6 +1352,11 @@
               }
             ]
           },
+          "can_escalate": {
+            "description": "Whether POST /tickets/{id}/escalate accepts the current status (P4-T3)",
+            "title": "Can Escalate",
+            "type": "boolean"
+          },
           "category": {
             "anyOf": [
               {
@@ -1530,7 +1535,8 @@
           "first_resolved_at",
           "resolved_at",
           "closed_at",
-          "next_statuses"
+          "next_statuses",
+          "can_escalate"
         ],
         "title": "StaffTicket",
         "type": "object"

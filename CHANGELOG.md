@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Assigning others and escalation in the ticket workspace (P4-T3, D-P4T3-1..4): admins (who
+  hold `tickets.assign.any` and `users.manage`) get "Assign to…", a dialog listing active staff
+  from `GET /users` with search by name or email, an Unassigned choice, the current assignee
+  marked, and loading, error (retry) and no-match states; a colleague disabled meanwhile is
+  refused by the server (422) and the list reloads. Agents keep Assign to me / Unassign. Staff
+  with `tickets.escalate` get "Escalate" with a required reason (up to 1,000 characters); the
+  ticket moves to Escalated, keeps its assignee, the admins are notified and the customer still
+  sees In progress. Tickets escalated before show "Escalated: Earlier". Backend: staff ticket
+  responses carry `can_escalate`; new tests that a disabled colleague or another
+  organisation's staff cannot be assigned (nothing changes, nobody is notified) and that an
+  escalating admin is not notified. shadcn `dialog` added (no new package). The customer
+  profile panel (FR-2.12) follows as P4-T3b.
 - Ticket workspace (P4-T2, D-P4T2-1..3): `/app/tickets/[id]` (needs `tickets.read.all`; inbox
   subjects link here). Left pane: status, priority, category, assignee, customer and dates;
   a status select offering only the moves the server allows, priority and category selects, and

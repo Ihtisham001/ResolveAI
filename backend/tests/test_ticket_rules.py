@@ -100,6 +100,14 @@ def test_next_statuses_are_exactly_the_staff_status_routes_edges(status: str) ->
     }
 
 
+ESCALATABLE = {"open", "in_progress", "pending"}
+
+
+@pytest.mark.parametrize("status", TICKET_STATUSES)
+def test_escalation_is_offered_from_open_in_progress_and_pending_only(status: str) -> None:
+    assert sm.can_escalate(status) is (status in ESCALATABLE)
+
+
 def test_closed_is_final_and_unknown_statuses_go_nowhere() -> None:
     assert not any(sm.can_transition("closed", target) for target in TICKET_STATUSES)
     assert not sm.can_transition("bogus", "open")

@@ -57,6 +57,7 @@ function ticket(overrides: Partial<StaffTicket> = {}): StaffTicket {
     resolved_at: null,
     closed_at: null,
     next_statuses: ["pending", "resolved"],
+    can_escalate: true,
     ...overrides,
   };
 }
@@ -385,5 +386,282 @@ describe("TicketWorkspacePage", () => {
     renderWorkspace(fresh.api, "not-a-uuid");
     expect(screen.getByText("Ticket not found")).toBeDefined();
     expect(fresh.calls).toHaveLength(0);
+  });
+});
+
+// ------------------------------------------------------------------ P4-T3: assign others, escalate
+
+const ADMIN = [
+  "tickets.read.all",
+  "tickets.update",
+  "tickets.assign.self",
+  "tickets.assign.any",
+  "tickets.escalate",
+  "messages.internal",
+  "users.manage",
+];
+const AGENT_ESCALATES = [
+  "tickets.read.all",
+  "tickets.update",
+  "tickets.assign.self",
+  "tickets.escalate",
+  "messages.internal",
+];
+const STAFF_IDS = {
+  avery: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61",
+  sam: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62",
+};
+
+function person(id: string, full_name: string, email: string, role = "agent") {
+  return { id, full_name, email, role, status: "active", created_at: NOW };
+}
+
+const STAFF = [
+  person("u-me", "Alex Agent", "alex@example.test", "admin"),
+  person(STAFF_IDS.avery, "Avery Agent", "avery@example.test"),
+  person(STAFF_IDS.sam, "Sam Staff", "sam@example.test"),
+];
+
+function staffPage(items = STAFF) {
+  return () => ({ items, next_cursor: null });
+}
+
+function invalidAssignee() {
+  return new ApiError({
+    kind: "problem",
+    status: 422,
+    code: "validation",
+    title: "Validation failed",
+    detail: "The request is not valid.",
+    requestId: "req-9",
+    retryAfterSeconds: null,
+    fieldErrors: [
+      {
+        loc: ["body", "assignee_id"],
+        msg: "The assignee must be an active agent or admin.",
+        type: "value_error",
+      },
+    ],
+  });
+}
+
+async function openPicker() {
+  fireEvent.click(await screen.findByRole("button", { name: "Assign to…" }));
+  return screen.findByRole("dialog");
+}
+
+describe("TicketWorkspacePage: assigning others and escalating (P4-T3)", () => {
+  it("lets an admin search the staff and assign the ticket to a colleague", async () => {
+    identity.permissions = ADMIN;
+    let current = ticket();
+    const { api, calls } = fakeApi(() => current, {
+      "GET /users": staffPage(),
+      [`POST /tickets/${ID}/assign`]: () => {
+        current = ticket({
+          version: 4,
+          assignee: { id: STAFF_IDS.avery, full_name: "Avery Agent" },
+        });
+        return current;
+      },
+    });
+    renderWorkspace(api);
+    const dialog = await openPicker();
+    const list = await within(dialog).findByRole("list", { name: "Staff" });
+    expect(
+      within(list)
+        .getAllByRole("button")
+        .map((option) => option.textContent),
+    ).toEqual([
+      expect.stringContaining("Alex Agent (you)"),
+      expect.stringContaining("Avery Agent"),
+      expect.stringContaining("Sam Staff"),
+    ]);
+    // No "Unassigned" option while nobody is assigned.
+    expect(within(list).queryByText("Unassigned")).toBeNull();
+
+    fireEvent.change(within(dialog).getByLabelText("Search staff"), {
+      target: { value: "AVERY@" },
+    });
+    const options = within(list).getAllByRole("button");
+    expect(options).toHaveLength(1);
+    fireEvent.click(options[0]);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByTestId("assignee").textContent).toBe("Avery Agent");
+    expect(screen.getByRole("status").textContent).toBe("Assignment changed.");
+    const sent = calls.find((call) => call.key === `POST /tickets/${ID}/assign`);
+    expect([sent?.options.body, sent?.options.headers]).toEqual([
+      { assignee_id: STAFF_IDS.avery },
+      { "If-Match": '"3"' },
+    ]);
+    const query = (api as unknown as { mock: { calls: [string][] } }).mock.calls
+      .map(([path]) => path)
+      .find((path) => path.startsWith("/users"));
+    expect(query).toBe("/users?status=active&limit=100");
+  });
+
+  it("marks the current assignee, offers Unassigned and sends 'me' for the admin", async () => {
+    identity.permissions = ADMIN;
+    const assigned = { id: STAFF_IDS.sam, full_name: "Sam Staff" };
+    const sent: unknown[] = [];
+    const { api } = fakeApi(() => ticket({ assignee: assigned }), {
+      "GET /users": staffPage(),
+      [`POST /tickets/${ID}/assign`]: (options) => {
+        sent.push(options.body);
+        return ticket({ version: 4, assignee: { id: "u-me", full_name: "Alex Agent" } });
+      },
+    });
+    renderWorkspace(api);
+    const dialog = await openPicker();
+    const list = await within(dialog).findByRole("list", { name: "Staff" });
+    const options = within(list).getAllByRole("button");
+    expect(options[0].textContent).toContain("Unassigned");
+    const sam = options.find((option) => option.textContent?.includes("Sam Staff"));
+    expect(sam?.getAttribute("aria-current")).toBe("true");
+    expect(sam).toHaveProperty("disabled", true);
+    fireEvent.click(options.find((option) => option.textContent?.includes("Alex Agent"))!);
+    await waitFor(() => expect(sent).toEqual([{ assignee_id: "me" }]));
+  });
+
+  it("shows the picker's loading, error with retry, and no-match states", async () => {
+    identity.permissions = ADMIN;
+    let fail = true;
+    const { api, calls } = fakeApi(() => ticket(), {
+      "GET /users": () => {
+        if (fail) throw new Error("network down");
+        return staffPage()();
+      },
+    });
+    renderWorkspace(api);
+    const dialog = await openPicker();
+    expect(within(dialog).getByText("Loading staff…")).toBeDefined();
+    // A network failure is retried once (about a second) before the error shows.
+    const error = await within(dialog).findByTestId("error-state", {}, { timeout: 4000 });
+    expect(error.textContent).toContain("Could not load the staff list");
+    fail = false;
+    fireEvent.click(within(error).getByRole("button", { name: /Try again/ }));
+    await within(dialog).findByRole("list", { name: "Staff" });
+    fireEvent.change(within(dialog).getByLabelText("Search staff"), {
+      target: { value: "nobody" },
+    });
+    expect(within(dialog).getByText("No staff match “nobody”.")).toBeDefined();
+    expect(count(calls, "GET /users")).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps the picker open with the server's reason when the colleague was disabled meanwhile", async () => {
+    identity.permissions = ADMIN;
+    const { api, calls } = fakeApi(() => ticket(), {
+      "GET /users": staffPage(),
+      [`POST /tickets/${ID}/assign`]: () => {
+        throw invalidAssignee();
+      },
+    });
+    renderWorkspace(api);
+    const dialog = await openPicker();
+    const list = await within(dialog).findByRole("list", { name: "Staff" });
+    fireEvent.click(within(list).getByText("Sam Staff"));
+    expect(
+      await within(dialog).findByText(/The assignee must be an active agent or admin\./),
+    ).toBeDefined();
+    expect(screen.getByRole("dialog")).toBeDefined();
+    // The list is reloaded, so the disabled colleague disappears from it.
+    await waitFor(() => expect(count(calls, "GET /users")).toBe(2));
+    expect(screen.getByTestId("assignee").textContent).toBe("Unassigned");
+  });
+
+  it("offers the picker to admins only, and never on a closed ticket", async () => {
+    identity.permissions = [...AGENT_ESCALATES, "tickets.assign.any"]; // no users.manage
+    const first = fakeApi(() => ticket());
+    const view = renderWorkspace(first.api);
+    await screen.findByTestId("ticket-reference");
+    expect(screen.queryByRole("button", { name: "Assign to…" })).toBeNull();
+    view.unmount();
+
+    identity.permissions = ADMIN;
+    const closed = fakeApi(() =>
+      ticket({ status: "closed", next_statuses: [], can_escalate: false, closed_at: NOW }),
+    );
+    renderWorkspace(closed.api);
+    await screen.findByTestId("ticket-reference");
+    expect(screen.queryByRole("button", { name: "Assign to…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Escalate" })).toBeNull();
+    expect(count(closed.calls, "GET /users")).toBe(0);
+  });
+
+  it("escalates with a trimmed reason and If-Match, and needs a reason first", async () => {
+    identity.permissions = AGENT_ESCALATES;
+    let current = ticket();
+    const { api, calls } = fakeApi(() => current, {
+      [`POST /tickets/${ID}/escalate`]: () => {
+        current = ticket({
+          status: "escalated",
+          escalated: true,
+          can_escalate: false,
+          next_statuses: ["in_progress", "resolved"],
+          version: 4,
+        });
+        return current;
+      },
+    });
+    renderWorkspace(api);
+    fireEvent.click(await screen.findByRole("button", { name: "Escalate" }));
+    const form = await screen.findByRole("form", { name: "Escalate ticket" });
+    fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "   " } });
+    fireEvent.click(within(form).getByRole("button", { name: "Escalate" }));
+    expect(within(form).getByText("Give a reason for the escalation.")).toBeDefined();
+    expect(count(calls, `POST /tickets/${ID}/escalate`)).toBe(0);
+
+    fireEvent.change(within(form).getByLabelText("Reason"), {
+      target: { value: "  Charged twice, needs finance  " },
+    });
+    expect(within(form).getByText("28 / 1,000")).toBeDefined();
+    fireEvent.click(within(form).getByRole("button", { name: "Escalate" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("status").textContent).toBe("Ticket escalated.");
+    const sent = calls.find((call) => call.key === `POST /tickets/${ID}/escalate`);
+    expect([sent?.options.body, sent?.options.headers]).toEqual([
+      { reason: "Charged twice, needs finance" },
+      { "If-Match": '"3"' },
+    ]);
+    // Escalated now: the server allows no second escalation, so the button is gone.
+    expect(screen.queryByRole("button", { name: "Escalate" })).toBeNull();
+    const details = screen.getByRole("complementary", { name: "Ticket details" });
+    expect(within(details).getByText("Escalated")).toBeDefined();
+  });
+
+  it("refuses a reason over 1,000 characters without a request", async () => {
+    identity.permissions = AGENT_ESCALATES;
+    const { api, calls } = fakeApi(() => ticket());
+    renderWorkspace(api);
+    fireEvent.click(await screen.findByRole("button", { name: "Escalate" }));
+    const form = await screen.findByRole("form", { name: "Escalate ticket" });
+    fireEvent.change(within(form).getByLabelText("Reason"), {
+      target: { value: "x".repeat(1001) },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Escalate" }));
+    expect(within(form).getByText("Keep the reason to 1,000 characters or fewer.")).toBeDefined();
+    expect(count(calls, `POST /tickets/${ID}/escalate`)).toBe(0);
+  });
+
+  it("offers Escalate only when the server allows it and the user may", async () => {
+    identity.permissions = AGENT_ESCALATES;
+    const first = fakeApi(() => ticket({ can_escalate: false }));
+    const view = renderWorkspace(first.api);
+    await screen.findByTestId("ticket-reference");
+    expect(screen.queryByRole("button", { name: "Escalate" })).toBeNull();
+    view.unmount();
+
+    identity.permissions = AGENT_ESCALATES.filter((key) => key !== "tickets.escalate");
+    const second = fakeApi(() => ticket());
+    renderWorkspace(second.api);
+    await screen.findByTestId("ticket-reference");
+    expect(screen.queryByRole("button", { name: "Escalate" })).toBeNull();
+  });
+
+  it("shows that a ticket was escalated before", async () => {
+    const { api } = fakeApi(() => ticket({ escalated: true }));
+    renderWorkspace(api);
+    const details = await screen.findByRole("complementary", { name: "Ticket details" });
+    expect(within(details).getByText("Earlier")).toBeDefined();
   });
 });

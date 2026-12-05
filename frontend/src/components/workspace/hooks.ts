@@ -7,9 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "@/components/data/query-provider";
 import { inboxKeys } from "@/components/inbox/hooks";
 import { saveBlob } from "@/components/portal/hooks";
+import { ApiError } from "@/lib/api/client";
 import type { StaffStatusTarget, StaffTicket } from "@/lib/api/types";
 import { multipartBody } from "@/lib/portal/api";
-import { type TicketChanges, workspaceApi } from "@/lib/workspace/api";
+import { type Assignee, type TicketChanges, workspaceApi } from "@/lib/workspace/api";
 import { isConflict } from "@/lib/workspace/format";
 
 export const workspaceKeys = {
@@ -44,7 +45,8 @@ export function useTicketEvents(ticketId: string) {
 
 /**
  * After a change: show the ticket the server returned, refresh its history and the inbox lists.
- * After a refusal (409): reload the ticket, so the page shows what changed.
+ * After a refusal (409): reload the ticket, so the page shows what changed. An assignee refused
+ * as invalid (422: disabled meanwhile) also reloads the staff list the picker offers.
  */
 function useTicketChanged(ticketId: string) {
   const queries = useQueryClient();
@@ -54,7 +56,11 @@ function useTicketChanged(ticketId: string) {
       void queries.invalidateQueries({ queryKey: workspaceKeys.events(ticketId) });
       void queries.invalidateQueries({ queryKey: inboxKeys.lists() });
     },
-    refused(error: unknown) {
+    refused(error: unknown, action: TicketAction) {
+      if (action.kind === "assign" && error instanceof ApiError && error.status === 422) {
+        void queries.invalidateQueries({ queryKey: inboxKeys.staff() });
+        return;
+      }
       if (!isConflict(error)) return;
       void queries.invalidateQueries({ queryKey: workspaceKeys.ticket(ticketId), exact: true });
       void queries.invalidateQueries({ queryKey: workspaceKeys.events(ticketId) });
@@ -66,7 +72,8 @@ function useTicketChanged(ticketId: string) {
 export type TicketAction =
   | { kind: "status"; status: StaffStatusTarget }
   | { kind: "update"; changes: TicketChanges }
-  | { kind: "assign"; assignee: "me" | null };
+  | { kind: "assign"; assignee: Assignee }
+  | { kind: "escalate"; reason: string };
 
 export function useTicketAction(ticket: StaffTicket | undefined) {
   const api = useApi();
@@ -76,6 +83,7 @@ export function useTicketAction(ticket: StaffTicket | undefined) {
       if (!ticket) throw new Error("ticket not loaded");
       if (action.kind === "status") return workspaceApi.changeStatus(api, ticket, action.status);
       if (action.kind === "update") return workspaceApi.update(api, ticket, action.changes);
+      if (action.kind === "escalate") return workspaceApi.escalate(api, ticket, action.reason);
       return workspaceApi.assign(api, ticket, action.assignee);
     },
     onSuccess: changed,

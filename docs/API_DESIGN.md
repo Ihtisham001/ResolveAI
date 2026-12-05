@@ -74,11 +74,11 @@ use separate routes, each needing one permission set (D-P3T3-1): customer routes
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
 | GET | `/tickets` | `tickets.read.all` | Newest first; exact filters `status`, `priority` (repeatable), `category_id`, `assignee_id` (id, `me`, `none`), `customer_id`, `reference`, plus `q`, date ranges and `sort` (below) |
-| GET | `/tickets/{id}` | `tickets.read.all` | Detail; `ETag` = version; `next_statuses`: the targets `POST /tickets/{id}/status` accepts from the current status (P4-T2, D-P4T2-2; every staff ticket response carries it) |
+| GET | `/tickets/{id}` | `tickets.read.all` | Detail; `ETag` = version; `next_statuses`: the targets `POST /tickets/{id}/status` accepts from the current status (P4-T2, D-P4T2-2; every staff ticket response carries it); `can_escalate`: whether `POST /tickets/{id}/escalate` accepts the current status (P4-T3, D-P4T3-2) |
 | PATCH | `/tickets/{id}` | `tickets.update` | `{priority?, category_id?}` (`null` clears the category) |
 | POST | `/tickets/{id}/status` | `tickets.update` | `{status: in_progress \| pending \| resolved \| closed, reason?}`; transition validated |
 | POST | `/tickets/{id}/assign` | `tickets.assign.self` | `{assignee_id: id \| "me" \| null}`; anyone other than yourself needs `tickets.assign.any` |
-| POST | `/tickets/{id}/escalate` | `tickets.escalate` | `{reason}`; notifies active admins |
+| POST | `/tickets/{id}/escalate` | `tickets.escalate` | `{reason}` (1–1,000 characters, trimmed); from Open, In progress or Pending (409 otherwise); keeps the assignee (D-P4T3-3); notifies active admins other than the caller |
 | GET | `/tickets/{id}/messages` | `tickets.read.all` | Thread with internal notes, oldest first, each with its `attachments` |
 | POST | `/tickets/{id}/messages` | `tickets.update` | `{body, visibility}` (JSON, or multipart with `files`); `internal` needs `messages.internal`; the first public reply sets `first_response_at` |
 | GET | `/tickets/{id}/events` | `tickets.read.all` | History timeline, oldest first |

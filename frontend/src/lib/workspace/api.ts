@@ -49,6 +49,9 @@ export interface TicketChanges {
   category_id?: string | null;
 }
 
+/** Who a ticket is assigned to: the caller (`"me"`), a staff member's id, or nobody. */
+export type Assignee = "me" | string | null;
+
 export const workspaceApi = {
   getTicket: (api: ApiFetch, ticketId: string) => api<StaffTicket>(ticketPath(ticketId)),
 
@@ -73,10 +76,23 @@ export const workspaceApi = {
     }),
 
   /** "me" takes the ticket, null releases it (D-P4T2-3: no picker for others yet). */
-  assign: (api: ApiFetch, ticket: StaffTicket, assignee: "me" | null) =>
-    api<StaffTicket>(ticketPath(ticket.id, "/assign"), {
+  /** `"me"`, a staff member's id (needs `tickets.assign.any`, P4-T3), or null to unassign. */
+  assign(api: ApiFetch, ticket: StaffTicket, assignee: Assignee): Promise<StaffTicket> {
+    if (assignee !== null && assignee !== "me" && !isUuid(assignee)) {
+      throw new TypeError("not a user id");
+    }
+    return api<StaffTicket>(ticketPath(ticket.id, "/assign"), {
       method: "POST",
       body: { assignee_id: assignee },
+      headers: ifMatch(ticket.version),
+    });
+  },
+
+  /** FR-2.9 (P4-T3): needs a reason; the server notifies the organisation's admins. */
+  escalate: (api: ApiFetch, ticket: StaffTicket, reason: string) =>
+    api<StaffTicket>(ticketPath(ticket.id, "/escalate"), {
+      method: "POST",
+      body: { reason },
       headers: ifMatch(ticket.version),
     }),
 
