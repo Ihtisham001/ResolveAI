@@ -52,6 +52,8 @@ uv run python -m resolveai_ml.gold sample           # gold sample + local labell
 uv run python -m resolveai_ml.preprocess            # data/processed/train.jsonl + reports/preprocess/ (P5-T4)
 uv run python -m resolveai_ml.classifier train      # artifacts/<version>/ + reports/classifier/ (P5-T5)
 uv run python -m resolveai_ml.classifier evaluate   # held-out: ABCD dev + test, BANKING77 (P5-T5 PR 2)
+uv run python -m resolveai_ml.sentiment train       # sentiment on D8 + reports/sentiment/ (P5-T6)
+uv sync --group pretrained && uv run python -m resolveai_ml.sentiment compare  # offline pretrained comparison
 ```
 
 - A download is moved into `data/raw/` only if its sha256 matches `manifest.json`; otherwise it

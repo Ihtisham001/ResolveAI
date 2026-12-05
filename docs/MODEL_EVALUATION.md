@@ -33,3 +33,31 @@ D1 Bitext train + D7 ABCD train, chosen by a rule frozen before any experiment.
   deferred (ml/data/GOLD_SET.md). No model output, rule output or AI-generated label was used as
   ground truth anywhere.
 - **Not claimed:** accuracy on real customer tickets.
+
+## Sentiment (P5-T6)
+
+**Model:** TF-IDF word 1–2-grams + character 3–5-grams, logistic regression (`S3`), trained on
+GoEmotions train (Reddit comments; Apache 2.0), chosen by a rule frozen before any run; it ships
+whatever the pretrained comparison shows. [Report](../ml/reports/sentiment/SENTIMENT_REPORT.md) ·
+[model card](../ml/reports/sentiment/MODEL_CARD.md).
+
+| Evaluation | Rows | Macro-F1 [95% CI] | Accuracy |
+|---|---:|---|---|
+| Grouped 5-fold CV on train (selection) | 36,148 | 0.712 | 0.724 |
+| **GoEmotions test, trained model** | 4,537 | **0.726** [0.713–0.739] | 0.735 |
+| GoEmotions test, pretrained RoBERTa (comparison only, not tuned) | 4,537 | **0.631** [0.617–0.644] | 0.637 |
+| GoEmotions test, class-prior dummy | 4,537 | 0.194 | 0.411 |
+
+- **Out of domain.** No licensed, human-labelled customer-support sentiment set exists, so the
+  only measured text is Reddit comments with the dataset raters' emotions, grouped into three
+  sentiments by the dataset's authors. Support-ticket sentiment is not measured.
+- The pretrained tweet model, run once without tuning, scores lower on these rows: it predicts
+  *negative* far more often (recall 0.893, precision
+  0.497) and finds GoEmotions' *neutral* hard (F1
+  0.526). That reflects different label definitions as much as
+  model quality, so it is no general ranking of the two.
+- Calibration (ECE): trained 0.032, pretrained 0.130.
+- Behaviour checks: 28 of 30 handwritten support sentences (authored
+  test cases, not a benchmark).
+- Deployment: 6.3 MB; p50 0.54 ms per text on one CPU thread.
+

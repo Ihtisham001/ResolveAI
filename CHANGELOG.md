@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Sentiment baseline (P5-T6, PR 2). `python -m resolveai_ml.sentiment train` tunes S0–S3
+  (dummy, ComplementNB, LR word, LR word + char) by grouped 5-fold CV on GoEmotions train,
+  applies the rule frozen in `d094dd5`, and scores the test split once: **S3 ships**, macro-F1
+  0.726 [0.713–0.739]. `sentiment compare`
+  runs the pinned cardiffnlp RoBERTa offline (optional `pretrained` dependency group; weights
+  sha256-checked) on the same rows: 0.631. Report, model card, MODEL_EVALUATION
+  section, 30 authored behaviour sentences (28/30). Out of domain.
 - D8 GoEmotions (P5-T6, PR 1): train and test splits (Apache 2.0, google-research `7951440`,
   sha256 in the manifest) for sentiment only, with `GOEMOTIONS_SENTIMENT` (the authors' own
   grouping) frozen in `labels.py` before acquisition. Usable rows: train 36,172, test 4,539.
