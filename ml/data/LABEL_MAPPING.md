@@ -1,4 +1,4 @@
-# Label mapping: source labels → ResolveAI categories (provisional)
+# Label mapping: source labels → ResolveAI categories
 
 The mapping lives in code (`ml/src/resolveai_ml/labels.py`); this page explains it. Labels come
 from the acquired files, not from upstream cards, and a test fails if either map misses a label
@@ -50,7 +50,24 @@ from D7 only.
 | Product Complaints | product_defect/return_stain, return_color, return_size |
 | *open* | order_issue/manage_cancel, manage_create, manage_upgrade, manage_downgrade, status_quantity; manage_account/status_credit_missing, status_service_added, status_service_removed; purchase_dispute/bad_price_competitor, bad_price_yesterday |
 
-## Open labels: evidence and recommendation (decided in P5-T3)
+## Training map (P5-T4)
+
+Training uses `TRAINING_D1` / `TRAINING_D7` in `labels.py`: the provisional map above with the
+open labels decided by the labelling guide's boundary rules ([GUIDE.md](../labelling/GUIDE.md),
+approved 2026-12-05). The provisional map itself stays **frozen**: it defines the gold-set strata,
+and changing it would change the gold pool.
+
+| Open label | Training category | Rule |
+|---|---|---|
+| D1 cancel_order, change_order, place_order | General Enquiries | 5: order changes |
+| D7 order_issue/manage_cancel, manage_create, manage_upgrade, manage_downgrade, status_quantity | General Enquiries | 5: order changes |
+| D7 purchase_dispute/bad_price_competitor, bad_price_yesterday | Payment Issues | 6: price disputes |
+| D7 manage_account/status_service_added, status_service_removed, status_credit_missing | Subscription Issues | 3: recurring plans |
+| D1 complaint | *out of training* | about service in general, not a product |
+
+This adds 3,325 training rows (after deduplication; [preprocessing report](../reports/preprocess/PREPROCESS_REPORT.md)).
+
+## Open labels: evidence and original recommendation (P5-T2; superseded by the training map)
 
 Most open labels are **order changes** (place, cancel, change an order), for which ResolveAI has
 no category. EDA §6 finds no clear home for D1's: the closest mapped category by TF-IDF centroid
@@ -63,7 +80,7 @@ training** for now (they would add noise to whichever category took them) and gi
 explicit rule for how a human labels such a ticket; D1's **complaint** stays out (it is about
 service in general, not a product). Revisit if the gold set shows many real tickets of this kind.
 
-## Rules the EDA adds for preprocessing (P5-T4)
+## Rules the EDA adds for preprocessing (implemented in P5-T4: `resolveai_ml.preprocess`)
 
 - **Placeholders:** `{{Delivery City}}` and `{{Delivery Country}}` occur only in delivery_options,
   and 97% of track/cancel/change-order rows carry a placeholder (EDA §4). D1 placeholders and D7's

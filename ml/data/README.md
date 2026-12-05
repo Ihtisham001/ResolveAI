@@ -1,6 +1,6 @@
 # ml/data/
 
-Raw datasets are **never committed**: they are downloaded into `ml/data/raw/` (git-ignored) by a
+Raw datasets, and the prepared training data in `ml/data/processed/`, are **never committed**: they are downloaded into `ml/data/raw/` (git-ignored) by a
 script that verifies each file against the checksum committed in [manifest.json](manifest.json).
 Only the records about the data live in git.
 
@@ -32,6 +32,7 @@ uv run python -m resolveai_ml.data.acquire D1 D7    # download into data/raw/<ID
 uv run python -m resolveai_ml.data.verify           # offline: re-hash and re-measure every file
 uv run python -m resolveai_ml.eda                   # regenerate reports/eda/ (P5-T2)
 uv run python -m resolveai_ml.gold sample           # gold sample + local labelling batches (P5-T3)
+uv run python -m resolveai_ml.preprocess            # data/processed/train.jsonl + reports/preprocess/ (P5-T4)
 ```
 
 - A download is moved into `data/raw/` only if its sha256 matches `manifest.json`; otherwise it

@@ -85,6 +85,16 @@ fictional clothing store; [data card](../ml/data/cards/D7_abcd.md)).
 EDA findings that shape preprocessing (P5-T4) are in the [EDA report](../ml/reports/eda/EDA_REPORT.md)
 and summarised at the end of LABEL_MAPPING.md.
 
+**Preprocessing (P5-T4, approved 2026-12-05).** One standard-library text function,
+`resolveai_ml.preprocess.text.prepare` (versioned; pinned by a committed golden fixture that the
+online runtime must also pass in P5-T7), turns every entity, placeholder and scrubbing token into
+one neutral token. It is applied before the vectoriser and is **not** pickled into model
+artifacts, so `ml_runtime` never imports `ml/` code. Training labels use the guide-based training
+map (LABEL_MAPPING.md); per-source deduplication; training rows near-identical (≥ 0.9) to a
+gold-set ticket are dropped; rows carry near-duplicate group ids, and the D1 held-out split is
+grouped (≥ 0.9 leakage 47.9% random → 3.4% grouped). No resampling: class weights in P5-T5.
+[Report](../ml/reports/preprocess/PREPROCESS_REPORT.md).
+
 ## 3. Component designs
 
 ### 3.1 Ticket classification (M3)
