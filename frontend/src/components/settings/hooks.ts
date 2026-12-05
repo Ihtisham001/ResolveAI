@@ -1,0 +1,98 @@
+"use client";
+
+/** TanStack Query hooks of the admin settings screens (P4-T6). */
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useApi } from "@/components/data/query-provider";
+import { inboxKeys } from "@/components/inbox/hooks";
+import type { CategoryCreate, CategoryUpdate, StaffRole, UserUpdate } from "@/lib/api/types";
+import { settingsApi } from "@/lib/settings/api";
+
+export const settingsKeys = {
+  // Under the inbox's "users" key, so a role or status change also refreshes the inbox's and the
+  // assignee picker's lists of active staff.
+  staff: () => [...inboxKeys.all, "users", "all"] as const,
+  roles: () => [...inboxKeys.all, "roles"] as const,
+  invitations: () => [...inboxKeys.all, "invitations"] as const,
+};
+
+export function useStaff() {
+  const api = useApi();
+  return useQuery({ queryKey: settingsKeys.staff(), queryFn: () => settingsApi.staff(api) });
+}
+
+export function useRoles() {
+  const api = useApi();
+  return useQuery({
+    queryKey: settingsKeys.roles(),
+    queryFn: () => settingsApi.roles(api),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useInvitations() {
+  const api = useApi();
+  return useQuery({
+    queryKey: settingsKeys.invitations(),
+    queryFn: () => settingsApi.invitations(api),
+  });
+}
+
+/** The same categories query as the inbox's filter and the workspace's select. */
+export function useCategories() {
+  const api = useApi();
+  return useQuery({
+    queryKey: inboxKeys.categories(),
+    queryFn: () => settingsApi.categories(api),
+  });
+}
+
+export function useUpdateUser() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, changes }: { userId: string; changes: UserUpdate }) =>
+      settingsApi.updateUser(api, userId, changes),
+    onSettled: () => queries.invalidateQueries({ queryKey: [...inboxKeys.all, "users"] }),
+  });
+}
+
+export function useInvite() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ email, role }: { email: string; role: StaffRole }) =>
+      settingsApi.invite(api, email, role),
+    onSuccess: () => queries.invalidateQueries({ queryKey: settingsKeys.invitations() }),
+  });
+}
+
+export function useRevokeInvitation() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (invitationId: string) => settingsApi.revokeInvitation(api, invitationId),
+    // Also on failure: a 404 or 409 means the list is out of date.
+    onSettled: () => queries.invalidateQueries({ queryKey: settingsKeys.invitations() }),
+  });
+}
+
+export function useCreateCategory() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (category: CategoryCreate) => settingsApi.createCategory(api, category),
+    onSuccess: () => queries.invalidateQueries({ queryKey: inboxKeys.categories() }),
+  });
+}
+
+export function useUpdateCategory() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId, changes }: { categoryId: string; changes: CategoryUpdate }) =>
+      settingsApi.updateCategory(api, categoryId, changes),
+    onSettled: () => queries.invalidateQueries({ queryKey: inboxKeys.categories() }),
+  });
+}

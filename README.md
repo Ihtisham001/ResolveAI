@@ -44,7 +44,7 @@ The goal is not just closing tickets. It is finding the recurring problems behin
 
 | Area | Capability | Status |
 |---|---|---|
-| **Accounts & tenancy** | Organisations, customer / agent / admin roles, permission-based RBAC, invitations, strict tenant isolation (app layer + PostgreSQL Row-Level Security), security test harness with mutation testing | ✅ Implemented (admin settings screens: next) |
+| **Accounts & tenancy** | Organisations, customer / agent / admin roles, permission-based RBAC, invitations, strict tenant isolation (app layer + PostgreSQL Row-Level Security), security test harness with mutation testing | ✅ Implemented (with Team & invitations and Categories settings screens) |
 | **Ticketing** | Customer portal, unique references, status workflow, conversations, internal notes, attachments, full audit history, search and filters, escalation, CSAT feedback | ✅ Implemented |
 | **Agent workspace** | Inbox views and filters, ticket workspace, assignment, escalation, customer profile with past CSAT, in-app notifications | ✅ Implemented |
 | **ML classification** | TF-IDF + Logistic Regression / Naive Bayes / Linear SVM, compared and tuned; confidence scores, model versions and human-review flags | Planned (Phase 5) |
@@ -108,7 +108,7 @@ See [AI/ML strategy & dataset plan](docs/AI_ML_STRATEGY.md). Model evaluation re
 | 1 | Repository & development environment | ✅ Complete |
 | 2 | Authentication, organisations, RBAC | ✅ Complete |
 | 3 | Customer portal & ticket management | ✅ Complete |
-| 4 | Agent workspace & conversations | ✅ Complete (admin settings screens next) |
+| 4 | Agent workspace & conversations | ✅ Complete (plus admin settings screens, P4-T6) |
 | 5 | ML classification & sentiment | Planned |
 | 6 | Duplicate detection & priority | Planned |
 | 7 | Knowledge base & RAG assistant | Planned |
@@ -142,7 +142,7 @@ Task-level plan: [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)
 ```
 ResolveAI/
 ├── backend/     # FastAPI modular monolith (auth, tickets, customers, notifications; ML runtime from Phase 5)
-├── frontend/    # Next.js customer portal and agent workspace (admin settings next)
+├── frontend/    # Next.js customer portal, agent workspace and admin settings
 ├── ml/          # Offline datasets, training, evaluation reports   (empty until Phase 5)
 ├── infra/       # Docker Compose, PostgreSQL init, stack and test scripts
 ├── docs/        # Approved planning & design documentation
@@ -158,10 +158,10 @@ What runs today: the **local stack** (PostgreSQL + pgvector, Redis, API, backgro
 Mailpit), the **API** (authentication, organisations and roles, invitations, tickets with search,
 attachments and feedback, assignment and escalation, customer profiles, notifications) and the
 **web app** (organisation signup and staff login, the customer portal, and the agent inbox and
-ticket workspace). There is no demo-data script yet (planned in P8-T0): sign up an organisation at
-`/signup`, then register a customer at `/portal/<your-org-slug>/register`. Agents are invited
-with `POST /api/v1/invitations` (the invitation email arrives in Mailpit at
-http://localhost:8025); the Team settings screen comes next (P4-T6).
+ticket workspace, and admin settings for the team and categories). There is no demo-data script yet (planned in P8-T0): sign up an organisation at
+`/signup`, then register a customer at `/portal/<your-org-slug>/register`. Invite agents from
+**Settings → Team & invitations** (the email arrives in Mailpit at http://localhost:8025; the
+link is also shown to the admin once).
 
 Requires Docker (Docker Desktop on macOS/Windows).
 

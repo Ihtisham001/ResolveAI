@@ -57,7 +57,7 @@ Phase 3 DoD evidence (checked 2026-12-04 on `main` at `fcccaca`):
 - ✅ P4-T4 In-app notifications (FR-2.13): `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/read` (staff, own notifications only, no migration) and the top-bar bell (unread count by polling, latest 20, open marks read and goes to the ticket, mark all read). Types today: assignment, customer reply, escalation; SLA-risk notifications come with SLA (P9-T2). Tests: own-only reading and marking, pointers without message text, security harness routes, new mutant `notifications_not_filtered_by_user` (27), component states, E2E agent and admin flows and phone width.
 DoD: API + component tests; E2E agent reply → customer sees it.
 - ✅ P4-T5 Phase 4 close-out (approved 2026-12-05): DoD checked against the code (table below), README and backend/frontend README status corrected, the `expires_in` test flake fixed (test only), security mutation job timeout raised for headroom.
-- P4-T6 Admin settings screens (approved 2026-12-05, added after the Phase 4 review): Team & invitations (invite, list and revoke invitations, change role, disable or enable users) and Categories (create, rename, deactivate), frontend only on the existing `/users`, `/invitations`, `/roles` and `/ticket-categories` APIs.
+- ✅ P4-T6 Admin settings screens (approved 2026-12-05, added after the Phase 4 review): Team & invitations (invite, list and revoke invitations, change role, disable or enable users) and Categories (create, rename, deactivate), frontend only on the existing `/users`, `/invitations`, `/roles` and `/ticket-categories` APIs.
 
 Phase 4 DoD evidence (checked 2026-12-05 on `main` at `32bea00`):
 
