@@ -170,6 +170,7 @@ def test_raw_data_is_git_ignored_and_the_records_are_not() -> None:
         "LABEL_MAPPING.md",
         "GOLD_SET.md",
         "cards/D1.md",
+        "cards/D6_banking77.md",
     )
     for record in records:
         assert not ignored(f"ml/data/{record}"), record

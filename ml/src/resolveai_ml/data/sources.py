@@ -1,7 +1,8 @@
 """Datasets this project acquires, pinned to an exact upstream revision (P5-T1).
 
 Only datasets approved for use are listed here. The licence findings for every candidate,
-including those not acquired (D2-D6), are recorded in ml/data/LICENSES.md.
+including those not acquired (D2-D5), are recorded in ml/data/LICENSES.md. D6 is evaluation
+only: it is never read by preprocessing or training.
 
 Expected checksums are not kept here: they live in ml/data/manifest.json, written once with
 ``--pin`` from the downloaded file and committed, so every later download is verified against it.
@@ -44,6 +45,12 @@ _BITEXT_FILE = "Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v1
 
 _ABCD_REVISION = "6b8700ce67c6b37b062dd7a60abc76d7ef832a97"
 
+# The authors' own CSV (the Hugging Face mirror is Parquet, which would need a new dependency).
+_BANKING77_REVISION = "57ec275d8078af65b7731c2a98be812d844a6d6b"
+_BANKING77_RAW = (
+    f"https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/{_BANKING77_REVISION}"
+)
+
 SOURCES: dict[str, Source] = {
     "D1": Source(
         id="D1",
@@ -82,5 +89,24 @@ SOURCES: dict[str, Source] = {
             ),
         ),
         format="abcd-json-gz",
+    ),
+    "D6": Source(
+        id="D6",
+        title="BANKING77 (test split)",
+        homepage="https://github.com/PolyAI-LDN/task-specific-datasets",
+        revision=_BANKING77_REVISION,
+        licence="CC-BY-4.0",
+        licence_url=(
+            "https://github.com/PolyAI-LDN/task-specific-datasets/blob/"
+            f"{_BANKING77_REVISION}/LICENSE"
+        ),
+        files=(
+            SourceFile(
+                name="test.csv",
+                url=f"{_BANKING77_RAW}/banking_data/test.csv",
+                max_bytes=10 * 1024 * 1024,
+            ),
+        ),
+        expected_columns=("text", "category"),
     ),
 }
