@@ -61,6 +61,10 @@ blob-report/
 !/ml/data/LABEL_MAPPING.md
 !/ml/data/GOLD_SET.md
 !/ml/data/cards/
+# Gold set (P5-T3): sample ids and our labels, never ticket text.
+!/ml/data/gold/
+# Labelling batches hold ticket text: generated locally, never committed.
+/ml/labelling/batch-*.js
 /ml/artifacts/
 /ml/reports/tmp/
 /models/

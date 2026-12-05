@@ -33,11 +33,27 @@ are reported, not forced into a category.
 
 ## Labelling (P5-T3)
 
-- A written guide with definitions, boundary rules (for example Refund Requests vs Product
-  Complaints, and order changes) and examples per category, finished before labelling starts.
-- The labeller sees only the ticket text: not the flow, subflow or provisional category.
-- A second pass on 15% (90 tickets) a few days later; agreement reported as Cohen's κ.
-- Agreement between the gold labels and the provisional mapping is reported as a check on the
-  mapping, and disagreements are listed.
-- Sentiment labels (negative / neutral / positive) may be added in the same pass for P5-T6; a
-  decision for P5-T3.
+Decided 2026-12-05. Tools: `python -m resolveai_ml.gold` (sample, import, report); page and
+instructions: [ml/labelling/](../labelling/README.md); guide: [GUIDE.md](../labelling/GUIDE.md),
+written before labelling started.
+
+- **Labels:** one of the 8 categories or *unclear*, plus sentiment (negative / neutral / positive)
+  in the same pass, for P5-T6. Boundary rules 1–7 and the sentiment definitions are in the guide,
+  with the points the rules do not settle listed under *Recorded ambiguities*.
+- **Blind:** the page shows only the ticket text, at a position in a shuffled order (seed 4201);
+  not the flow, subflow, split, conversation id or provisional category.
+- **Second pass:** 90 tickets (15%) labelled again at least three days after their first label,
+  in a new order (seed 4203) and without the first labels. Chosen with seed 4202: 11 per
+  category (each category's 75 shuffled, the first 11 taken), plus the 12th of two categories
+  drawn from the eight (in the committed sample: Delivery Issues and Technical Problems).
+  Agreement is reported as Cohen's κ for category and sentiment. The import enforces the gap.
+- **Gold label:** the first-pass label. The second pass measures consistency only; its
+  disagreements are listed in the report, not silently merged.
+- **Agreement with the provisional mapping** is reported per stratum with a confusion matrix, and
+  every disagreement is listed by conversation id.
+- **Committed** (`ml/data/gold/`): `sample.csv` (convo_id, split, stratum, pass1_key, pass2_key)
+  and `labels-pass1.csv` / `labels-pass2.csv` (convo_id, category, sentiment, note, labelled_on).
+  **Never** ticket text: the labelling batches are generated locally and git-ignored, and the
+  import rejects a note that quotes its ticket (six or more consecutive words).
+- **Fixed once committed:** re-running `sample` reproduces `sample.csv` byte for byte, and it
+  refuses to overwrite a committed sample that a fresh draw does not reproduce.

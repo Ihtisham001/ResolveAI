@@ -10,7 +10,8 @@ Only the records about the data live in git.
 | [LICENSES.md](LICENSES.md) | Licence and attribution record for every candidate dataset, with the decision taken |
 | [cards/](cards/) | One data card per acquired dataset |
 | [LABEL_MAPPING.md](LABEL_MAPPING.md) | Source labels → ResolveAI categories (provisional until P5-T3) |
-| [GOLD_SET.md](GOLD_SET.md) | How the hand-labelled gold evaluation set is sampled (P5-T2 spec, built in P5-T3) |
+| [GOLD_SET.md](GOLD_SET.md) | How the hand-labelled gold evaluation set is sampled and labelled (P5-T2 spec, P5-T3 decisions) |
+| [gold/](gold/) | Gold-set sample (ids, split, stratum, page positions) and, once labelled, our labels; never ticket text |
 
 ## Acquired datasets
 
@@ -30,6 +31,7 @@ uv sync                                             # locked dependencies
 uv run python -m resolveai_ml.data.acquire D1 D7    # download into data/raw/<ID>/, verify sha256
 uv run python -m resolveai_ml.data.verify           # offline: re-hash and re-measure every file
 uv run python -m resolveai_ml.eda                   # regenerate reports/eda/ (P5-T2)
+uv run python -m resolveai_ml.gold sample           # gold sample + local labelling batches (P5-T3)
 ```
 
 - A download is moved into `data/raw/` only if its sha256 matches `manifest.json`; otherwise it

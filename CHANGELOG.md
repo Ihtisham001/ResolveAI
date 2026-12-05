@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Gold-set labelling tools (P5-T3, PR A). `ml/labelling/GUIDE.md` (8 categories plus unclear,
+  boundary rules 1–7, sentiment, examples from ABCD train, recorded ambiguities); an offline
+  keyboard-driven labelling page (`ml/labelling/index.html`: no network by CSP, autosave and
+  resume, JSON export and restore; shows only ticket text). `python -m resolveai_ml.gold sample`
+  draws the 600-ticket sample (75 per category, seed 42) and the 90-ticket second pass, commits
+  `ml/data/gold/sample.csv` (ids only) and writes git-ignored batches; `import` validates an export
+  (batch, completeness, values, no quoted ticket text, three-day gap for pass 2); `report` writes
+  label distribution, agreement with the provisional mapping and Cohen's κ.
 - EDA and gold-set source (P5-T2). D7 ABCD (Action-Based Conversations Dataset, MIT, pinned to
   `6b8700c`, 10,042 conversations: train 8,034, dev 1,004, test 1,004) acquired as the gold-set
   source (test and dev splits; human-written role-play, not real tickets) and for the two
