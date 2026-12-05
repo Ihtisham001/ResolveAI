@@ -1,5 +1,6 @@
 # Continuous integration (P1-T6). Runs the same commands contributors run locally:
 #   backend:  ruff, mypy (strict), infra/scripts/test-backend.sh, infra/scripts/check-stack.sh
+#   ml:       ruff and pytest in ml/ (offline; no dataset download)
 #   frontend: pnpm check (lint, typecheck, format, Vitest, production build)
 #   e2e:      Playwright (Chromium) against `next start` + the Docker Compose stack (P2-T7.1)
 #   secrets:  gitleaks over the full git history
@@ -99,6 +100,40 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v --remove-orphans
+
+  ml:
+    name: ML (ruff, pytest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv (version as in backend/Dockerfile)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.10"
+          working-directory: ml
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies (locked)
+        working-directory: ml
+        run: uv sync --frozen
+
+      - name: Ruff lint
+        working-directory: ml
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        working-directory: ml
+        run: uv run ruff format --check .
+
+      - name: Tests (offline; datasets are never downloaded in CI)
+        working-directory: ml
+        run: uv run pytest
 
   frontend:
     name: Frontend (pnpm check)

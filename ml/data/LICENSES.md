@@ -1,0 +1,93 @@
+# Dataset licence and attribution record (P5-T1)
+
+Checked on **2026-12-05** against the sources linked in each row. This record says what each
+licence allows; it is **not** legal advice and claims no clearance beyond the licence text.
+Raw data is never committed to this repository (see [README.md](README.md)).
+
+## Decisions
+
+| ID | Dataset | Licence (verified) | Decision (2026-12-05) |
+|---|---|---|---|
+| **D1** | Bitext customer support | **CDLA-Sharing-1.0** | **Acquired** (pinned revision, checksum in [manifest.json](manifest.json)) |
+| D2 | Customer Support on Twitter | CC BY-NC-SA 4.0 | **Not acquired, not used.** Reconsidered only with written permission covering our intended use |
+| D3 | CFPB Consumer Complaint Database | No formal licence; "freely available for anyone to use" | Recorded only; not acquired |
+| D4 | TweetEval (`sentiment`) | **Unverified** (`unknown`) | **Excluded**: not acquired, not redistributed, not in the training pipeline |
+| D5 | Customer Support Ticket Dataset (suraj520) | CC0 1.0 (as stated on Kaggle) | Recorded only; not acquired |
+| D6 | Banking77 | CC BY 4.0 | Recorded only; not acquired |
+
+## D1: Bitext customer support (acquired)
+
+- **Source:** https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset,
+  revision `430d1a89bd93bd1fa23c16f29dd53e73f0087443`.
+- **Licence:** Community Data License Agreement – Sharing 1.0 (SPDX `CDLA-Sharing-1.0`): the
+  dataset's Hugging Face licence tag and card front matter. Licence text: https://cdla.dev/sharing-1-0/
+- **What it allows:** use of the data, including commercial use; the licence places conditions
+  only on *publishing* the data.
+- **Obligations if we publish the data or a changed copy** (§3.1): publish it under
+  CDLA-Sharing-1.0; mark changed files prominently; keep all credit or attribution to the data
+  provider (legal notices, metadata, identification of Bitext, links). We do **not** publish D1
+  or any part of it; it stays in git-ignored `ml/data/raw/`.
+- **Results:** the licence defines "Results" as outputs of computational use that do not contain
+  more than a de minimis portion of the data (§1.11), such as trained models and metrics. Reports
+  quote at most a few illustrative example rows, credited to Bitext.
+- **Attribution we give:** "Bitext – Customer Service Tagged Training Dataset for LLM-based Virtual
+  Assistants, © Bitext, CDLA-Sharing-1.0", with the link above, in the data card, the model cards
+  and the README.
+- **Provenance note:** the card describes the data as "hybrid synthetic", generated with Bitext's
+  NLP/NLG tools from natural seed texts and curated by linguists.
+
+## D2: Customer Support on Twitter (not used)
+
+- **Source:** https://www.kaggle.com/datasets/thoughtvector/customer-support-on-twitter (version 10,
+  last updated 2017-12-03). Licence read from Kaggle's dataset API
+  (`/api/v1/datasets/view/thoughtvector/customer-support-on-twitter`): `CC BY-NC-SA 4.0`.
+- **Restrictions:** non-commercial use only; adaptations must carry the same licence; attribution
+  required. The description adds: "For commercial applications and use of full dataset, please
+  contact" the author.
+- **Facts recorded (from Kaggle, not measured):** about 516.5 MB; "over 3 million tweets and
+  replies"; columns `tweet_id`, `author_id`, `inbound`, `created_at`, `text`, `response_tweet_id`,
+  `in_response_to_tweet_id`; emails and phone numbers masked, handles and URLs not.
+- **Decision:** not downloaded or used. Reconsider only with written permission covering our use.
+
+## D3: CFPB Consumer Complaint Database (recorded)
+
+- **Source:** https://www.consumerfinance.gov/data-research/consumer-complaints/ (bulk CSV:
+  https://files.consumerfinance.gov/ccdb/complaints.csv.zip); field reference
+  https://cfpb.github.io/api/ccdb/fields.html.
+- **Terms:** "All complaint data we publish is freely available for anyone to use, analyze, and
+  build on." No formal licence was found; the public-domain statement on cfpb.github.io concerns
+  CFPB's source code, not the data. "This database is not a statistical sample of consumers'
+  experiences."
+- **Not verified:** whether the bulk download includes complaint narratives and how they are
+  redacted; the pages read did not describe it.
+- **Fit:** financial services only (Product, Issue, Sub-issue labels); a possible source for the
+  Phase 8/10 analytics demo, not for the 8-category classifier.
+
+## D4: TweetEval sentiment (excluded)
+
+- **Source:** https://huggingface.co/datasets/cardiffnlp/tweet_eval (subset `sentiment`, revision
+  `b3a375baf0f409c77e6bc7aa35102b7b3534f8be`); licence tag `unknown`.
+- **Licence statement** (https://github.com/cardiffnlp/tweeteval, "License"): TweetEval "is
+  released without any restrictions but restrictions may apply to individual tasks (which are
+  derived from existing datasets) or Twitter". The sentiment task comes from SemEval-2017 Task 4.
+- **Decision:** excluded until a licence for the tweet text is verified.
+
+## D5: Customer Support Ticket Dataset, suraj520 (recorded)
+
+- **Source:** https://www.kaggle.com/datasets/suraj520/customer-support-ticket-dataset; licence read
+  from Kaggle's dataset API: `CC0: Public Domain`. About 3.9 MB; fields include Ticket Type,
+  Ticket Subject, Ticket Description, Ticket Priority and customer details (emails use
+  `@example.com`).
+- **Not verified:** whether the text is synthetic or matches its labels. Not acquired.
+
+## D6: Banking77 (recorded)
+
+- **Source:** https://huggingface.co/datasets/PolyAI/banking77 (revision
+  `1846984189f2bc0ac51c6fc3a600fa9e1714e0c6`); licence tag `cc-by-4.0`. 77 banking intents;
+  banking only. Not acquired.
+
+## Pretrained model noted for later (P5-T6)
+
+- `cardiffnlp/twitter-roberta-base-sentiment-latest` (revision
+  `3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7`): Hugging Face licence tag `cc-by-4.0`. Recorded
+  only; its training data is a separate question, to be checked in P5-T6 before it is used.

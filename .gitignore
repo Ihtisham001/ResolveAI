@@ -54,7 +54,12 @@ blob-report/
 # documentation (ml/data/README.md) and any source package named `models`.
 /data/
 /ml/data/*
+# Records about the data are committed (P5-T1); the data itself (ml/data/raw/) never is.
 !/ml/data/README.md
+!/ml/data/manifest.json
+!/ml/data/LICENSES.md
+!/ml/data/LABEL_MAPPING.md
+!/ml/data/cards/
 /ml/artifacts/
 /ml/reports/tmp/
 /models/

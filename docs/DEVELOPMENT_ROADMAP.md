@@ -70,7 +70,7 @@ Phase 4 DoD evidence (checked 2026-12-05 on `main` at `32bea00`):
 Deferred from Phase 4 (documented): SLA-risk notifications, the At risk / Breaching inbox view and SLA sorting (Phase 9, P9-T2); the AI panel (Phases 5–7). Not scheduled yet: the Customers pages (`/app/customers`) and global search in the top bar (UI spec).
 
 ## Phase 5 — ML classification & sentiment
-- P5-T1 **Dataset acquisition + licence verification + data card** (D1–D4).
+- ✅ P5-T1 **Dataset acquisition + licence verification + data card** (D1–D4). Done 2026-12-05 with a revised scope: only D1 acquired (D2 and D4 excluded on licence grounds; D3, D5, D6 recorded). Open before P5-T3: text source for the gold set and for *Technical Problems* / *Product Complaints* (AI_ML_STRATEGY §2.4).
 - P5-T2 EDA notebook/report (class balance, lengths, duplicates, leakage check).
 - P5-T3 Labelling guide + gold-set labelling (with agreement measurement). *Your manual effort is needed here.*
 - P5-T4 Preprocessing module + tests.

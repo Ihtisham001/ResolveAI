@@ -22,6 +22,10 @@
 Licences listed are **my current understanding and must be verified and recorded in Phase 5, Task 1**
 before any data is used. Datasets whose licence turns out to be incompatible are dropped.
 
+> **Verified in P5-T1 (2026-12-05):** see [ml/data/LICENSES.md](../ml/data/LICENSES.md) and §2.4.
+> Only **D1** is acquired. **D2** (CC BY-NC-SA 4.0) and **D4** (licence unverified) are not used;
+> D3, D5 and D6 are recorded but not acquired.
+
 | # | Dataset | Source | What it gives us | Licence (to verify) | Caveats |
 |---|---|---|---|---|---|
 | D1 | **Bitext Customer Support LLM Chatbot Training Dataset** (~27k utterances, 27 intents in 11 categories such as ORDER, REFUND, PAYMENT, DELIVERY, ACCOUNT, SHIPPING_ADDRESS, INVOICE, CANCELLATION_FEE, NEWSLETTER, CONTACT, FEEDBACK) | Hugging Face: `bitext/Bitext-customer-support-llm-chatbot-training-dataset` | Labelled customer-support text that maps to most of our categories | CDLA-Sharing-1.0 | **Synthetic and templated**, so it will score unrealistically high. No *Technical Problems* or *Product Complaints* classes. Short, single-sentence texts. |
@@ -64,6 +68,23 @@ allowed **only** with human verification, and this is disclosed.
 - Raw data is never committed. `ml/data/README.md` lists source URLs, versions/download dates, licences, and checksums. A `make data` script downloads it.
 - PII scrubbing: replace `@handles`, emails, phone numbers, URLs and order-number patterns with tokens (`<USER>`, `<EMAIL>`, …).
 - Stratified splits with fixed seed; deduplicate near-identical texts *across* splits (templated data leaks otherwise).
+
+### 2.4 P5-T1 outcome: revised dataset scope (approved 2026-12-05)
+
+The licence decisions change *where data comes from*, not the evaluation design in §1 and §2.2:
+
+| §2.2 purpose | Status after P5-T1 |
+|---|---|
+| Classifier training | **D1 only** (26,872 rows, [data card](../ml/data/cards/D1_bitext.md)), mapped provisionally in [LABEL_MAPPING.md](../ml/data/LABEL_MAPPING.md). D1 has nothing for *Technical Problems* and *Product Complaints*; the labelled D2 subset that was to fill them is not available. **Source for these two classes: open.** |
+| Classifier evaluation | (a) D1 held-out split, still reported as optimistic. (b) **Gold set: role unchanged**: about 600 realistic tickets hand-labelled into all 8 categories, never trained or tuned on, the headline metric. **Its text source is open** (it was to be D2 tweets). |
+| Sentiment | D4 is excluded, so the trained TF-IDF baseline on D4 and the D4 test evaluation are dropped unless a licensed labelled sentiment set is found (P5-T6). The pretrained model (CC BY 4.0 tag) can still be evaluated on the gold set once it is labelled for sentiment. |
+| Duplicate-detection pairs, demo data | Were to draw on D2; to be revisited in Phase 6 and P8-T0. |
+
+**Open decision before P5-T3 (gold-set text source)**, options recorded, none chosen:
+written permission to use D2; D3 CFPB complaint narratives (real text, financial domain; narrative
+availability and redaction still to verify); D5 (CC0, likely synthetic, so not "realistic" unless
+EDA shows otherwise); or tickets written for the fictional demo store and disclosed as authored.
+Whatever is chosen, its licence is verified and recorded in LICENSES.md first.
 
 ## 3. Component designs
 
