@@ -27,7 +27,9 @@ from ml_runtime.text import PREPROCESS_VERSION
 REPO = Path(__file__).resolve().parents[2]
 GOLDEN = REPO / "ml" / "tests" / "fixtures" / "preprocess_golden.json"
 PARITY = Path(__file__).with_name("fixtures") / "ml_runtime_parity.json"
-TOLERANCE = 1e-9
+# The vectorisers compute in float32, so CPUs differ by ~1e-7 (x86 CI vs arm64 measured 1.8e-7).
+# Labels must still be identical: every fixture row's top-two margin is far above this.
+TOLERANCE = 1e-5
 
 
 # ---------------------------------------------------------------- prepare() contract
@@ -230,11 +232,13 @@ def test_runtime_matches_offline_pipeline_and_stays_above_floor(task: str) -> No
         rows = result["rows"]
         keep, proba = model._proba([r["text"] for r in rows])
         assert keep == list(range(len(rows))), name
+        margins = [np.diff(sorted(r["proba"])[-2:])[0] for r in rows]
+        assert min(margins) > 2 * TOLERANCE, f"{name}: a near-tie makes the label check unsound"
         np.testing.assert_allclose(proba, [r["proba"] for r in rows], rtol=0, atol=TOLERANCE)
         preds = model.predict_many([r["text"] for r in rows])
         labels = [r["label"] for r in rows]
         predicted = [p.label for p in preds]
         assert predicted == [expected["classes"][int(np.argmax(r["proba"]))] for r in rows]
         macro = float(f1_score(labels, predicted, labels=sorted(set(labels)), average="macro"))
-        assert macro == pytest.approx(result["macro_f1"], abs=TOLERANCE), name
+        assert macro == pytest.approx(result["macro_f1"], abs=1e-12), name
         assert macro >= result["floor"], f"{task} {name}: macro-F1 {macro:.3f} below floor"

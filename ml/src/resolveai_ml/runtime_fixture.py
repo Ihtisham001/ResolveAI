@@ -3,8 +3,9 @@
 ``python -m resolveai_ml.runtime_fixture`` loads the shipped artifacts (sha256 checked against
 the committed reports), draws a fixed sample of rows, and records each raw input with the
 probabilities the offline pipeline gives it. backend/tests/test_ml_runtime.py then asserts that
-``ml_runtime`` gives the same probabilities (within 1e-9) and the same labels, and that macro-F1
-on these rows stays at or above the recorded floor (measured here, minus ``FLOOR_MARGIN``).
+``ml_runtime`` gives the same probabilities (within float32 rounding, 1e-5) and the same labels,
+and that macro-F1 on these rows stays at or above the recorded floor (measured here, minus
+``FLOOR_MARGIN``).
 
 The floors are a regression guard on these exact rows, not an evaluation result; the evaluation
 is docs/MODEL_EVALUATION.md. Labels are the datasets' own: BANKING77 human intents via
