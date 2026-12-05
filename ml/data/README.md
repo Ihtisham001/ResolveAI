@@ -30,7 +30,7 @@ D2–D5 were evaluated and are **not** acquired; see [LICENSES.md](LICENSES.md).
 | D1 train, D7 train | training; grouped-CV tuning and model selection | evaluation claims beyond CV |
 | D1 held-out (grouped) | optimistic in-source check | training, tuning, selection |
 | D7 test + dev | headline evaluation (labels: the dataset's scenarios, mapped) | training, tuning, selection |
-| D6 Banking77 test, mapped subset (1,000 of 3,080 rows) | independent out-of-domain check (human intent labels, mapped by `BANKING77_EVAL`) | training, tuning, selection |
+| D6 Banking77 test, mapped subset (1,000 of 3,080 rows) | independent out-of-domain evaluation (human intent labels, mapped by `BANKING77_EVAL`) | training, tuning, selection |
 
 There are no human-labelled gold labels and no weak or AI-generated labels in any of these
 ([GOLD_SET.md](GOLD_SET.md)).
@@ -47,6 +47,7 @@ uv run python -m resolveai_ml.eda                   # regenerate reports/eda/ (P
 uv run python -m resolveai_ml.gold sample           # gold sample + local labelling batches (P5-T3)
 uv run python -m resolveai_ml.preprocess            # data/processed/train.jsonl + reports/preprocess/ (P5-T4)
 uv run python -m resolveai_ml.classifier train      # artifacts/<version>/ + reports/classifier/ (P5-T5)
+uv run python -m resolveai_ml.classifier evaluate   # held-out: ABCD dev + test, BANKING77 (P5-T5 PR 2)
 ```
 
 - A download is moved into `data/raw/` only if its sha256 matches `manifest.json`; otherwise it

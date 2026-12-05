@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Held-out classifier evaluation (P5-T5 PR 2). `python -m resolveai_ml.classifier evaluate`
+  scores the shipped artifacts (sha256 checked against the report; no refitting or tuning) on
+  ABCD dev + test (2,005 tickets, dataset scenario labels via the frozen map; also the
+  provisional-map subset and rows with no near-duplicate in training) and the BANKING77 mapped
+  subset (1,000 rows, independent human labels). Selected model: macro-F1 0.940 [0.928–0.952]
+  and 0.661 [0.623–0.692]; D1-only model 0.282 and 0.441. Writes `heldout.json`, report §6,
+  model card rows and two confusion figures; new `docs/MODEL_EVALUATION.md`. No human-labelled
+  score exists or is claimed.
 - D6 BANKING77 test split (CC BY 4.0, the authors' CSV pinned to `57ec275`, sha256 in the
   manifest) for **evaluation only**, with `BANKING77_EVAL` in `labels.py`: 25 intents → 5
   categories (1,000 of 3,080 rows), committed before any model run. Data card, licence record

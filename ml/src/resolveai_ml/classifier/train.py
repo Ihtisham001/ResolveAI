@@ -17,7 +17,7 @@ Order (each step only sees what the plan allows):
 6. Diagnostics, artifacts (selected R2 model and its R1 counterpart), deployment measurements,
    report and model card.
 
-Never reads gold labels; gold evaluation is P5-T5 PR 2, after the P5-T3 labels exist.
+Never reads ABCD dev/test or BANKING77; held-out evaluation is `heldout.py` (P5-T5 PR 2).
 """
 
 import subprocess
@@ -339,6 +339,7 @@ def main(out: Path = REPORT_DIR) -> int:
         (artifact.FIXTURES / "classifier_behaviour.json").read_text(encoding="utf-8")
     )["cases"]
     stats, _ = run(rows, sha, cases, artifacts_dir=artifact.ARTIFACTS_DIR)
-    write(stats, out)
+    saved = out / "heldout.json"  # kept only if it still describes these artifacts
+    write(stats, out, json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else None)
     print(f"selected {stats['selection']['selected']}; wrote {out} and {stats['artifacts']}")
     return 0
