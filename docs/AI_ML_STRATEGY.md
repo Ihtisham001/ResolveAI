@@ -152,8 +152,14 @@ M5 embedder), which is often stronger on short noisy text. It is compared, not a
   reaches macro-F1 0.29 on D7 rows; the shipped model gets 30 of 40 handwritten sentences right
   (38 in the top two). The top features show source artefacts (e.g. Subscription Issues weighted
   on "newsletter" and "charged twice"; "premium membership" pulling towards General Enquiries,
-  the provisional-mapping ambiguity recorded in the labelling guide). The D7 test + dev and
-  Banking77 evaluations (§2.5) will show how much this matters.
+  the provisional-mapping ambiguity recorded in the labelling guide).
+- **Held-out evaluation (P5-T5 PR 2, 2026-12-06)**, report §6 and
+  [MODEL_EVALUATION.md](MODEL_EVALUATION.md): the shipped artifact, scored once with no
+  refitting, gets macro-F1 **0.940** [0.928–0.952] on ABCD dev + test (2,005 tickets; dataset
+  scenario labels; same source as training) and **0.661** [0.623–0.692] on the BANKING77 mapped
+  subset (1,000 rows; independent human labels; banking, five categories). The D1-only model
+  gets 0.282 and 0.441. At the 0.60 threshold the model keeps 95.6% of ABCD tickets (accuracy
+  0.969) and 65.4% of BANKING77 rows (0.743). No hand-labelled score exists (§2.5).
 
 ### 3.2 Sentiment (M4)
 

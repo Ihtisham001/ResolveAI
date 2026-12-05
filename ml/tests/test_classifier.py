@@ -283,9 +283,12 @@ def test_r1_cannot_predict_d7_only_categories(trained: dict) -> None:
     assert set(trained["models"]["R2"].classes_) == set(CATEGORIES)
 
 
-def test_artifact_round_trip_and_tamper_check(trained: dict) -> None:
+def test_artifact_round_trip_and_tamper_check(trained: dict, tmp_path: Path) -> None:
+    import shutil
+
     entry = trained["stats"]["artifacts"]["R2"]
-    directory = trained["out"] / "art" / entry["version"]
+    directory = tmp_path / entry["version"]  # a copy: other tests load the original
+    shutil.copytree(trained["out"] / "art" / entry["version"], directory)
     model, metadata = artifact.load(directory)
     assert metadata["selected_before_gold"] is True
     assert metadata["preprocess_version"] == PREPROCESS_VERSION
@@ -333,3 +336,110 @@ def test_local_artifact_passes_golden_inputs_and_behaviour_counts() -> None:
         metadata["behaviour"]["top1"],
         metadata["behaviour"]["top2"],
     )
+
+
+# --- held-out evaluation (P5-T5 PR 2) ----------------------------------------------------------
+
+
+def _conversation(convo_id: int, flow: str, subflow: str, text: str) -> dict:
+    return {
+        "convo_id": convo_id,
+        "scenario": {"flow": flow, "subflow": subflow, "personal": {}, "order": {}},
+        "original": [["customer", text], ["action", "pull up account"]],
+    }
+
+
+def test_heldout_abcd_rows_keep_mapped_tickets_and_flag_the_provisional_map() -> None:
+    from resolveai_ml.classifier import heldout
+
+    data_ = {
+        "dev": [_conversation(1, "account_access", "recover_password_1", "forgot my password")],
+        "test": [
+            _conversation(2, "order_issue", "manage_cancel_2", "please cancel my order now"),
+            _conversation(3, "account_access", "recover_password_1", "<PII>"),
+        ],
+    }
+    rows, counts = heldout.abcd_rows(data_)
+    assert counts == {"conversations": 3, "empty": 1, "unmapped": 0}
+    assert [(r["label"], r["provisional"], r["split"]) for r in rows] == [
+        ("account_access", True, "dev"),
+        ("general_enquiries", False, "test"),  # open subflow, decided by guide rule 5
+    ]
+
+
+def test_heldout_banking_rows_score_only_mapped_intents(tmp_path: Path) -> None:
+    from resolveai_ml.classifier import heldout
+
+    path = tmp_path / "test.csv"
+    path.write_text(
+        "text,category\nI was charged twice,transaction_charged_twice\n"
+        "top me up,top_up_failed\n???,request_refund\n",
+        encoding="utf-8",
+    )
+    rows, counts = heldout.banking_rows(path)
+    assert counts == {"rows": 3, "excluded_intent": 1, "empty": 1}
+    assert [(r["label"], r["source"]) for r in rows] == [("payment_issues", "d6")]
+
+
+def test_heldout_refuses_artifacts_the_report_does_not_describe(trained: dict) -> None:
+    from resolveai_ml.classifier import heldout
+
+    stats = json.loads(json.dumps(trained["stats"]))
+    art = trained["out"] / "art"
+    assert set(heldout.load_models(stats, art)) == {"R1", "R2"}
+    stats["artifacts"]["R1"]["sha256"] = "0" * 64
+    with pytest.raises(artifact.ArtifactError, match="not the artifact"):
+        heldout.load_models(stats, art)
+
+
+def test_heldout_results_render_only_for_their_own_artifacts(
+    trained: dict, rows: list[data.Row], tmp_path: Path
+) -> None:
+    from resolveai_ml.classifier import heldout
+
+    stats = trained["stats"]
+    models = heldout.load_models(stats, trained["out"] / "art")
+    abcd = [dict(r, provisional=i % 2 == 0) for i, r in enumerate(rows[:40])]
+    results, similarity = heldout.evaluate_sets(
+        models, {"abcd": abcd, "banking77": rows[40:60]}, [r["text"] for r in rows[60:]]
+    )
+    assert set(results["R2"]["abcd"]) == {"all", "not_near_duplicate", "provisional_map"}
+    assert set(results["R1"]["banking77"]) == {"all", "not_near_duplicate"}
+    assert results["R2"]["abcd"]["provisional_map"]["n"] == 20
+    assert similarity["abcd"]["test_rows"] == 40
+    held = {
+        "artifacts": {r: dict(stats["artifacts"][r]) for r in ("R1", "R2")},
+        "threshold": 0.6,
+        "near_duplicate_at": 0.9,
+        "bootstrap": 1000,
+        "data": {
+            "abcd": {"rows": 40, "conversations": 41, "empty": 1, "unmapped": 0,
+                     "provisional_map_rows": 20},
+            "banking77": {"rows": 30, "scored": 20, "intents_mapped": 25},
+        },
+        "similarity_to_training": similarity,
+        "results": results,
+    }  # fmt: skip
+    report.write(stats, tmp_path / "ok", held)
+    text = (tmp_path / "ok" / "EVAL_REPORT.md").read_text(encoding="utf-8")
+    assert "Held-out evaluation (P5-T5 PR 2)" in text and "no human-labelled gold set" in text
+    held["artifacts"]["R2"]["sha256"] = "f" * 64  # results of another artifact: not shown
+    report.write(stats, tmp_path / "stale", held)
+    stale = (tmp_path / "stale" / "EVAL_REPORT.md").read_text(encoding="utf-8")
+    assert "Held-out evaluation (pending)" in stale
+
+
+def test_committed_heldout_results_belong_to_the_committed_report() -> None:
+    heldout_path = train.REPORT_DIR / "heldout.json"
+    stats = json.loads((train.REPORT_DIR / "stats.json").read_text(encoding="utf-8"))
+    held = json.loads(heldout_path.read_text(encoding="utf-8"))
+    assert report.current_heldout(stats, held) is held
+    text = (train.REPORT_DIR / "EVAL_REPORT.md").read_text(encoding="utf-8")
+    headline = held["results"]["R2"]["abcd"]["all"]["macro_f1"]
+    assert f"**{headline:.3f}**" in text
+    assert held["data"]["abcd"]["labels"].startswith("dataset scenario")
+    summary = (train.REPORT_DIR.parents[2] / "docs" / "MODEL_EVALUATION.md").read_text("utf-8")
+    for name in ("abcd", "banking77"):
+        r = held["results"]["R2"][name]["all"]
+        low, high = r["macro_f1_ci95"]
+        assert f"**{r['macro_f1']:.3f}** [{low:.3f}–{high:.3f}] | {r['accuracy']:.3f}" in summary
