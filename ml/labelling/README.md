@@ -1,5 +1,8 @@
 # ml/labelling/: gold-set labelling page (P5-T3)
 
+> **Optional.** Human labelling was deferred on 2026-12-06 and no labels exist
+> ([GOLD_SET.md](../data/GOLD_SET.md)). The tools work if anyone labels the sample later.
+
 A local page for labelling the 600-ticket gold set ([GOLD_SET.md](../data/GOLD_SET.md)) by
 keyboard. Read [GUIDE.md](GUIDE.md) first. `gold label` serves it on this computer only (127.0.0.1) and saves to disk as you go; its
 Content-Security-Policy allows no other connection. It shows only the ticket text: never the

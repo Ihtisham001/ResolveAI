@@ -57,3 +57,26 @@ written before labelling started.
   import rejects a note that quotes its ticket (six or more consecutive words).
 - **Fixed once committed:** re-running `sample` reproduces `sample.csv` byte for byte, and it
   refuses to overwrite a committed sample that a fresh draw does not reproduce.
+
+## Status: human labelling deferred (decided 2026-12-06)
+
+The owner decided not to hand-label the 600 tickets. **No human gold labels exist, and none are
+imported or reported.** P5-T3 PR B (labels and agreement report) is cancelled, so there is no
+Cohen's κ and no hand-labelled score anywhere in this project.
+
+What replaces the gold set as the classifier's evaluation (P5-T5 PR 2):
+
+| Evaluation | Labels come from | What it shows | Limits |
+|---|---|---|---|
+| **ABCD held-out**: every D7 test + dev conversation with a non-empty ticket that `TRAINING_D7` maps (the count is measured and reported in PR 2). Also reported on its subset mapped by the provisional `D7_SUBFLOWS` alone (1,739 at EDA §7), since the open subflows were decided by guide rules 3, 5 and 6 | The scenario the dataset's authors gave each customer role-player (flow, subflow), mapped by `labels.py`, which was fixed before training | Generalisation to unseen conversations of the training source, in all 8 categories | Same source and the same mapping as training; a label is the scenario's intent, not a reader's judgement of the text; role-play, not real tickets |
+| **Banking77 probe** (D6, CC BY 4.0; P5-T5 PR 2 follow-up) | Human annotators of the dataset (77 intents), mapped by a map committed before any evaluation; intents that fit no category are excluded | Behaviour on independent, human-labelled text from another domain | Banking, not e-commerce; covers only the categories the map reaches |
+
+Rules carried over: neither set is ever used for training, tuning or model selection; ABCD
+test + dev rows near-identical (≥ 0.9) to a training row are counted and reported separately; the
+model's own predictions, rules or any AI-generated labels are never used as ground truth. If
+weak or AI-generated labels are ever added, they are named as such and kept apart from these sets.
+
+The sample (`gold/sample.csv`), guide and labelling tools stay as they are. Anyone can still
+label the sample (or part of it) with `python -m resolveai_ml.gold label`; such labels would be
+reported as a human-labelled subset, with their size, and never extrapolated.
+

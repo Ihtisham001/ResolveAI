@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Gold-set labelling deferred (P5-T3, owner's decision 2026-12-06): no human labels exist and
+  PR B (labels, κ) is cancelled. The classifier will be evaluated on D7 test + dev (the dataset's
+  scenario labels, mapped) and an independent Banking77 subset (human intent labels, mapped);
+  no model output or AI-generated label is used as ground truth. `ml/data/GOLD_SET.md`,
+  AI_ML_STRATEGY §2.5, roadmap and ML READMEs updated.
+
 ### Added
 - Easier gold-set labelling (P5-T3). `python -m resolveai_ml.gold label [--pass N]` serves the
   labelling page on 127.0.0.1 only (standard library) and saves every label to a git-ignored
