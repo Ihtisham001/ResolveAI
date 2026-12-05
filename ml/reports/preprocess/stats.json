@@ -1,0 +1,116 @@
+{
+  "duplicates": {
+    "conflicting_rows": 0,
+    "conflicting_texts": 0,
+    "duplicate_rows": 2894
+  },
+  "gold": {
+    "tickets": 600,
+    "training_rows_dropped": 30
+  },
+  "groups": {
+    "groups": 21419,
+    "largest": 89,
+    "rows_in_shared_groups": 12557
+  },
+  "labels": {
+    "d1_test": {
+      "account_access": 1024,
+      "delivery_issues": 872,
+      "general_enquiries": 1048,
+      "payment_issues": 758,
+      "product_complaints": 0,
+      "refund_requests": 703,
+      "subscription_issues": 198,
+      "technical_problems": 0
+    },
+    "d1_train": {
+      "account_access": 4099,
+      "delivery_issues": 3487,
+      "general_enquiries": 4191,
+      "payment_issues": 3029,
+      "product_complaints": 0,
+      "refund_requests": 2811,
+      "subscription_issues": 794,
+      "technical_problems": 0
+    },
+    "d7_train": {
+      "account_access": 906,
+      "delivery_issues": 1056,
+      "general_enquiries": 2395,
+      "payment_issues": 890,
+      "product_complaints": 424,
+      "refund_requests": 426,
+      "subscription_issues": 1028,
+      "technical_problems": 804
+    }
+  },
+  "leakage_d1_test_vs_train": {
+    "grouped": {
+      "median": 0.84,
+      "share_at_least_0.8": 0.727,
+      "share_at_least_0.9": 0.034,
+      "share_at_least_0.95": 0.0,
+      "test_rows": 4603
+    },
+    "random": {
+      "median": 0.894,
+      "share_at_least_0.8": 0.809,
+      "share_at_least_0.9": 0.479,
+      "share_at_least_0.95": 0.231,
+      "test_rows": 4603
+    }
+  },
+  "near_duplicate_threshold": 0.9,
+  "output": {
+    "inputs": {
+      "D1": "6f81102b0100b97b8468eb04368033a23206bf1fde9d53500d5806ec1001a434",
+      "D7": "2bdf53ac359543dcdc38d55bc6513e78df120363f8f44870716e909f4606de15",
+      "gold_sample": "5327b39593107dbd828a2672bacc1ab543b158f70b3008f4b6c6509957e2643e"
+    },
+    "rows": 30943,
+    "sha256": "8292df26dd19b20fcaad9b144be80a0d44a1bf9a1a0802d2d28aafd1c0f57ccc"
+  },
+  "preprocess_version": "1",
+  "remapped_by_training_map": {
+    "general_enquiries": 2782,
+    "payment_issues": 221,
+    "subscription_issues": 322
+  },
+  "seed": 42,
+  "steps": [
+    {
+      "d1": 26872,
+      "d7": 8034,
+      "step": "tickets",
+      "total": 34906
+    },
+    {
+      "d1": 26872,
+      "d7": 7995,
+      "step": "with words after prepare",
+      "total": 34867
+    },
+    {
+      "d1": 25872,
+      "d7": 7995,
+      "step": "mapped to a category",
+      "total": 33867
+    },
+    {
+      "d1": 23017,
+      "d7": 7956,
+      "step": "deduplicated",
+      "total": 30973
+    },
+    {
+      "d1": 23014,
+      "d7": 7929,
+      "step": "no gold-set near-duplicate",
+      "total": 30943
+    }
+  ],
+  "unmapped_dropped": {
+    "complaint": 1000
+  }
+}

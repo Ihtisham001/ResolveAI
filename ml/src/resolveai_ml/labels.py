@@ -1,8 +1,17 @@
-"""Source labels → ResolveAI ticket categories (provisional; see ml/data/LABEL_MAPPING.md).
+"""Source labels → ResolveAI ticket categories (see ml/data/LABEL_MAPPING.md).
 
-``None`` marks a source label still open: it has no agreed category yet and is left out of
-training until the P5-T3 labelling guide decides it. Category keys are the defaults every
-organisation gets (backend/app/modules/tickets/defaults.py).
+Two maps per source:
+
+- ``D1_INTENTS`` / ``D7_SUBFLOWS``: the **provisional** P5-T2 mapping. ``None`` marks a label
+  that was open. Frozen: it defines the gold-set strata, and ``gold sample`` must keep
+  reproducing the committed ml/data/gold/sample.csv.
+- ``TRAINING_D1`` / ``TRAINING_D7`` (P5-T4): what the training data uses. The provisional map
+  with the open labels decided by the labelling guide's boundary rules (ml/labelling/GUIDE.md):
+  order changes → General Enquiries (rule 5), price disputes → Payment Issues (rule 6),
+  subscription services and credit → Subscription Issues (rule 3). D1's ``complaint`` (about
+  service in general, not a product) stays out (``None``).
+
+Category keys are the defaults every organisation gets (backend/app/modules/tickets/defaults.py).
 """
 
 import re
@@ -108,6 +117,28 @@ D7_SUBFLOWS: dict[str, str | None] = {
     "troubleshoot_site/search_results": "technical_problems",
     "troubleshoot_site/shopping_cart": "technical_problems",
     "troubleshoot_site/slow_speed": "technical_problems",
+}
+
+TRAINING_D1: dict[str, str | None] = {
+    **D1_INTENTS,
+    "cancel_order": "general_enquiries",  # rule 5
+    "change_order": "general_enquiries",  # rule 5
+    "place_order": "general_enquiries",  # rule 5
+    "complaint": None,  # not a product complaint; kept out
+}
+
+TRAINING_D7: dict[str, str | None] = {
+    **D7_SUBFLOWS,
+    "order_issue/manage_cancel": "general_enquiries",  # rule 5
+    "order_issue/manage_create": "general_enquiries",  # rule 5
+    "order_issue/manage_downgrade": "general_enquiries",  # rule 5
+    "order_issue/manage_upgrade": "general_enquiries",  # rule 5
+    "order_issue/status_quantity": "general_enquiries",  # rule 5
+    "purchase_dispute/bad_price_competitor": "payment_issues",  # rule 6
+    "purchase_dispute/bad_price_yesterday": "payment_issues",  # rule 6
+    "manage_account/status_credit_missing": "subscription_issues",  # rule 3
+    "manage_account/status_service_added": "subscription_issues",  # rule 3
+    "manage_account/status_service_removed": "subscription_issues",  # rule 3
 }
 
 _SUFFIX = re.compile(r"_\d+$")

@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Preprocessing (P5-T4). `resolveai_ml.preprocess.text.prepare` (standard library only,
+  `PREPROCESS_VERSION` 1, pinned by `ml/tests/fixtures/preprocess_golden.json` for the online
+  runtime) maps URLs, emails, phone numbers, long numbers, D1 placeholders and D7 scrubbing tokens
+  to one neutral token. `python -m resolveai_ml.preprocess` builds git-ignored
+  `ml/data/processed/train.jsonl` (30,943 rows, deterministic) and the committed
+  `ml/reports/preprocess/` report: training map from the guide's rules (`labels.TRAINING_D1/D7`;
+  provisional map frozen for the gold strata), per-source deduplication, 30 rows dropped as
+  near-duplicates of gold-set tickets, near-duplicate group ids, and a grouped D1 held-out split
+  (≥ 0.9 similarity to training: 3.4% vs 47.9% for a random split).
 - Gold-set labelling tools (P5-T3, PR A). `ml/labelling/GUIDE.md` (8 categories plus unclear,
   boundary rules 1–7, sentiment, examples from ABCD train, recorded ambiguities); an offline
   keyboard-driven labelling page (`ml/labelling/index.html`: no network by CSP, autosave and

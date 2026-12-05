@@ -1,0 +1,165 @@
+{
+ "preprocess_version": "1",
+ "cases": [
+  {
+   "input": "I want to cancel order {{Order Number}}",
+   "expected": "i want to cancel order __ent__"
+  },
+  {
+   "input": "i need help with {{Delivery City}}, {{Delivery Country}} shipping",
+   "expected": "i need help with __ent__ shipping"
+  },
+  {
+   "input": "Hi, my name is <PII> and my account is <PII>",
+   "expected": "hi, my name is __ent__ and my account is __ent__"
+  },
+  {
+   "input": "Hello <pii>!",
+   "expected": "hello __ent__ !"
+  },
+  {
+   "input": "Username: <PII> <PII>",
+   "expected": "username: __ent__"
+  },
+  {
+   "input": "Contact me at jane.doe+shop@example.co.uk please",
+   "expected": "contact me at __ent__ please"
+  },
+  {
+   "input": "My email is J_D@mail.com.",
+   "expected": "my email is __ent__ ."
+  },
+  {
+   "input": "Call me on (977) 625-2661",
+   "expected": "call me on __ent__"
+  },
+  {
+   "input": "call 977-625-2661 or 977.625.2661",
+   "expected": "call __ent__ or __ent__"
+  },
+  {
+   "input": "my number is +44 20 7946 0958",
+   "expected": "my number is __ent__"
+  },
+  {
+   "input": "order 4870952797 has not arrived",
+   "expected": "order __ent__ has not arrived"
+  },
+  {
+   "input": "card ending 1234 was charged",
+   "expected": "card ending 1234 was charged"
+  },
+  {
+   "input": "ref 123456 vs 12345",
+   "expected": "ref __ent__ vs 12345"
+  },
+  {
+   "input": "I was charged $40.50 twice",
+   "expected": "i was charged $40.50 twice"
+  },
+  {
+   "input": "It costs €19,99 — too much!",
+   "expected": "it costs €19,99 — too much!"
+  },
+  {
+   "input": "see https://shop.example.com/orders?id=9 for details",
+   "expected": "see __ent__ for details"
+  },
+  {
+   "input": "go to www.example.com/help",
+   "expected": "go to __ent__"
+  },
+  {
+   "input": "HTTP://EXAMPLE.COM/x",
+   "expected": "__ent__"
+  },
+  {
+   "input": "  lots   of\twhitespace\n\nhere  ",
+   "expected": "lots of whitespace here"
+  },
+  {
+   "input": "Ｆｕｌｌ　ｗｉｄｔｈ letters",
+   "expected": "full width letters"
+  },
+  {
+   "input": "the ﬁle won't open",
+   "expected": "the file won't open"
+  },
+  {
+   "input": "CAPITALS AND Mixed Case",
+   "expected": "capitals and mixed case"
+  },
+  {
+   "input": "Straße",
+   "expected": "strasse"
+  },
+  {
+   "input": "it's 2 days late, can't wait",
+   "expected": "it's 2 days late, can't wait"
+  },
+  {
+   "input": "My order #12 is wrong",
+   "expected": "my order #12 is wrong"
+  },
+  {
+   "input": "12/03/2026 delivery",
+   "expected": "12/03/2026 delivery"
+  },
+  {
+   "input": "<EMAIL> <PHONE> <NUMBER>",
+   "expected": "__ent__"
+  },
+  {
+   "input": "{{Order Number}} {{Order Number}}",
+   "expected": "__ent__"
+  },
+  {
+   "input": "",
+   "expected": ""
+  },
+  {
+   "input": "   ",
+   "expected": ""
+  },
+  {
+   "input": "!!!",
+   "expected": "!!!"
+  },
+  {
+   "input": "émigré café naïve",
+   "expected": "émigré café naïve"
+  },
+  {
+   "input": "price was 9.99 yesterday and 12.49 today",
+   "expected": "price was 9.99 yesterday and 12.49 today"
+  },
+  {
+   "input": "I lost my phone; 2FA code not working",
+   "expected": "i lost my phone; 2fa code not working"
+  },
+  {
+   "input": "<b>bold</b> text",
+   "expected": "<b>bold</b> text"
+  },
+  {
+   "input": "100% unhappy :(",
+   "expected": "100% unhappy :("
+  },
+  {
+   "input": "account id 1ZS6E34CIY",
+   "expected": "account id 1zs6e34ciy"
+  },
+  {
+   "input": "zip 94107",
+   "expected": "zip 94107"
+  },
+  {
+   "input": "__ent__ literal",
+   "expected": "__ent__ literal"
+  },
+  {
+   "input": "order {{Order Number}} and email a@b.io",
+   "expected": "order __ent__ and email __ent__"
+  }
+ ]
+}
