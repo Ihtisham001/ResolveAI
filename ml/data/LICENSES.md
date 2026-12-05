@@ -141,8 +141,16 @@ Raw data is never committed to this repository (see [README.md](README.md)).
 | Financial PhraseBank | CC BY-NC-SA 3.0 | non-commercial |
 | Yelp reviews, Amazon reviews | provider terms restrict use | terms |
 
-## Pretrained model noted for later (P5-T6)
+## Pretrained model used for comparison (P5-T6)
 
 - `cardiffnlp/twitter-roberta-base-sentiment-latest` (revision
-  `3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7`): Hugging Face licence tag `cc-by-4.0`. Recorded
-  only; its training data is a separate question, to be checked in P5-T6 before it is used.
+  `3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7`): model licence **CC BY 4.0** (its Hugging Face
+  card; checked 2026-12-06). Weights `pytorch_model.bin`, sha256
+  `4d24a3e32a88ed1c4e5b789fc6644e2e767500554e954b27dccf52a8e762cbae`, checked before loading.
+- **Use:** an offline comparison in `ml/` only (`uv sync --group pretrained`), scored once on the
+  GoEmotions test rows. It is not shipped, not in the backend, and not redistributed.
+- **Training data:** it was fine-tuned on TweetEval sentiment, the dataset excluded above (D4)
+  for its unverified licence. We use only the published model under its own licence and say so
+  in the report.
+- **Attribution we give:** "cardiffnlp/twitter-roberta-base-sentiment-latest, CC BY 4.0",
+  citing Loureiro et al., "TimeLMs", ACL 2022 demos.

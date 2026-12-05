@@ -183,6 +183,14 @@ licence we may use (research in [LICENSES.md](../ml/data/LICENSES.md#d8-goemotio
 - Behaviour checks: about 30 handwritten support sentences, written by us and labelled as
   authored test cases, never as a benchmark.
 
+**As built (P5-T6 PR 2, 2026-12-06):** [report](../ml/reports/sentiment/SENTIMENT_REPORT.md),
+[model card](../ml/reports/sentiment/MODEL_CARD.md), [summary](MODEL_EVALUATION.md#sentiment-p5-t6).
+B = `S3` (LR, word + char n-grams) ships: GoEmotions test macro-F1 **0.726**
+[0.713–0.739]; A (pretrained, not tuned, offline only)
+**0.631** on the same 4,537 rows; dummy 0.194.
+Behaviour checks 28/30. Artifact 6.3 MB, p50
+0.54 ms. All out of domain (Reddit).
+
 ### 3.3 Priority recommendation (M4): transparent scoring model
 
 ```

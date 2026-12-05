@@ -11,7 +11,9 @@ Online inference code lives in `backend/ml_runtime/` and only loads versioned ar
 > ([report](reports/preprocess/PREPROCESS_REPORT.md)). P5-T5 PR 1: classifier trained and
 > evaluated ([evaluation report](reports/classifier/EVAL_REPORT.md),
 > [model card](reports/classifier/MODEL_CARD.md)); PR 2 (done): held-out evaluation on D7 test + dev
-> and a Banking77 subset (`classifier evaluate`; [summary](../docs/MODEL_EVALUATION.md)).
+> and a Banking77 subset (`classifier evaluate`; [summary](../docs/MODEL_EVALUATION.md)). P5-T6 done: sentiment
+> baseline on GoEmotions ([report](reports/sentiment/SENTIMENT_REPORT.md)); the pretrained
+> comparison needs `uv sync --group pretrained` (offline only).
 
 Run from `ml/` with [uv](https://docs.astral.sh/uv/): `uv sync`, then `uv run ruff check .` and
 `uv run pytest` (offline; CI runs both). Dataset commands are in [data/README.md](data/README.md).

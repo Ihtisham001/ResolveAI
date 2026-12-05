@@ -234,7 +234,12 @@ def render_card(stats: dict[str, Any], pretrained: dict[str, Any] | None) -> str
     art = stats.get("artifact", {})
     rows = [
         ["GoEmotions train, grouped CV", _f(stats["cells"][sel]["oof"]["macro_f1"]), "selection"],
-        ["**GoEmotions test**", f"**{_ci(test)}**", "headline; out of domain (Reddit)"],
+        [
+            "**GoEmotions test**",
+            f"**{_f(test['macro_f1'])}** [{_f(test['macro_f1_ci95'][0])}–"
+            f"{_f(test['macro_f1_ci95'][1])}]",
+            "headline; out of domain (Reddit)",
+        ],
     ]
     if pretrained:
         rows.append(
