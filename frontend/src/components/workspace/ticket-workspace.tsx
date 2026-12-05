@@ -33,11 +33,15 @@ import { fieldErrors, MAX_BODY, replySchema } from "@/lib/portal/forms";
 import {
   assignmentActions,
   describeEvent,
+  mayEscalate,
+  mayPickAssignee,
   mayReplyPublicly,
   nameBook,
 } from "@/lib/workspace/format";
 import { cn } from "@/lib/utils";
 
+import { AssigneePicker } from "./assignee-picker";
+import { EscalateDialog } from "./escalate-dialog";
 import {
   type TicketAction,
   useAddMessage,
@@ -114,6 +118,7 @@ const ACTION_DONE: Record<TicketAction["kind"], string> = {
   status: "Status changed.",
   update: "Ticket updated.",
   assign: "Assignment changed.",
+  escalate: "Ticket escalated.",
 };
 
 function Details({ ticket }: { ticket: StaffTicket }) {
@@ -122,6 +127,8 @@ function Details({ ticket }: { ticket: StaffTicket }) {
   const categories = useStaffCategories();
   const ids = { status: useId(), priority: useId(), category: useId() };
   const { take, release } = assignmentActions(ticket, me.user, me.permissions);
+  const pick = mayPickAssignee(ticket, me.permissions);
+  const escalate = mayEscalate(ticket, me.permissions);
   const mayUpdate = me.permissions.includes("tickets.update");
   const closed = ticket.status === "closed";
   const busy = action.isPending;
@@ -165,6 +172,12 @@ function Details({ ticket }: { ticket: StaffTicket }) {
         <Dated label="First response" at={ticket.first_response_at} />
         <Dated label="Resolved" at={ticket.resolved_at} />
         <Dated label="Closed" at={ticket.closed_at} />
+        {ticket.escalated && ticket.status !== "escalated" && (
+          <>
+            <dt className="text-muted-foreground">Escalated</dt>
+            <dd>Earlier</dd>
+          </>
+        )}
         {ticket.reopen_count > 0 && (
           <>
             <dt className="text-muted-foreground">Reopened</dt>
@@ -173,7 +186,7 @@ function Details({ ticket }: { ticket: StaffTicket }) {
         )}
       </dl>
 
-      {(take || release) && (
+      {(take || release || pick || escalate) && (
         <div className="flex flex-wrap gap-2">
           {take && (
             <Button
@@ -194,6 +207,8 @@ function Details({ ticket }: { ticket: StaffTicket }) {
               Unassign
             </Button>
           )}
+          {pick && <AssigneePicker ticket={ticket} meId={me.user.id} action={action} />}
+          {escalate && <EscalateDialog ticket={ticket} action={action} />}
         </div>
       )}
 

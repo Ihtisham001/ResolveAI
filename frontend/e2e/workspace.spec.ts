@@ -153,6 +153,132 @@ test("a closed ticket takes internal notes only", async ({ page, request }) => {
   await expect(page.getByTestId("message").last()).toHaveAttribute("data-visibility", "internal");
 });
 
+// ------------------------------------------------------- P4-T3: assigning others, escalation
+
+test("an admin assigns a ticket to an agent with the picker, and the agent finds it in Mine", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const tenant = await createTenant(request, "ws-assign");
+  const ticket = await newTicket(request, tenant, "Parcel delivered to the wrong address");
+  await staffLogin(page, tenant.org, tenant.admin);
+  await openWorkspace(page, ticket);
+
+  await page.getByRole("button", { name: "Assign to…" }).click();
+  const dialog = page.getByRole("dialog");
+  const staffList = dialog.getByRole("list", { name: "Staff" });
+  await expect(staffList.getByRole("button")).toHaveCount(2); // the admin and Avery
+  await dialog.getByLabel("Search staff").fill("avery");
+  await expect(staffList.getByRole("button")).toHaveCount(1);
+  await staffList.getByRole("button", { name: /Avery Agent/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("assignee")).toHaveText("Avery Agent");
+  await expect(page.getByRole("status")).toHaveText("Assignment changed.");
+  await expect
+    .poll(() => historyLines(page))
+    .toContainEqual(expect.stringContaining("You assigned the ticket to Avery Agent"));
+
+  // Avery, in their own session, has it in Mine and cannot reassign it to others.
+  const agentContext = await browser.newContext();
+  const agentPage = await agentContext.newPage();
+  await staffLogin(agentPage, tenant.org, tenant.agent);
+  await agentPage.goto("/app/inbox?view=mine");
+  await agentPage.getByRole("link", { name: ticket.subject }).click();
+  await expect(agentPage.getByTestId("assignee")).toHaveText("Avery Agent (you)");
+  await expect(agentPage.getByRole("button", { name: "Unassign" })).toBeVisible();
+  await expect(agentPage.getByRole("button", { name: "Assign to…" })).toHaveCount(0);
+  await agentContext.close();
+});
+
+test("an agent escalates with a reason; admins see it, the customer sees In progress", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const tenant = await createTenant(request, "ws-escalate");
+  const ticket = await newTicket(request, tenant, "Charged twice for one order");
+  const reason = "Duplicate charge needs a finance refund.";
+  await staffLogin(page, tenant.org, tenant.agent);
+  await openWorkspace(page, ticket);
+  await page.getByRole("button", { name: "Assign to me" }).click();
+  await expect(page.getByTestId("assignee")).toHaveText("Avery Agent (you)");
+
+  await page.getByRole("button", { name: "Escalate" }).click();
+  const form = page.getByRole("form", { name: "Escalate ticket" });
+  await form.getByRole("button", { name: "Escalate" }).click();
+  await expect(form.getByText("Give a reason for the escalation.")).toBeVisible();
+  await form.getByLabel("Reason").fill(reason);
+  await form.getByRole("button", { name: "Escalate" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText("Ticket escalated.");
+  const details = page.getByRole("complementary", { name: "Ticket details" });
+  await expect(details.getByText("Escalated", { exact: true })).toBeVisible();
+  // The assignee stays (D-P4T3-3) and a second escalation is not offered.
+  await expect(page.getByTestId("assignee")).toHaveText("Avery Agent (you)");
+  await expect(page.getByRole("button", { name: "Escalate" })).toHaveCount(0);
+  await expect
+    .poll(() => historyLines(page))
+    .toContainEqual(expect.stringMatching(/You escalated the ticket.*Duplicate charge/));
+
+  // The customer sees In progress, never the escalation or its reason.
+  const customerContext = await browser.newContext();
+  const customerPage = await customerContext.newPage();
+  await portalLogin(customerPage, tenant.org, tenant.customer);
+  const row = customerPage.getByTestId("ticket-row").filter({ hasText: ticket.reference });
+  await expect(row).toContainText("In progress");
+  await expect(row).not.toContainText("Escalated");
+  await row.click();
+  await expect(customerPage.getByTestId("message").first()).toBeVisible();
+  await expect(customerPage.getByText("Escalated")).toHaveCount(0);
+  await expect(customerPage.getByText(reason)).toHaveCount(0);
+  await customerContext.close();
+
+  // An admin finds it in the Escalated view and moves it back to In progress.
+  const adminContext = await browser.newContext();
+  const adminPage = await adminContext.newPage();
+  await staffLogin(adminPage, tenant.org, tenant.admin);
+  await adminPage.goto("/app/inbox?view=escalated");
+  await adminPage.getByRole("link", { name: ticket.subject }).click();
+  await expect(adminPage.getByTestId("ticket-reference")).toHaveText(ticket.reference);
+  await adminPage.getByLabel("Change status").selectOption("in_progress");
+  await expect(adminPage.getByRole("status")).toHaveText("Status changed.");
+  const adminDetails = adminPage.getByRole("complementary", { name: "Ticket details" });
+  await expect(adminDetails.getByText("Earlier")).toBeVisible();
+  await expect(adminPage.getByRole("button", { name: "Escalate" })).toBeVisible();
+  await adminPage.goto("/app/inbox?view=escalated");
+  await expect(adminPage.getByTestId("empty-state")).toBeVisible();
+  await adminContext.close();
+});
+
+test("the picker and the escalation dialog fit a phone screen in dark mode", async ({
+  page,
+  request,
+}) => {
+  const tenant = await createTenant(request, "ws-dialogs");
+  const ticket = await newTicket(request, tenant, "Screen flickers after the update");
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await staffLogin(page, tenant.org, tenant.admin);
+  await openWorkspace(page, ticket);
+  const overflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+
+  await page.getByRole("button", { name: "Assign to…" }).click();
+  await expect(page.getByRole("dialog").getByRole("list", { name: "Staff" })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.getByRole("button", { name: "Escalate" }).click();
+  await expect(page.getByRole("form", { name: "Escalate ticket" })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
 test.describe("conflicts, errors and layout", () => {
   // These tests provoke 404, 409 and 500 answers on purpose; Chrome logs each as a console error.
   test.use({

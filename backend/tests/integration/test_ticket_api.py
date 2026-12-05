@@ -613,7 +613,8 @@ def test_next_statuses_are_exactly_what_the_status_route_accepts(
     client: TestClient, org: Org
 ) -> None:
     """P4-T2: the workspace offers ``next_statuses``. Along a path through every status, each
-    offered move is accepted (the path takes one per step) and every other one is refused."""
+    offered move is accepted (the path takes one per step) and every other one is refused.
+    P4-T3: ``can_escalate`` likewise; where it is false, the escalate route refuses (409)."""
     ticket_id = org.ticket_ids[0]
     targets = ("in_progress", "pending", "resolved", "closed")
     path = [
@@ -628,7 +629,11 @@ def test_next_statuses_are_exactly_what_the_status_route_accepts(
     seen = []
     for action, target in [*path, (None, None)]:
         offered = body["next_statuses"]
-        seen.append((body["status"], offered))
+        seen.append((body["status"], offered, body["can_escalate"]))
+        if not body["can_escalate"]:
+            response = staff(client, org.agent, "POST", f"/tickets/{ticket_id}/escalate",
+                             {"reason": "Needs a supervisor"}, version=body["version"])  # fmt: skip
+            assert response.status_code == 409, (body["status"], response.text)
         for refused in sorted(set(targets) - set(offered)):
             response = staff(client, org.agent, "POST", f"/tickets/{ticket_id}/status",
                              {"status": refused}, version=body["version"])  # fmt: skip
@@ -641,23 +646,24 @@ def test_next_statuses_are_exactly_what_the_status_route_accepts(
                 200,
             )  # fmt: skip
         elif action == "escalate":
+            assert body["can_escalate"], body["status"]
             body = expect(
                 staff(client, org.agent, "POST", f"/tickets/{ticket_id}/escalate",
                       {"reason": "Needs a supervisor"}, version=body["version"]),
                 200,
             )  # fmt: skip
     assert seen == [
-        ("open", ["in_progress"]),
-        ("in_progress", ["pending", "resolved"]),
-        ("pending", ["in_progress", "resolved"]),
-        ("escalated", ["in_progress", "resolved"]),
-        ("in_progress", ["pending", "resolved"]),
-        ("resolved", ["closed"]),
-        ("closed", []),
+        ("open", ["in_progress"], True),
+        ("in_progress", ["pending", "resolved"], True),
+        ("pending", ["in_progress", "resolved"], True),
+        ("escalated", ["in_progress", "resolved"], False),
+        ("in_progress", ["pending", "resolved"], True),
+        ("resolved", ["closed"], False),
+        ("closed", [], False),
     ]
-    # The list summary stays lean: next_statuses is on the detail only.
+    # The list summary stays lean: next_statuses and can_escalate are on the detail only.
     listed = expect(client.get(f"{API}/tickets", headers=org.admin.headers), 200)["items"]
-    assert all("next_statuses" not in item for item in listed)
+    assert all("next_statuses" not in item and "can_escalate" not in item for item in listed)
 
 
 def test_assignment_rules_and_notifications(
@@ -723,6 +729,45 @@ def test_escalation_needs_a_reason_and_notifies_admins(
     assert resumed["escalated"] is True
     again = staff(client, org.agent, "POST", path, {"reason": "again"}, version=resumed["version"])
     assert again.status_code == 409
+
+
+def test_only_active_staff_of_the_organisation_can_be_assigned(
+    client: TestClient, tokens: AccessTokenService, urls: StackUrls, org: Org
+) -> None:
+    """P4-T3: the admin picker lists active staff, but the server decides. A colleague who
+    was disabled meanwhile, or staff of another organisation, is refused like an unknown id,
+    and the refusal changes nothing: no new version, no event, no notification."""
+    ticket_id = org.ticket_ids[0]
+    disabled = add_staff(client, tokens, org, "agent")
+    expect(client.patch(f"{API}/users/{disabled.user_id}", json={"status": "disabled"},
+                        headers=org.admin.headers), 200)  # fmt: skip
+    outsider = build_org(client, tokens, "tk-other").agent
+    for candidate in (disabled, outsider):
+        response = staff(client, org.admin, "POST", f"/tickets/{ticket_id}/assign",
+                         {"assignee_id": str(candidate.user_id)}, version=1)  # fmt: skip
+        assert response.status_code == 422, response.text
+        assert response.json()["errors"][0]["loc"][-1] == "assignee_id"
+        assert notifications(urls, org, candidate.user_id) == []
+    body = ticket(client, org, ticket_id)
+    assert (body["version"], body["assignee"]) == (1, None)
+    assert [e for e in events(client, org, ticket_id) if e["event_type"] == "assigned"] == []
+
+
+def test_an_admin_escalating_notifies_the_other_admins_only(
+    client: TestClient, tokens: AccessTokenService, urls: StackUrls, org: Org
+) -> None:
+    ticket_id = org.ticket_ids[0]
+    second_admin = add_staff(client, tokens, org, "admin")
+    expect(staff(client, org.agent, "POST", f"/tickets/{ticket_id}/assign",
+                 {"assignee_id": "me"}, version=1), 200)  # fmt: skip
+    escalated = expect(staff(client, org.admin, "POST", f"/tickets/{ticket_id}/escalate",
+                             {"reason": "Legal asked"}, version=2), 200)  # fmt: skip
+    assert notifications(urls, org, org.admin.user_id) == []
+    assert [kind for kind, _ in notifications(urls, org, second_admin.user_id)] == [
+        "ticket_escalated"
+    ]
+    # Escalation keeps the assignee (D-P4T3-3).
+    assert escalated["assignee"]["id"] == str(org.agent.user_id)
 
 
 def test_staff_replies_and_internal_notes(client: TestClient, urls: StackUrls, org: Org) -> None:

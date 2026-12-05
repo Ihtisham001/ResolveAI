@@ -134,6 +134,57 @@ export function assignmentActions(
   };
 }
 
+/**
+ * The "Assign to…" picker (P4-T3, D-P4T3-1): assigning someone else needs `tickets.assign.any`,
+ * and the list of staff comes from `GET /users`, which needs `users.manage`. Both are admin
+ * permissions today; the server checks the assignment again.
+ */
+export function mayPickAssignee(
+  ticket: Pick<StaffTicket, "status">,
+  permissions: readonly string[],
+): boolean {
+  return (
+    ticket.status !== "closed" &&
+    permissions.includes("tickets.assign.any") &&
+    permissions.includes("users.manage")
+  );
+}
+
+/** Escalation (FR-2.9, P4-T3): the server says whether the status allows it (D-P4T3-2). */
+export function mayEscalate(
+  ticket: Pick<StaffTicket, "can_escalate">,
+  permissions: readonly string[],
+): boolean {
+  return ticket.can_escalate && permissions.includes("tickets.escalate");
+}
+
+/** The server's limit for an escalation reason (characters, after trimming). */
+export const ESCALATION_REASON_MAX = 1000;
+
+/** Why an escalation reason cannot be sent, or null when it can. */
+export function escalationReasonProblem(reason: string): string | null {
+  const trimmed = reason.trim();
+  if (!trimmed) return "Give a reason for the escalation.";
+  if (trimmed.length > ESCALATION_REASON_MAX) {
+    return `Keep the reason to ${ESCALATION_REASON_MAX.toLocaleString("en")} characters or fewer.`;
+  }
+  return null;
+}
+
+/** Staff whose name or email contains the search text (any case), in the given order. */
+export function filterStaff<T extends { full_name: string; email: string }>(
+  staff: readonly T[],
+  search: string,
+): T[] {
+  const needle = search.trim().toLocaleLowerCase();
+  if (!needle) return [...staff];
+  return staff.filter(
+    (person) =>
+      person.full_name.toLocaleLowerCase().includes(needle) ||
+      person.email.toLocaleLowerCase().includes(needle),
+  );
+}
+
 /** Staff may reply publicly while the ticket is not closed (notes are always allowed). */
 export function mayReplyPublicly(status: TicketStatus): boolean {
   return status !== "closed";

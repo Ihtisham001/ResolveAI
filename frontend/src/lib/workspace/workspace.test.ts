@@ -4,7 +4,17 @@ import { ApiError, type ApiFetch, type ApiRequestOptions } from "@/lib/api/clien
 import type { StaffTicket, TicketEvent } from "@/lib/api/types";
 
 import { workspaceApi } from "./api";
-import { assignmentActions, describeEvent, isConflict, mayReplyPublicly, nameBook } from "./format";
+import {
+  assignmentActions,
+  describeEvent,
+  escalationReasonProblem,
+  filterStaff,
+  isConflict,
+  mayEscalate,
+  mayPickAssignee,
+  mayReplyPublicly,
+  nameBook,
+} from "./format";
 
 const ME = { id: "u-me" };
 const OTHER = { id: "u-other", full_name: "Sam Staff" };
@@ -167,6 +177,46 @@ describe("assignmentActions", () => {
   });
 });
 
+describe("assigning others and escalating (P4-T3)", () => {
+  const agent = ["tickets.read.all", "tickets.update", "tickets.assign.self", "tickets.escalate"];
+  const admin = [...agent, "tickets.assign.any", "users.manage"];
+
+  it("the picker needs assign.any and users.manage, and an open ticket", () => {
+    expect(mayPickAssignee({ status: "open" }, admin)).toBe(true);
+    expect(mayPickAssignee({ status: "escalated" }, admin)).toBe(true);
+    expect(mayPickAssignee({ status: "closed" }, admin)).toBe(false);
+    expect(mayPickAssignee({ status: "open" }, agent)).toBe(false);
+    expect(mayPickAssignee({ status: "open" }, [...agent, "tickets.assign.any"])).toBe(false);
+    expect(mayPickAssignee({ status: "open" }, [...agent, "users.manage"])).toBe(false);
+  });
+
+  it("escalation follows the server's can_escalate and the permission", () => {
+    expect(mayEscalate({ can_escalate: true }, agent)).toBe(true);
+    expect(mayEscalate({ can_escalate: false }, admin)).toBe(false);
+    expect(mayEscalate({ can_escalate: true }, ["tickets.read.all"])).toBe(false);
+  });
+
+  it("a reason is required, trimmed, and at most 1,000 characters", () => {
+    expect(escalationReasonProblem("  ")).toBe("Give a reason for the escalation.");
+    expect(escalationReasonProblem(` ${"x".repeat(1000)} `)).toBeNull();
+    expect(escalationReasonProblem("x".repeat(1001))).toBe(
+      "Keep the reason to 1,000 characters or fewer.",
+    );
+  });
+
+  it("filters staff by name or email, any case, keeping the order", () => {
+    const staff = [
+      { full_name: "Avery Agent", email: "avery@example.test" },
+      { full_name: "Sam Staff", email: "sam@support.test" },
+    ];
+    expect(filterStaff(staff, "")).toEqual(staff);
+    expect(filterStaff(staff, " sam ")).toEqual([staff[1]]);
+    expect(filterStaff(staff, "EXAMPLE")).toEqual([staff[0]]);
+    expect(filterStaff(staff, "a")).toEqual(staff);
+    expect(filterStaff(staff, "zed")).toEqual([]);
+  });
+});
+
 describe("small rules", () => {
   it("public replies stop when the ticket is closed", () => {
     expect(mayReplyPublicly("resolved")).toBe(true);
@@ -213,6 +263,19 @@ describe("workspaceApi", () => {
       ["POST", `/tickets/${TICKET_ID}/assign`, { assignee_id: "me" }],
     ]);
     for (const call of calls) expect(call.options.headers).toEqual({ "If-Match": '"7"' });
+  });
+
+  it("assigns a colleague by id and escalates with a reason, both with If-Match", async () => {
+    const { api, calls } = recorder();
+    const colleague = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a77";
+    await workspaceApi.assign(api, ticket, colleague);
+    await workspaceApi.escalate(api, ticket, "Charged twice");
+    expect(calls.map((call) => [call.path, call.options.body, call.options.headers])).toEqual([
+      [`/tickets/${TICKET_ID}/assign`, { assignee_id: colleague }, { "If-Match": '"7"' }],
+      [`/tickets/${TICKET_ID}/escalate`, { reason: "Charged twice" }, { "If-Match": '"7"' }],
+    ]);
+    expect(() => workspaceApi.assign(api, ticket, "../users")).toThrow(TypeError);
+    expect(calls).toHaveLength(2);
   });
 
   it("refuses ids that are not UUIDs before any request", async () => {
