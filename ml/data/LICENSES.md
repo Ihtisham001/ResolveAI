@@ -14,6 +14,7 @@ Raw data is never committed to this repository (see [README.md](README.md)).
 | D4 | TweetEval (`sentiment`) | **Unverified** (`unknown`) | **Excluded**: not acquired, not redistributed, not in the training pipeline |
 | D5 | Customer Support Ticket Dataset (suraj520) | CC0 1.0 (as stated on Kaggle) | Recorded only; not acquired |
 | D6 | Banking77 | CC BY 4.0 | Recorded only; not acquired |
+| **D7** | ABCD (Action-Based Conversations Dataset) | **MIT** | **Acquired** in P5-T2 (approved 2026-12-05): gold-set source (test and dev splits) and training data (train split) |
 
 ## D1: Bitext customer support (acquired)
 
@@ -35,6 +36,22 @@ Raw data is never committed to this repository (see [README.md](README.md)).
   and the README.
 - **Provenance note:** the card describes the data as "hybrid synthetic", generated with Bitext's
   NLP/NLG tools from natural seed texts and curated by linguists.
+
+## D7: ABCD (acquired in P5-T2)
+
+- **Source:** https://github.com/asappresearch/abcd, revision
+  `6b8700ce67c6b37b062dd7a60abc76d7ef832a97`, file `data/abcd_v1.1.json.gz`.
+- **Licence:** MIT ("Copyright (c) 2021 ASAPP Research"): the repository's LICENSE file and
+  GitHub's licence detection. The README states the repository "contains the code and data".
+  Checked 2026-12-05.
+- **What it allows:** use, copy, modify, publish, distribute and sell, including commercially.
+- **Obligation:** the copyright notice and permission notice must be included in all copies or
+  substantial portions. We do not redistribute the data; reports and model cards that quote it
+  carry the notice.
+- **Attribution we give:** "Action-Based Conversations Dataset (ABCD), Copyright (c) 2021 ASAPP
+  Research, MIT licence", with Chen et al., NAACL 2021.
+- **Nature:** human-to-human role-play by crowd workers for a fictional store; customer details
+  are fictional.
 
 ## D2: Customer Support on Twitter (not used)
 

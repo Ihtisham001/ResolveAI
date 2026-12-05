@@ -1,0 +1,675 @@
+{
+  "cross_dataset": {
+    "d1_train_vs_d7_test_tickets": {
+      "median": 0.294,
+      "share_at_least_0.8": 0.002,
+      "share_at_least_0.9": 0.0,
+      "share_at_least_0.95": 0.0,
+      "test_rows": 1003
+    }
+  },
+  "d1": {
+    "duplicates_by_intent": {
+      "conflicting_rows": 0,
+      "conflicting_texts": 0,
+      "distinct_normalised_texts": 24274,
+      "exact_duplicate_rows": 2237,
+      "normalised_duplicate_rows": 2598,
+      "rows": 26872
+    },
+    "duplicates_by_mapped_category": {
+      "conflicting_rows": 0,
+      "conflicting_texts": 0,
+      "distinct_normalised_texts": 24274,
+      "exact_duplicate_rows": 2237,
+      "normalised_duplicate_rows": 2598,
+      "rows": 26872
+    },
+    "flags": {
+      "B": 26872,
+      "C": 2646,
+      "E": 1882,
+      "I": 7839,
+      "K": 2227,
+      "L": 24115,
+      "M": 4920,
+      "N": 463,
+      "P": 1329,
+      "Q": 8968,
+      "S": 417,
+      "V": 77,
+      "W": 1288,
+      "Z": 5286
+    },
+    "intents": {
+      "cancel_order": 998,
+      "change_order": 997,
+      "change_shipping_address": 973,
+      "check_cancellation_fee": 950,
+      "check_invoice": 1000,
+      "check_payment_methods": 999,
+      "check_refund_policy": 997,
+      "complaint": 1000,
+      "contact_customer_service": 1000,
+      "contact_human_agent": 999,
+      "create_account": 997,
+      "delete_account": 995,
+      "delivery_options": 995,
+      "delivery_period": 999,
+      "edit_account": 1000,
+      "get_invoice": 999,
+      "get_refund": 997,
+      "newsletter_subscription": 999,
+      "payment_issue": 999,
+      "place_order": 998,
+      "recover_password": 995,
+      "registration_problems": 999,
+      "review": 997,
+      "set_up_shipping_address": 997,
+      "switch_account": 1000,
+      "track_order": 995,
+      "track_refund": 998
+    },
+    "leakage": {
+      "grouped_by_template_1_of_7_folds": {
+        "median": 0.906,
+        "share_at_least_0.8": 0.836,
+        "share_at_least_0.9": 0.532,
+        "share_at_least_0.95": 0.263,
+        "test_rows": 3839
+      },
+      "random_stratified_15pct": {
+        "median": 0.916,
+        "share_at_least_0.8": 0.859,
+        "share_at_least_0.9": 0.566,
+        "share_at_least_0.95": 0.348,
+        "test_rows": 4031
+      },
+      "template_groups": 23990
+    },
+    "lengths_by_mapped_category": {
+      "_all": {
+        "chars": {
+          "max": 92,
+          "mean": 46.9,
+          "median": 48,
+          "min": 6,
+          "n": 26872,
+          "p25": 40,
+          "p75": 55,
+          "p95": 61
+        },
+        "words": {
+          "max": 17,
+          "mean": 8.7,
+          "median": 9,
+          "min": 1,
+          "n": 26872,
+          "p25": 7,
+          "p75": 11,
+          "p95": 13
+        }
+      },
+      "account_access": {
+        "chars": {
+          "max": 73,
+          "mean": 45.4,
+          "median": 45,
+          "min": 8,
+          "n": 5986,
+          "p25": 37,
+          "p75": 54,
+          "p95": 66
+        },
+        "words": {
+          "max": 16,
+          "mean": 8.3,
+          "median": 8,
+          "min": 1,
+          "n": 5986,
+          "p25": 6,
+          "p75": 11,
+          "p95": 13
+        }
+      },
+      "delivery_issues": {
+        "chars": {
+          "max": 71,
+          "mean": 47.9,
+          "median": 49,
+          "min": 11,
+          "n": 4959,
+          "p25": 42,
+          "p75": 55,
+          "p95": 60
+        },
+        "words": {
+          "max": 16,
+          "mean": 8.9,
+          "median": 9,
+          "min": 2,
+          "n": 4959,
+          "p25": 7,
+          "p75": 11,
+          "p95": 13
+        }
+      },
+      "general_enquiries": {
+        "chars": {
+          "max": 60,
+          "mean": 45.4,
+          "median": 47,
+          "min": 6,
+          "n": 2996,
+          "p25": 38,
+          "p75": 54,
+          "p95": 59
+        },
+        "words": {
+          "max": 15,
+          "mean": 9.1,
+          "median": 9,
+          "min": 1,
+          "n": 2996,
+          "p25": 7,
+          "p75": 11,
+          "p95": 13
+        }
+      },
+      "open": {
+        "chars": {
+          "max": 68,
+          "mean": 46.3,
+          "median": 48,
+          "min": 8,
+          "n": 3993,
+          "p25": 39,
+          "p75": 54,
+          "p95": 61
+        },
+        "words": {
+          "max": 16,
+          "mean": 8.2,
+          "median": 8,
+          "min": 1,
+          "n": 3993,
+          "p25": 7,
+          "p75": 10,
+          "p95": 12
+        }
+      },
+      "payment_issues": {
+        "chars": {
+          "max": 67,
+          "mean": 46.6,
+          "median": 48,
+          "min": 11,
+          "n": 3997,
+          "p25": 40,
+          "p75": 55,
+          "p95": 60
+        },
+        "words": {
+          "max": 15,
+          "mean": 8.9,
+          "median": 9,
+          "min": 2,
+          "n": 3997,
+          "p25": 7,
+          "p75": 11,
+          "p95": 13
+        }
+      },
+      "refund_requests": {
+        "chars": {
+          "max": 92,
+          "mean": 49.1,
+          "median": 49,
+          "min": 10,
+          "n": 3942,
+          "p25": 41,
+          "p75": 56,
+          "p95": 69
+        },
+        "words": {
+          "max": 17,
+          "mean": 9.3,
+          "median": 9,
+          "min": 2,
+          "n": 3942,
+          "p25": 7,
+          "p75": 11,
+          "p95": 13
+        }
+      },
+      "subscription_issues": {
+        "chars": {
+          "max": 60,
+          "mean": 50.0,
+          "median": 51,
+          "min": 18,
+          "n": 999,
+          "p25": 45,
+          "p75": 57,
+          "p95": 60
+        },
+        "words": {
+          "max": 15,
+          "mean": 8.4,
+          "median": 8,
+          "min": 3,
+          "n": 999,
+          "p25": 7,
+          "p75": 9,
+          "p95": 12
+        }
+      }
+    },
+    "mapped_categories": {
+      "account_access": 5986,
+      "delivery_issues": 4959,
+      "general_enquiries": 2996,
+      "open": 3993,
+      "payment_issues": 3997,
+      "refund_requests": 3942,
+      "subscription_issues": 999
+    },
+    "open_intent_affinity": {
+      "cancel_order": [
+        [
+          "delivery_issues",
+          0.248
+        ],
+        [
+          "account_access",
+          0.19
+        ]
+      ],
+      "change_order": [
+        [
+          "delivery_issues",
+          0.348
+        ],
+        [
+          "account_access",
+          0.221
+        ]
+      ],
+      "complaint": [
+        [
+          "general_enquiries",
+          0.229
+        ],
+        [
+          "payment_issues",
+          0.162
+        ]
+      ],
+      "place_order": [
+        [
+          "general_enquiries",
+          0.3
+        ],
+        [
+          "payment_issues",
+          0.275
+        ]
+      ]
+    },
+    "placeholders_by_intent": {
+      "distinct_placeholders": 9,
+      "label_revealing": {
+        "{{Delivery City}}": {
+          "label": "delivery_options",
+          "rows": 234,
+          "share": 1.0
+        },
+        "{{Delivery Country}}": {
+          "label": "delivery_options",
+          "rows": 177,
+          "share": 1.0
+        }
+      },
+      "share_with_placeholder": {
+        "cancel_order": 0.975,
+        "change_order": 0.968,
+        "change_shipping_address": 0.0,
+        "check_cancellation_fee": 0.0,
+        "check_invoice": 0.441,
+        "check_payment_methods": 0.0,
+        "check_refund_policy": 0.0,
+        "complaint": 0.0,
+        "contact_customer_service": 0.0,
+        "contact_human_agent": 0.0,
+        "create_account": 0.485,
+        "delete_account": 0.492,
+        "delivery_options": 0.413,
+        "delivery_period": 0.0,
+        "edit_account": 0.373,
+        "get_invoice": 0.454,
+        "get_refund": 0.197,
+        "newsletter_subscription": 0.0,
+        "payment_issue": 0.0,
+        "place_order": 0.0,
+        "recover_password": 0.0,
+        "registration_problems": 0.0,
+        "review": 0.0,
+        "set_up_shipping_address": 0.0,
+        "switch_account": 0.486,
+        "track_order": 0.974,
+        "track_refund": 0.429
+      }
+    },
+    "rows": 26872,
+    "source_categories": {
+      "ACCOUNT": 5986,
+      "CANCEL": 950,
+      "CONTACT": 1999,
+      "DELIVERY": 1994,
+      "FEEDBACK": 1997,
+      "INVOICE": 1999,
+      "ORDER": 3988,
+      "PAYMENT": 1998,
+      "REFUND": 2992,
+      "SHIPPING": 1970,
+      "SUBSCRIPTION": 999
+    }
+  },
+  "d7": {
+    "conversations": {
+      "dev": 1004,
+      "test": 1004,
+      "train": 8034
+    },
+    "gold_pool_test_plus_dev": {
+      "account_access": 222,
+      "delivery_issues": 277,
+      "general_enquiries": 488,
+      "open": 266,
+      "payment_issues": 146,
+      "product_complaints": 105,
+      "refund_requests": 102,
+      "subscription_issues": 192,
+      "technical_problems": 207
+    },
+    "leakage": {
+      "official_train_vs_test": {
+        "median": 0.584,
+        "share_at_least_0.8": 0.106,
+        "share_at_least_0.9": 0.037,
+        "share_at_least_0.95": 0.017,
+        "test_rows": 1003
+      }
+    },
+    "mapped_categories": {
+      "dev": {
+        "account_access": 112,
+        "delivery_issues": 140,
+        "general_enquiries": 236,
+        "open": 131,
+        "payment_issues": 81,
+        "product_complaints": 48,
+        "refund_requests": 54,
+        "subscription_issues": 98,
+        "technical_problems": 104
+      },
+      "test": {
+        "account_access": 112,
+        "delivery_issues": 138,
+        "general_enquiries": 252,
+        "open": 135,
+        "payment_issues": 65,
+        "product_complaints": 57,
+        "refund_requests": 48,
+        "subscription_issues": 94,
+        "technical_problems": 103
+      },
+      "train": {
+        "account_access": 923,
+        "delivery_issues": 1066,
+        "general_enquiries": 1918,
+        "open": 1052,
+        "payment_issues": 675,
+        "product_complaints": 433,
+        "refund_requests": 430,
+        "subscription_issues": 718,
+        "technical_problems": 819
+      }
+    },
+    "tickets": {
+      "duplicates": {
+        "conflicting_rows": 44,
+        "conflicting_texts": 2,
+        "distinct_normalised_texts": 9940,
+        "exact_duplicate_rows": 89,
+        "normalised_duplicate_rows": 102,
+        "rows": 10042
+      },
+      "empty": 42,
+      "lengths_by_mapped_category": {
+        "_all": {
+          "chars": {
+            "max": 426,
+            "mean": 109.8,
+            "median": 102,
+            "min": 0,
+            "n": 10042,
+            "p25": 74,
+            "p75": 137,
+            "p95": 204
+          },
+          "words": {
+            "max": 83,
+            "mean": 22.0,
+            "median": 21,
+            "min": 0,
+            "n": 10042,
+            "p25": 15,
+            "p75": 27,
+            "p95": 41
+          }
+        },
+        "account_access": {
+          "chars": {
+            "max": 400,
+            "mean": 103.5,
+            "median": 98,
+            "min": 0,
+            "n": 1147,
+            "p25": 71,
+            "p75": 129,
+            "p95": 183
+          },
+          "words": {
+            "max": 82,
+            "mean": 20.8,
+            "median": 20,
+            "min": 0,
+            "n": 1147,
+            "p25": 14,
+            "p75": 26,
+            "p95": 37
+          }
+        },
+        "delivery_issues": {
+          "chars": {
+            "max": 426,
+            "mean": 115.5,
+            "median": 107,
+            "min": 0,
+            "n": 1344,
+            "p25": 80,
+            "p75": 142,
+            "p95": 213
+          },
+          "words": {
+            "max": 78,
+            "mean": 22.8,
+            "median": 21,
+            "min": 0,
+            "n": 1344,
+            "p25": 16,
+            "p75": 28,
+            "p95": 42
+          }
+        },
+        "general_enquiries": {
+          "chars": {
+            "max": 405,
+            "mean": 106.5,
+            "median": 99,
+            "min": 0,
+            "n": 2406,
+            "p25": 71,
+            "p75": 134,
+            "p95": 199
+          },
+          "words": {
+            "max": 83,
+            "mean": 21.4,
+            "median": 20,
+            "min": 0,
+            "n": 2406,
+            "p25": 14,
+            "p75": 27,
+            "p95": 40
+          }
+        },
+        "open": {
+          "chars": {
+            "max": 347,
+            "mean": 125.8,
+            "median": 119,
+            "min": 0,
+            "n": 1318,
+            "p25": 89,
+            "p75": 155,
+            "p95": 225
+          },
+          "words": {
+            "max": 70,
+            "mean": 25.1,
+            "median": 24,
+            "min": 0,
+            "n": 1318,
+            "p25": 18,
+            "p75": 31,
+            "p95": 45
+          }
+        },
+        "payment_issues": {
+          "chars": {
+            "max": 328,
+            "mean": 107.6,
+            "median": 99,
+            "min": 0,
+            "n": 821,
+            "p25": 74,
+            "p75": 132,
+            "p95": 198
+          },
+          "words": {
+            "max": 72,
+            "mean": 22.1,
+            "median": 20,
+            "min": 0,
+            "n": 821,
+            "p25": 15,
+            "p75": 27,
+            "p95": 42
+          }
+        },
+        "product_complaints": {
+          "chars": {
+            "max": 367,
+            "mean": 94.5,
+            "median": 82,
+            "min": 0,
+            "n": 538,
+            "p25": 63,
+            "p75": 117,
+            "p95": 180
+          },
+          "words": {
+            "max": 72,
+            "mean": 20.0,
+            "median": 17,
+            "min": 0,
+            "n": 538,
+            "p25": 13,
+            "p75": 24,
+            "p95": 38
+          }
+        },
+        "refund_requests": {
+          "chars": {
+            "max": 333,
+            "mean": 98.8,
+            "median": 91,
+            "min": 0,
+            "n": 532,
+            "p25": 62,
+            "p75": 127,
+            "p95": 187
+          },
+          "words": {
+            "max": 66,
+            "mean": 20.9,
+            "median": 20,
+            "min": 0,
+            "n": 532,
+            "p25": 13,
+            "p75": 27,
+            "p95": 39
+          }
+        },
+        "subscription_issues": {
+          "chars": {
+            "max": 348,
+            "mean": 117.1,
+            "median": 108,
+            "min": 0,
+            "n": 910,
+            "p25": 80,
+            "p75": 148,
+            "p95": 218
+          },
+          "words": {
+            "max": 71,
+            "mean": 22.7,
+            "median": 21,
+            "min": 0,
+            "n": 910,
+            "p25": 15,
+            "p75": 29,
+            "p95": 42
+          }
+        },
+        "technical_problems": {
+          "chars": {
+            "max": 343,
+            "mean": 105.3,
+            "median": 99,
+            "min": 0,
+            "n": 1026,
+            "p25": 73,
+            "p75": 131,
+            "p95": 189
+          },
+          "words": {
+            "max": 64,
+            "mean": 21.0,
+            "median": 20,
+            "min": 0,
+            "n": 1026,
+            "p25": 14,
+            "p75": 26,
+            "p95": 38
+          }
+        }
+      },
+      "without_content": 0
+    }
+  },
+  "seed": 42
+}

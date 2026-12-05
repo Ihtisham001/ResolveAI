@@ -69,22 +69,21 @@ allowed **only** with human verification, and this is disclosed.
 - PII scrubbing: replace `@handles`, emails, phone numbers, URLs and order-number patterns with tokens (`<USER>`, `<EMAIL>`, …).
 - Stratified splits with fixed seed; deduplicate near-identical texts *across* splits (templated data leaks otherwise).
 
-### 2.4 P5-T1 outcome: revised dataset scope (approved 2026-12-05)
+### 2.4 Revised dataset scope (P5-T1 and P5-T2, approved 2026-12-05)
 
-The licence decisions change *where data comes from*, not the evaluation design in §1 and §2.2:
+Licence decisions (P5-T1) changed *where data comes from*, not the evaluation design in §1 and
+§2.2. P5-T2 added **D7 ABCD** (MIT, 10,042 human-to-human customer-service conversations for a
+fictional clothing store; [data card](../ml/data/cards/D7_abcd.md)).
 
-| §2.2 purpose | Status after P5-T1 |
+| §2.2 purpose | Now |
 |---|---|
-| Classifier training | **D1 only** (26,872 rows, [data card](../ml/data/cards/D1_bitext.md)), mapped provisionally in [LABEL_MAPPING.md](../ml/data/LABEL_MAPPING.md). D1 has nothing for *Technical Problems* and *Product Complaints*; the labelled D2 subset that was to fill them is not available. **Source for these two classes: open.** |
-| Classifier evaluation | (a) D1 held-out split, still reported as optimistic. (b) **Gold set: role unchanged**: about 600 realistic tickets hand-labelled into all 8 categories, never trained or tuned on, the headline metric. **Its text source is open** (it was to be D2 tweets). |
-| Sentiment | D4 is excluded, so the trained TF-IDF baseline on D4 and the D4 test evaluation are dropped unless a licensed labelled sentiment set is found (P5-T6). The pretrained model (CC BY 4.0 tag) can still be evaluated on the gold set once it is labelled for sentiment. |
-| Duplicate-detection pairs, demo data | Were to draw on D2; to be revisited in Phase 6 and P8-T0. |
+| Classifier training | **D1** (26,872 rows) **+ D7 train split** (8,034 conversations), mapped in [LABEL_MAPPING.md](../ml/data/LABEL_MAPPING.md). D7 supplies *Technical Problems* and *Product Complaints*, which D1 lacks. |
+| Classifier evaluation | (a) D1 held-out split, reported as optimistic (EDA: 53–57% of test texts have a near-duplicate in training). (b) **Gold set: role unchanged**: about 600 tickets hand-labelled into all 8 categories, never trained or tuned on, the headline metric. **Source: D7 test and dev splits**, which are **human-written role-play, not real customer tickets**, and every report says so ([GOLD_SET.md](../ml/data/GOLD_SET.md)). Gold-set scores are reported for two models, D1 only and D1 + D7 train, so the effect of sharing a source is visible. |
+| Sentiment | D4 is excluded, so the D4-trained baseline and D4 test evaluation are dropped unless a licensed labelled sentiment set is found (P5-T6). Gold-set sentiment labels may be added in P5-T3. |
+| Duplicate-detection pairs, demo data | Were to draw on D2; to be revisited in Phase 6 and P8-T0 (D7 is a candidate). |
 
-**Open decision before P5-T3 (gold-set text source)**, options recorded, none chosen:
-written permission to use D2; D3 CFPB complaint narratives (real text, financial domain; narrative
-availability and redaction still to verify); D5 (CC0, likely synthetic, so not "realistic" unless
-EDA shows otherwise); or tickets written for the fictional demo store and disclosed as authored.
-Whatever is chosen, its licence is verified and recorded in LICENSES.md first.
+EDA findings that shape preprocessing (P5-T4) are in the [EDA report](../ml/reports/eda/EDA_REPORT.md)
+and summarised at the end of LABEL_MAPPING.md.
 
 ## 3. Component designs
 

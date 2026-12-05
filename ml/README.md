@@ -4,8 +4,9 @@
 evaluation and reports. Nothing in this folder is imported by the running application.
 Online inference code lives in `backend/ml_runtime/` and only loads versioned artifacts produced here.
 
-> **Status:** P5-T1 done: dataset licences verified and D1 acquired reproducibly (see
-> [data/README.md](data/README.md)). EDA, labelling and training follow (P5-T2 onwards).
+> **Status:** P5-T1 and P5-T2 done: dataset licences verified, D1 and D7 acquired reproducibly
+> ([data/README.md](data/README.md)), and the [EDA report](reports/eda/EDA_REPORT.md) generated.
+> Labelling and training follow (P5-T3 onwards).
 
 Run from `ml/` with [uv](https://docs.astral.sh/uv/): `uv sync`, then `uv run ruff check .` and
 `uv run pytest` (offline; CI runs both). Dataset commands are in [data/README.md](data/README.md).
@@ -16,7 +17,7 @@ Planned layout (see [AI_ML_STRATEGY.md](../docs/AI_ML_STRATEGY.md)):
 ml/
   data/          # NOT committed (git-ignored) except data/README.md: download scripts fetch raw data
   notebooks/     # EDA (outputs cleared before commit)
-  src/           # resolveai_ml: data acquisition (P5-T1), later preprocessing, training, evaluation
+  src/           # resolveai_ml: data acquisition (P5-T1), EDA (P5-T2), later preprocessing and training
   reports/       # generated metrics, confusion matrices, model cards (committed)
   artifacts/     # trained models (git-ignored; published as GitHub Release assets)
 ```

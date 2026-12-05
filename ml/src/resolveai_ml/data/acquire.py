@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from .sources import MANIFEST_PATH, RAW_DIR, SOURCES, Source, SourceFile
-from .verify import csv_stats
+from .verify import measure
 
 CHUNK = 1024 * 1024
 TIMEOUT_SECONDS = 60
@@ -120,10 +120,7 @@ def acquire(
             {**record, "name": file.name, "url": file.url, "bytes": size, "sha256": digest}
         )
 
-    stats = {
-        f["name"]: csv_stats(raw_dir / source.id / f["name"], source.expected_columns)
-        for f in files
-    }
+    stats = {f["name"]: measure(raw_dir / source.id / f["name"], source) for f in files}
     new_entry = {
         "title": source.title,
         "homepage": source.homepage,
@@ -153,8 +150,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {error}", file=sys.stderr)
             return 1
         for file in entry["files"]:
-            rows = entry["stats"][file["name"]]["rows"]
-            print(f"{dataset} {file['name']}: {file['bytes']} bytes, {rows} rows, verified")
+            stats = entry["stats"][file["name"]]
+            rows = stats.get("rows", stats.get("conversations"))
+            print(f"{dataset} {file['name']}: {file['bytes']} bytes, {rows} records, verified")
             print(f"  sha256 {file['sha256']}")
     return 0
 

@@ -59,6 +59,7 @@ blob-report/
 !/ml/data/manifest.json
 !/ml/data/LICENSES.md
 !/ml/data/LABEL_MAPPING.md
+!/ml/data/GOLD_SET.md
 !/ml/data/cards/
 /ml/artifacts/
 /ml/reports/tmp/

@@ -9,6 +9,7 @@ Expected checksums are not kept here: they live in ml/data/manifest.json, writte
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 ML_ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = ML_ROOT / "data"
@@ -32,12 +33,16 @@ class Source:
     licence: str  # SPDX identifier
     licence_url: str
     files: tuple[SourceFile, ...]
-    expected_columns: tuple[str, ...]
+    # How the files are measured: a CSV with these exact columns, or ABCD's gzipped JSON.
+    format: Literal["csv", "abcd-json-gz"] = "csv"
+    expected_columns: tuple[str, ...] = ()
 
 
 _BITEXT_REPO = "bitext/Bitext-customer-support-llm-chatbot-training-dataset"
 _BITEXT_REVISION = "430d1a89bd93bd1fa23c16f29dd53e73f0087443"
 _BITEXT_FILE = "Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv"
+
+_ABCD_REVISION = "6b8700ce67c6b37b062dd7a60abc76d7ef832a97"
 
 SOURCES: dict[str, Source] = {
     "D1": Source(
@@ -58,5 +63,24 @@ SOURCES: dict[str, Source] = {
             ),
         ),
         expected_columns=("flags", "instruction", "category", "intent", "response"),
+    ),
+    "D7": Source(
+        id="D7",
+        title="Action-Based Conversations Dataset (ABCD) v1.1",
+        homepage="https://github.com/asappresearch/abcd",
+        revision=_ABCD_REVISION,
+        licence="MIT",
+        licence_url=f"https://github.com/asappresearch/abcd/blob/{_ABCD_REVISION}/LICENSE",
+        files=(
+            SourceFile(
+                name="abcd_v1.1.json.gz",
+                url=(
+                    "https://raw.githubusercontent.com/asappresearch/abcd/"
+                    f"{_ABCD_REVISION}/data/abcd_v1.1.json.gz"
+                ),
+                max_bytes=100 * 1024 * 1024,
+            ),
+        ),
+        format="abcd-json-gz",
     ),
 }

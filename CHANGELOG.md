@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- EDA and gold-set source (P5-T2). D7 ABCD (Action-Based Conversations Dataset, MIT, pinned to
+  `6b8700c`, 10,042 conversations: train 8,034, dev 1,004, test 1,004) acquired as the gold-set
+  source (test and dev splits; human-written role-play, not real tickets) and for the two
+  categories D1 lacks (train split). `uv run python -m resolveai_ml.eda` generates
+  `ml/reports/eda/` (Markdown report, stats.json, three figures; byte-identical on re-run):
+  class balance, text lengths, duplicates and conflicting labels, label-revealing placeholders,
+  near-duplicate leakage (D1 random split: 57% of test texts have a training text with
+  similarity ≥ 0.9; D7 official split: 3.7%), and evidence for the open D1 intents. Label maps
+  in `resolveai_ml.labels` (tested to cover every label in the files), LABEL_MAPPING.md with D7
+  and preprocessing rules, GOLD_SET.md (75 per category from D7 test + dev, seed 42), D7 data
+  card and licence record. New ML dependencies: scikit-learn, matplotlib.
 - Dataset acquisition, licence record and data card (P5-T1). Licences of the six candidate
   datasets verified against their sources and recorded in `ml/data/LICENSES.md`. Only D1 (Bitext
   customer support, CDLA-Sharing-1.0) is acquired. D2 (CC BY-NC-SA 4.0) and D4 (licence

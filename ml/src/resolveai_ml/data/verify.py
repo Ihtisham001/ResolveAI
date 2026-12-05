@@ -3,11 +3,12 @@
 Usage (from ml/):
     uv run python -m resolveai_ml.data.verify      # re-hash every acquired file, re-measure it
 
-Every figure in the data cards comes from ``csv_stats`` (recorded in ml/data/manifest.json),
+Every figure in the data cards comes from ``measure`` (recorded in ml/data/manifest.json),
 never from the upstream dataset card.
 """
 
 import csv
+import gzip
 import hashlib
 import json
 import sys
@@ -16,7 +17,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .sources import MANIFEST_PATH, RAW_DIR, SOURCES
+from .sources import MANIFEST_PATH, RAW_DIR, SOURCES, Source
 
 # Columns whose distinct values are counted (labels); other columns only get empty counts.
 LABEL_COLUMNS = ("category", "intent")
@@ -80,6 +81,49 @@ def csv_stats(path: Path, expected_columns: tuple[str, ...]) -> dict[str, Any]:
     return stats
 
 
+ABCD_SPLITS = ("train", "dev", "test")
+
+
+def abcd_stats(path: Path) -> dict[str, Any]:
+    """Conversations per split, flow and subflow, and turn counts of ABCD's gzipped JSON."""
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise VerificationError(f"{path.name} is not gzipped UTF-8 JSON: {error}") from None
+    if not isinstance(data, dict) or sorted(data) != sorted(ABCD_SPLITS):
+        raise VerificationError(f"{path.name}: expected the splits {list(ABCD_SPLITS)}")
+
+    ids: Counter[str] = Counter()
+    splits: dict[str, Any] = {}
+    for split in ABCD_SPLITS:
+        flows: Counter[str] = Counter()
+        subflows: Counter[str] = Counter()
+        customer_turns = 0
+        for convo in data[split]:
+            ids[str(convo["convo_id"])] += 1
+            flows[convo["scenario"]["flow"]] += 1
+            subflows[f"{convo['scenario']['flow']}/{convo['scenario']['subflow']}"] += 1
+            customer_turns += sum(1 for speaker, _ in convo["original"] if speaker == "customer")
+        splits[split] = {
+            "conversations": len(data[split]),
+            "customer_turns": customer_turns,
+            "flows": dict(sorted(flows.items())),
+            "subflows": dict(sorted(subflows.items())),
+        }
+    return {
+        "splits": splits,
+        "conversations": sum(s["conversations"] for s in splits.values()),
+        "duplicate_convo_ids": sum(count - 1 for count in ids.values() if count > 1),
+    }
+
+
+def measure(path: Path, source: Source) -> dict[str, Any]:
+    if source.format == "abcd-json-gz":
+        return abcd_stats(path)
+    return csv_stats(path, source.expected_columns)
+
+
 def verify_all(manifest_path: Path = MANIFEST_PATH, raw_dir: Path = RAW_DIR) -> list[str]:
     """Re-check every recorded file; return problems (empty when all is well)."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -100,7 +144,7 @@ def verify_all(manifest_path: Path = MANIFEST_PATH, raw_dir: Path = RAW_DIR) -> 
             if digest != file["sha256"]:
                 problems.append(f"{dataset_id}/{file['name']}: sha256 mismatch")
                 continue
-            if csv_stats(path, source.expected_columns) != entry["stats"][file["name"]]:
+            if measure(path, source) != entry["stats"][file["name"]]:
                 problems.append(f"{dataset_id}/{file['name']}: measured stats differ")
     return problems
 
