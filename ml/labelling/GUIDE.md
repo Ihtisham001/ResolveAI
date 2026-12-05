@@ -103,8 +103,8 @@ From ABCD's **train** split, which is never in the gold set (identity details re
 | ← → | previous / next ticket |
 | G | show or hide this guide |
 
-The page moves to the next ticket once both labels are set and saves after every key. Use
-**Export** at the end of every sitting.
+The page moves to the next ticket once both labels are set and saves after every key: started
+with `gold label`, it saves to disk and the top line says when. **?** shows the instructions.
 
 ## Recorded ambiguities
 

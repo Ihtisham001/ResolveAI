@@ -1,10 +1,12 @@
-// ResolveAI gold-set labelling page (P5-T3). Runs from disk with no network access.
+// ResolveAI gold-set labelling page (P5-T3). Local only: started by `gold label`, it saves to a
+// file on this computer through 127.0.0.1; opened as a file, it saves only inside the browser.
 // It shows only the ticket text: never the stratum, flow, split or conversation id.
 "use strict";
 
 (function () {
   const params = new URLSearchParams(window.location.search);
   const PASS = params.get("pass") === "2" ? 2 : 1;
+  const SERVED = window.location.protocol === "http:";
   const CATEGORY_NAMES = {
     payment_issues: "Payment Issues",
     delivery_issues: "Delivery Issues",
@@ -22,6 +24,12 @@
   function setStatus(message, isError) {
     $("status").textContent = message;
     $("status").classList.toggle("error", Boolean(isError));
+  }
+
+  function setSaved(message, isError) {
+    $("saved").textContent = message;
+    $("saved").classList.toggle("error", Boolean(isError));
+    $("saved").classList.toggle("ok", !isError);
   }
 
   function start(batch) {
@@ -43,13 +51,79 @@
       const saved = JSON.parse(window.localStorage.getItem(storageKey) || "null");
       if (saved && typeof saved.labels === "object") state = saved;
     } catch (error) {
-      setStatus("Saved progress could not be read; restore from your last export.", true);
+      setStatus("Saved browser progress could not be read; load a backup copy.", true);
     }
 
-    const save = () => window.localStorage.setItem(storageKey, JSON.stringify(state));
     const current = () => items[state.index];
     const isComplete = (label) => Boolean(label && label.category && label.sentiment);
     const labelledCount = () => items.filter((item) => isComplete(state.labels[item.key])).length;
+
+    function payload() {
+      const done = labelledCount();
+      return {
+        batch_id: batch.batch_id,
+        pass: PASS,
+        exported_at: new Date().toISOString(),
+        complete: done === items.length,
+        items: items
+          .filter((item) => state.labels[item.key])
+          .map((item) => ({ key: item.key, ...state.labels[item.key] })),
+      };
+    }
+
+    // Adds labels from a backup or from disk; a label replaces this page's only if it is newer.
+    function merge(entries) {
+      let added = 0;
+      for (const entry of entries) {
+        if (!entry || !keys.has(entry.key)) continue;
+        const mine = state.labels[entry.key];
+        if (!mine || String(entry.labelled_at) > String(mine.labelled_at)) {
+          state.labels[entry.key] = {
+            category: entry.category, sentiment: entry.sentiment,
+            note: entry.note || "", labelled_at: entry.labelled_at,
+          };
+          added++;
+        }
+      }
+      return added;
+    }
+
+    // --- saving: browser storage at once, the file on disk shortly after -------------------
+    let diskTimer = null;
+    function sendToDisk(keepalive) {
+      window.clearTimeout(diskTimer);
+      diskTimer = null;
+      return fetch("progress?pass=" + PASS, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload()),
+        keepalive: Boolean(keepalive),
+      })
+        .then((response) => {
+          if (!response.ok) throw new Error("status " + response.status);
+          return response.json();
+        })
+        .then((result) => {
+          const time = new Date().toLocaleTimeString();
+          setSaved("✓ Saved to disk at " + time + " (" + labelledCount() + " of " +
+            items.length + " labelled).");
+          return result;
+        })
+        .catch(() => {
+          setSaved("✗ Not saved to disk: is the terminal window still running " +
+            "`gold label`? Your labels are still kept in this browser; start the command " +
+            "again and reload this page, and nothing is lost.", true);
+        });
+    }
+    function save() {
+      window.localStorage.setItem(storageKey, JSON.stringify(state));
+      if (!SERVED) {
+        setSaved("Saved in this browser only (" + labelledCount() + " of " + items.length +
+          " labelled).", true);
+        return;
+      }
+      if (diskTimer === null) diskTimer = window.setTimeout(() => sendToDisk(false), 300);
+    }
 
     function button(container, value, key, text, onClick) {
       const element = document.createElement("button");
@@ -75,7 +149,8 @@
       const label = state.labels[item.key] || {};
       const done = labelledCount();
       $("pass-name").textContent = "· pass " + PASS;
-      $("position").textContent = "Ticket " + (state.index + 1) + " of " + items.length;
+      $("position").textContent = "Ticket " + (state.index + 1) + " of " + items.length +
+        (isComplete(label) ? " · labelled" : "");
       $("ticket-text").textContent = item.text;
       $("progress").max = items.length;
       $("progress").value = done;
@@ -96,6 +171,12 @@
       render();
     }
 
+    function finished() {
+      setStatus("All " + items.length + " tickets are labelled. " + (SERVED
+        ? "They are saved to disk: close this tab and press Ctrl+C in the terminal."
+        : "Download a backup copy now."));
+    }
+
     function setLabel(field, value) {
       const item = current();
       const label = state.labels[item.key] || {};
@@ -103,6 +184,7 @@
       state.labels[item.key] = { ...label, [field]: value, labelled_at: new Date().toISOString() };
       save();
       render();
+      if (labelledCount() === items.length) return finished();
       if (!wasComplete && isComplete(state.labels[item.key]) && state.index < items.length - 1) {
         window.setTimeout(() => move(state.index + 1), 150);
       }
@@ -113,29 +195,24 @@
         const index = (state.index + step) % items.length;
         if (!isComplete(state.labels[items[index].key])) return move(index);
       }
-      setStatus("Every ticket is labelled. Export, then import the file (see GUIDE.md).");
+      finished();
     }
 
     function exportLabels() {
-      const labelled = items.filter((item) => state.labels[item.key]);
+      const data = payload();
       const done = labelledCount();
-      const payload = {
-        batch_id: batch.batch_id,
-        pass: PASS,
-        exported_at: new Date().toISOString(),
-        complete: done === items.length,
-        items: labelled.map((item) => ({ key: item.key, ...state.labels[item.key] })),
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = "gold-pass" + PASS + "-" + payload.exported_at.slice(0, 10) + "-" + done +
+      link.download = "gold-pass" + PASS + "-" + data.exported_at.slice(0, 10) + "-" + done +
         "of" + items.length + ".json";
       document.body.append(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      setStatus("Exported " + done + " of " + items.length + " as " + link.download + ".");
+      setStatus("Backup of " + done + " labels sent to the browser as " + link.download +
+        ". Check it appears in your Downloads folder; if the browser marks it as blocked, " +
+        "choose Keep.");
     }
 
     function restore(file) {
@@ -145,26 +222,15 @@
         try {
           data = JSON.parse(String(reader.result));
         } catch (error) {
-          return setStatus("That file is not a JSON export.", true);
+          return setStatus("That file is not a backup copy.", true);
         }
         if (!data || data.batch_id !== batch.batch_id || !Array.isArray(data.items)) {
-          return setStatus("That export belongs to a different batch or pass; nothing restored.", true);
+          return setStatus("That backup belongs to a different batch or pass; nothing loaded.", true);
         }
-        let restored = 0;
-        for (const entry of data.items) {
-          if (!entry || !keys.has(entry.key)) continue;
-          const mine = state.labels[entry.key];
-          if (!mine || String(entry.labelled_at) > String(mine.labelled_at)) {
-            state.labels[entry.key] = {
-              category: entry.category, sentiment: entry.sentiment,
-              note: entry.note || "", labelled_at: entry.labelled_at,
-            };
-            restored++;
-          }
-        }
+        const added = merge(data.items);
         save();
         render();
-        setStatus("Restored " + restored + " labels (newer labels on this page were kept).");
+        setStatus("Loaded " + added + " labels from the backup (newer labels on this page were kept).");
       };
       reader.readAsText(file);
     }
@@ -183,6 +249,9 @@
       if (event.target.files[0]) restore(event.target.files[0]);
       event.target.value = "";
     });
+    window.addEventListener("pagehide", () => {
+      if (SERVED && diskTimer !== null) sendToDisk(true);
+    });
 
     document.addEventListener("keydown", (event) => {
       if (event.target === $("note")) {
@@ -195,17 +264,33 @@
       else if (key in SENTIMENT_KEYS) setLabel("sentiment", SENTIMENT_KEYS[key]);
       else if (key === "n") $("note").focus();
       else if (key === "g") $("guide").hidden = !$("guide").hidden;
+      else if (key === "?") $("help").open = !$("help").open;
       else if (event.key === "ArrowLeft") move(state.index - 1);
       else if (event.key === "ArrowRight") move(state.index + 1);
       else return;
       event.preventDefault();
     });
 
-    $("guide-text").textContent = batch.guide;
-    $("workspace").hidden = false;
-    state.index = Math.max(0, Math.min(items.length - 1, Number(state.index) || 0));
-    render();
-    setStatus(labelledCount() ? "Resumed from saved progress on this browser." : "");
+    function show(fromDisk) {
+      $("guide-text").textContent = batch.guide;
+      $("workspace").hidden = false;
+      $("file-mode").hidden = SERVED;
+      $("help").open = labelledCount() === 0;
+      state.index = Math.max(0, Math.min(items.length - 1, Number(state.index) || 0));
+      render();
+      const done = labelledCount();
+      if (done === items.length) finished();
+      else if (done) setStatus("Welcome back: " + done + " labelled so far" +
+        (fromDisk ? " (" + fromDisk + " restored from disk)" : "") + ". Carry on below.");
+      if (SERVED) sendToDisk(false);  // checks the connection and saves browser-only labels
+      else save();
+    }
+
+    if (!SERVED) return show(0);
+    fetch("progress?pass=" + PASS)
+      .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+      .then((saved) => show(merge(saved.items || [])))
+      .catch(() => show(0));
   }
 
   const script = document.createElement("script");
