@@ -1,5 +1,5 @@
 {
-  "comment": "Models the backend loads (P5-T7). Release assets are <version>.<file>; fetch and load refuse any file whose sha256 differs. Change only together with backend/tests/fixtures/ml_runtime_parity.json.",
+  "comment": "Models the backend may load (P5-T7). Release assets are <version>.<file>; fetch and load refuse any file whose sha256 differs. metrics are copied from the named report (tests check they match). Change only together with backend/tests/fixtures/ml_runtime_parity.json.",
   "release": "models-2026-12-06",
   "base_url": "https://github.com/Ihtisham001/ResolveAI/releases/download/models-2026-12-06",
   "models": [
@@ -14,6 +14,30 @@
       "bytes": {
         "model.joblib": 1309748,
         "metadata.json": 1914
+      },
+      "dataset_ref": "Bitext customer support (CDLA-Sharing 1.0) + ABCD train (MIT)",
+      "metrics": {
+        "report": "ml/reports/classifier/heldout.json",
+        "abcd_dev_test": {
+          "n": 2005,
+          "macro_f1": 0.9402464032153273,
+          "macro_f1_ci95": [
+            0.9279955435979328,
+            0.951757476436953
+          ],
+          "accuracy": 0.9466334164588529,
+          "labels": "dataset scenario labels, in domain"
+        },
+        "banking77_test_mapped": {
+          "n": 1000,
+          "macro_f1": 0.6611216445650181,
+          "macro_f1_ci95": [
+            0.6226520796751673,
+            0.6920916252646875
+          ],
+          "accuracy": 0.638,
+          "labels": "human intent labels, out of domain"
+        }
       }
     },
     {
@@ -27,6 +51,20 @@
       "bytes": {
         "model.joblib": 6568569,
         "metadata.json": 1107
+      },
+      "dataset_ref": "GoEmotions train (Apache 2.0)",
+      "metrics": {
+        "report": "ml/reports/sentiment/stats.json",
+        "goemotions_test": {
+          "n": 4537,
+          "macro_f1": 0.7258443233319981,
+          "macro_f1_ci95": [
+            0.7132894755092964,
+            0.738566897219076
+          ],
+          "accuracy": 0.7346264051135112,
+          "labels": "human emotion labels grouped to sentiment, out of domain (Reddit)"
+        }
       }
     }
   ]

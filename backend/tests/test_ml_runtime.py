@@ -208,6 +208,28 @@ def test_lock_names_one_model_per_task_with_release_urls() -> None:
         assert all(url.startswith("https://github.com/") for url in spec.url.values())
 
 
+# Where each lock metrics block comes from in its report (the registry copies them into ml_models).
+REPORT_SOURCES = {
+    "abcd_dev_test": ("results", "R2", "abcd", "all"),
+    "banking77_test_mapped": ("results", "R2", "banking77", "all"),
+    "goemotions_test": ("cells", "S3", "test"),
+}
+
+
+def test_lock_metrics_match_the_evaluation_reports() -> None:
+    for spec in artifacts.read_lock():
+        assert spec.dataset_ref
+        report = json.loads((REPO / spec.metrics["report"]).read_text(encoding="utf-8"))
+        blocks = {k: v for k, v in spec.metrics.items() if k != "report"}
+        assert blocks
+        for name, block in blocks.items():
+            source: Any = report
+            for key in REPORT_SOURCES[name]:
+                source = source[key]
+            for field in ("n", "macro_f1", "macro_f1_ci95", "accuracy"):
+                assert block[field] == source[field], (spec.version, name, field)
+
+
 # ---------------------------------------------------------------- released models
 
 

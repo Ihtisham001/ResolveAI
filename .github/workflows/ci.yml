@@ -86,9 +86,15 @@ jobs:
         # databases; the one-shot migrate service applies Alembic migrations as the owner role.
         run: docker compose up -d --build --wait
 
+      - name: Fetch the released models (the model-registry tests load them)
+        working-directory: backend
+        run: uv run python -m ml_runtime.fetch
+
       - name: Backend tests (unit + database/Redis integration)
         # Uses the isolated resolveai_test database and Redis db 15. Integration tests fail
-        # (instead of skipping) if the stack is unreachable.
+        # (instead of skipping) if the stack is unreachable, and model tests if models are missing.
+        env:
+          RESOLVEAI_REQUIRE_MODELS: "1"
         run: infra/scripts/test-backend.sh
 
       - name: Docker stack checks

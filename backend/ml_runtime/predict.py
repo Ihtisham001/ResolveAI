@@ -58,9 +58,15 @@ class _Predictor:
         return str(self.metadata["version"])
 
     @classmethod
-    def from_lock(cls, models_dir: Path | None = None, lock: Path = artifacts.LOCK_PATH) -> Any:
-        spec = artifacts.spec_for(cls.task, lock)
+    def from_spec(cls, spec: artifacts.ModelSpec, models_dir: Path | None = None) -> Any:
+        if spec.task != cls.task:
+            raise artifacts.ArtifactError(f"{spec.version} is a {spec.task} model, not {cls.task}")
         return cls(*artifacts.load(spec, models_dir or artifacts.default_models_dir()))
+
+    @classmethod
+    def from_lock(cls, models_dir: Path | None = None, lock: Path = artifacts.LOCK_PATH) -> Any:
+        """The lock's model for this task (tests; the worker loads the registry's active one)."""
+        return cls.from_spec(artifacts.spec_for(cls.task, lock), models_dir)
 
     def _proba(self, texts: Sequence[str]) -> tuple[list[int], np.ndarray]:
         """Indexes of the texts that have words, and their probabilities (columns = classes)."""

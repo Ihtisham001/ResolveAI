@@ -14,7 +14,7 @@ import hashlib
 import io
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +42,8 @@ class ModelSpec:
     sha256: dict[str, str]  # file name -> sha256
     bytes: dict[str, int]  # file name -> size
     url: dict[str, str]  # file name -> release asset URL
+    dataset_ref: str = ""
+    metrics: dict[str, Any] = field(default_factory=dict)  # copied from the evaluation report
 
 
 def default_models_dir() -> Path:
@@ -59,6 +61,8 @@ def read_lock(path: Path = LOCK_PATH) -> list[ModelSpec]:
             sha256=entry["sha256"],
             bytes=entry["bytes"],
             url={f: f"{base}/{entry['version']}.{f}" for f in FILES},
+            dataset_ref=entry["dataset_ref"],
+            metrics=entry["metrics"],
         )
         for entry in lock["models"]
     ]
@@ -69,6 +73,14 @@ def spec_for(task: str, path: Path = LOCK_PATH) -> ModelSpec:
     if len(matches) != 1:
         raise ArtifactError(f"models.lock.json: expected one {task} model, found {len(matches)}")
     return matches[0]
+
+
+def spec_for_version(version: str, path: Path = LOCK_PATH) -> ModelSpec:
+    """The lock entry of one version: only versions in the lock can be loaded."""
+    for spec in read_lock(path):
+        if spec.version == version:
+            return spec
+    raise ArtifactError(f"{version} is not in models.lock.json, so it cannot be loaded")
 
 
 def sha256(data: bytes) -> str:
@@ -85,9 +97,14 @@ def read_checked(spec: ModelSpec, models_dir: Path, file: str) -> bytes:
     return data
 
 
+def read_metadata(spec: ModelSpec, models_dir: Path) -> dict[str, Any]:
+    metadata: dict[str, Any] = json.loads(read_checked(spec, models_dir, METADATA_FILE))
+    return metadata
+
+
 def load(spec: ModelSpec, models_dir: Path) -> tuple[Any, dict[str, Any]]:
     """The model and its metadata, after every check; the checked bytes are what is unpickled."""
-    metadata = json.loads(read_checked(spec, models_dir, METADATA_FILE))
+    metadata = read_metadata(spec, models_dir)
     if metadata["artifact"]["sha256"] != spec.sha256[MODEL_FILE]:
         raise ArtifactError(f"{spec.version}: metadata.json describes a different model file")
     if metadata["preprocess_version"] != PREPROCESS_VERSION:

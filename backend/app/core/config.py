@@ -37,7 +37,8 @@ class Settings(BaseSettings):
     # Runtime connection as the least-privilege app role (resolveai_app). SecretStr keeps the
     # password out of logs, reprs and error messages.
     database_url: SecretStr | None = None
-    # Owner role (resolveai_owner); used ONLY by Alembic migrations. Never given to the API/worker.
+    # Owner role (resolveai_owner); used ONLY by Alembic migrations and the model-registry operator
+    # command (python -m app.modules.ml_models). Never given to the API/worker.
     migration_database_url: SecretStr | None = None
     db_pool_size: int = 5
     db_max_overflow: int = 5

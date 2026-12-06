@@ -305,6 +305,23 @@ fail instead). `tests/fixtures/ml_runtime_parity.json` is written by
 regression guard on those rows, not evaluation results (those are in
 [MODEL_EVALUATION.md](../docs/MODEL_EVALUATION.md)).
 
+### Model registry (`ml_models`)
+
+`ml_models` (migration 0007) is one platform-wide table of model versions, not organisation data.
+The API and worker can only read it. Only the operator changes it, with the owner role, the same
+way migrations run:
+
+```bash
+uv run python -m ml_runtime.fetch                      # models in the lock, sha256 checked
+uv run python -m app.modules.ml_models sync            # register locked versions; activate one per task
+uv run python -m app.modules.ml_models list            # * = active
+uv run python -m app.modules.ml_models activate VERSION
+```
+
+Only versions in `models.lock.json` can be registered, activated or loaded. A row whose hash
+differs from the lock is refused. `metrics` and `dataset_ref` are copied from the lock, and
+`tests/test_ml_runtime.py` checks them against the evaluation reports. Rows are never deleted.
+
 ## Quality checks
 
 ```bash

@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Model registry (P5-T7, PR B). Migration 0007 adds `ml_models`, a global table the app role
+  can only read: one active version per task, and hash, URI, metrics, dataset and training
+  config taken from `models.lock.json` and each model's checked `metadata.json`. Operator command
+  `python -m app.modules.ml_models sync|list|activate` uses the owner role. Only locked versions
+  can be registered, activated or loaded, and a row that differs from the lock is refused. Lock
+  metrics are tested against the evaluation reports. CI's backend job fetches the released
+  models, so the registry tests run there instead of skipping.
 - Sentiment baseline (P5-T6, PR 2). `python -m resolveai_ml.sentiment train` tunes S0–S3
   (dummy, ComplementNB, LR word, LR word + char) by grouped 5-fold CV on GoEmotions train,
   applies the rule frozen in `d094dd5`, and scores the test split once: **S3 ships**, macro-F1
