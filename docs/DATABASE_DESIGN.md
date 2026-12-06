@@ -297,6 +297,11 @@ this size.
 **knowledge_articles**
 - `id` PK · `organization_id` · `title` · `body_markdown` · `category_id` nullable · `status` (draft, published, archived) · `version int` · `index_status` (not_indexed, queued, indexed, failed) · `author_id` · `published_at` · timestamps
 
+- *Built in P7-T1 (migration 0011):* plus `updated_by` and `archived_at`; `version` bumped by the
+  `bump_ticket_version()` trigger function (If-Match, as tickets); CHECKs on title (1–200 trimmed),
+  body (≤ 100,000), status, index status and `published_at` for published articles; composite FKs to
+  the organisation's category and users; forced RLS; no DELETE for the app role (archive instead).
+
 **knowledge_chunks** *(the brief's `knowledge_embeddings`)*
 - `id` PK · `organization_id` · `article_id` FK ON DELETE CASCADE · `article_version` · `chunk_index` · `heading_path` · `content` · `token_count` · `embedding vector(384)` · `model_id` · `content_tsv tsvector` (generated, GIN)
 - **UQ** `(article_id, article_version, chunk_index)` · HNSW on `embedding`

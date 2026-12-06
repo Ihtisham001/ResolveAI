@@ -113,10 +113,10 @@ test("priority, category and status changes are recorded in the history", async 
     "In progress",
   ]);
 
-  await page.getByLabel("Priority").selectOption("high");
+  await page.getByLabel("Priority", { exact: true }).selectOption("high");
   await expect(page.getByRole("status")).toHaveText("Ticket updated.");
-  await page.getByLabel("Category").selectOption(category!.id);
-  await expect(page.getByLabel("Category")).toHaveValue(category!.id);
+  await page.getByLabel("Category", { exact: true }).selectOption(category!.id);
+  await expect(page.getByLabel("Category", { exact: true })).toHaveValue(category!.id);
   await page.getByLabel("Change status").selectOption("in_progress");
   await expect(page.getByLabel("Change status").locator("option:not([disabled])")).toHaveText([
     "Pending",
@@ -294,7 +294,7 @@ test.describe("conflicts, errors and layout", () => {
     const ticket = await newTicket(request, tenant, "Refund not received");
     await staffLogin(page, tenant.org, tenant.agent);
     await openWorkspace(page, ticket);
-    await expect(page.getByLabel("Priority")).toHaveValue("medium");
+    await expect(page.getByLabel("Priority", { exact: true })).toHaveValue("medium");
 
     // Someone else changes the ticket after the page loaded it.
     await staffChange(request, tenant.admin.token, ticket.id, "PATCH", "", {
@@ -306,7 +306,7 @@ test.describe("conflicts, errors and layout", () => {
       page.getByText("The ticket was changed by someone else. Reload it and try again."),
     ).toBeVisible();
     // The page reloaded the ticket: it shows the other change, and the retry succeeds.
-    await expect(page.getByLabel("Priority")).toHaveValue("critical");
+    await expect(page.getByLabel("Priority", { exact: true })).toHaveValue("critical");
     await page.getByLabel("Change status").selectOption("in_progress");
     await expect(page.getByRole("status")).toHaveText("Status changed.");
   });

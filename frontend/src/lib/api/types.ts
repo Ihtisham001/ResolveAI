@@ -82,6 +82,12 @@ export type SentimentResult = Schemas["SentimentResult"];
 export type RerunQueued = Schemas["RerunQueued"];
 export type AiSettings = Schemas["AiSettings"];
 export type AiSettingsUpdate = Schemas["AiSettingsUpdate"];
+// P7-T1 knowledge base
+export type KbArticle = Schemas["Article"];
+export type KbArticleSummary = Schemas["ArticleSummary"];
+export type KbArticleStatus = KbArticle["status"];
+export type KbArticleCounts = Schemas["ArticleCounts"];
+export type KbArticlePage = { items: KbArticleSummary[]; next_cursor: string | null };
 // P6-T4 priority recommendation
 export type PriorityRecommendation = Schemas["PriorityRecommendation"];
 export type PriorityReason = Schemas["PriorityReason"];

@@ -241,6 +241,12 @@ def insert_for(
                     admin,
                 ),  # the fixture's is duplicate
             )
+        case "knowledge_articles":
+            return (
+                "INSERT INTO knowledge_articles (id, organization_id, title, body_markdown, "
+                "author_id, updated_by) VALUES (%s, %s, 'Probe', '', %s, %s)",
+                (new, org, admin, admin),
+            )
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 
 
