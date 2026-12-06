@@ -222,7 +222,10 @@ score = base[category]                                  # e.g. Account Access 30
   Mendeley "Help Desk Tickets" dataset (CC BY 4.0): 360 real B2B software help-desk tickets with the
   company's own operational priority as **weak labels**, a frozen level mapping, dev and test halves
   reported, nothing tuned; plus unit tests per rule. Out of domain; agreement with operational
-  priority is not accuracy. Evaluation is P6-T4 PR B.
+  priority is not accuracy. **Result (P6-T4 PR B):** test agreement 0.273 vs 0.423 for always
+  Medium, quadratic kappa 0.079 [0.001–0.154]; the rules mostly rate these tickets lower than the
+  help desk did. Not tuned in response; the recommendation stays advisory, shown with its reasons
+  ([report](../ml/reports/priority/PRIORITY_REPORT.md)).
 
 ### 3.4 Duplicate / similar detection (M5)
 

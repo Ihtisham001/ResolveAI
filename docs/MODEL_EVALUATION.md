@@ -93,3 +93,23 @@ bootstrap resamples.
 - **Limits:** role-played in-domain text (ABCD) and short banking queries (BANKING77); intent
   labels stand in for relevance; ONNX vs PyTorch parity ≤ 3.9e-07 for both embedders.
 
+## Priority recommendation (P6-T4)
+
+**What is measured:** agreement of the shipped rules (`priority-rules-v1`, untuned) with the
+**operational priorities** a B2B software help desk recorded (D9, Mendeley "Help Desk Tickets",
+CC BY 4.0; mapping fixed before the run). These are **weak, out-of-domain labels**: agreement, not
+accuracy. [Report](../ml/reports/priority/PRIORITY_REPORT.md).
+
+| Half | Tickets | Agreement [95% CI] | Quadratic kappa [95% CI] | Within one level | Always Medium agreement |
+|---|---:|---|---|---|---|
+| dev | 162 | 0.309 [0.241–0.377] | 0.015 [−0.080–0.109] | 0.691 | 0.438 |
+| **test** | 194 | **0.273** [0.211–0.340] | **0.079** [0.001–0.154] | 0.737 | 0.423 |
+
+- **The rules agree with this company's priorities less often than leaving every ticket at Medium,
+  and their ordinal agreement is close to chance.** Disagreements are mostly lower ratings (134 of
+  141 on the test half): security and urgency terms are rare in this B2B text (urgency 6%,
+  security 0%), and categories come from an e-commerce classifier.
+- Nothing was tuned in response (owner's decision). How the rules suit ResolveAI's own e-commerce
+  tickets is not measured; unit tests check each rule as specified (FR-4.2 to FR-4.4).
+- The recommendation is advisory: it is shown with every reason and applied only by an agent.
+

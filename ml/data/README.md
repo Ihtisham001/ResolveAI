@@ -21,6 +21,7 @@ Only the records about the data live in git.
 | D7 | [ABCD](cards/D7_abcd.md) | MIT | 10,042 conversations | `6b8700c` |
 | D6 | [BANKING77 test split](cards/D6_banking77.md) (evaluation only) | CC BY 4.0 | 3,080 rows | `57ec275` |
 | D8 | [GoEmotions train + test](cards/D8_goemotions.md) (sentiment only) | Apache 2.0 | 48,837 rows | `7951440` |
+| D9 | [Help Desk Tickets](cards/D9_helpdesk.md) (priority evaluation only) | CC BY 4.0 | 66,691 issues, 360 with text | `btm76zndnt.1` |
 
 D2–D5 were evaluated and are **not** acquired; see [LICENSES.md](LICENSES.md).
 
@@ -32,6 +33,7 @@ D2–D5 were evaluated and are **not** acquired; see [LICENSES.md](LICENSES.md).
 | D1 held-out (grouped) | optimistic in-source check | training, tuning, selection |
 | D7 test + dev | headline evaluation (labels: the dataset's scenarios, mapped) | training, tuning, selection |
 | D6 Banking77 test, mapped subset (1,000 of 3,080 rows) | independent out-of-domain evaluation (human intent labels, mapped by `BANKING77_EVAL`) | training, tuning, selection |
+| D9 Help Desk Tickets, 356 sampled tickets with text | priority scorer evaluation against operational priorities (weak labels, mapped by `D9_PRIORITY`) | training, tuning, weights, thresholds |
 
 Sentiment (P5-T6) uses only D8 GoEmotions: train for training and cross-validated tuning, test
 (4,539 usable rows) evaluated once. It never enters the ticket classifier.
@@ -45,7 +47,7 @@ Needs [uv](https://docs.astral.sh/uv/) and network access to huggingface.co and 
 
 ```bash
 uv sync                                             # locked dependencies
-uv run python -m resolveai_ml.data.acquire D1 D7 D6 D8 # download into data/raw/<ID>/, verify sha256
+uv run python -m resolveai_ml.data.acquire D1 D7 D6 D8 D9 # download into data/raw/<ID>/, verify sha256
 uv run python -m resolveai_ml.data.verify           # offline: re-hash and re-measure every file
 uv run python -m resolveai_ml.eda                   # regenerate reports/eda/ (P5-T2)
 uv run python -m resolveai_ml.gold sample           # gold sample + local labelling batches (P5-T3)

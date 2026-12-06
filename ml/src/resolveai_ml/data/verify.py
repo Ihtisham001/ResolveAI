@@ -148,7 +148,8 @@ def measure(path: Path, source: Source) -> dict[str, Any]:
         return abcd_stats(path)
     if source.format == "goemotions":
         return goemotions_stats(path)
-    return csv_stats(path, source.expected_columns)
+    columns = next((f.columns for f in source.files if f.name == path.name and f.columns), ())
+    return csv_stats(path, columns or source.expected_columns)
 
 
 def verify_all(manifest_path: Path = MANIFEST_PATH, raw_dir: Path = RAW_DIR) -> list[str]:
