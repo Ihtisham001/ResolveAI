@@ -177,9 +177,9 @@ constraint, migration 0006). Whoever may see the message may download its files,
 | GET | `/kb/article-counts` | `kb.manage` | `{draft, published, archived}` *(P7-T1)* |
 | GET | `/kb/search?q=&limit=5` | `kb.read` | Hybrid search of **published** articles: pgvector top 20 + full text top 20, Reciprocal Rank Fusion → `{query, mode: hybrid\|keyword_only, results}`; each result: article (id, title, category), chunk id, heading path, snippet (≤ 400 chars), RRF score, `matched_by` (meaning, keywords), similarity. `q` 2–200 chars, `limit` 1–10. `keyword_only` when no embedder is available *(P7-T2)* |
 | GET | `/tickets/{id}/kb-suggestions?limit=3` | `kb.read` + `tickets.read.all` | The same search with the ticket's subject + description; the best passage of each article (1–5) *(P7-T2)* |
-| POST | `/tickets/{id}/reply-suggestions` | Ag, Ad | Generate a RAG draft → `{id, outcome, draft, sources[]}` (sync locally with a 60 s timeout; job + poll on slow hosts) |
-| GET | `/reply-suggestions/{id}` | Ag, Ad | Poll status / fetch |
-| POST | `/reply-suggestions/{id}/discard` | Ag, Ad | Mark discarded |
+| POST | `/tickets/{id}/reply-suggestions` | `ai.suggest_reply` + `tickets.read.all` + `kb.read` | `201` → `{id, outcome: answered\|insufficient_context\|llm_unavailable, draft, message, sources[{number, article_id, title, heading_path, snippet, similarity}], validation{ok, cited, invalid_citations, uncited_claims}, model, prompt_version, status, latency_ms}`. Synchronous within `RESOLVEAI_LLM_TIMEOUT_SECONDS`. Gate: no passage ≥ 0.427 similar → `insufficient_context` without calling the LLM; LLM off or down → `llm_unavailable` with the passages. **Never sends a message**; every request is stored for audit *(P7-T5)* |
+| GET | `/reply-suggestions/{id}` | same | The stored suggestion *(P7-T5)* |
+| POST | `/reply-suggestions/{id}/decision` | same | `{status: used, message_id}` (the caller's public reply on that ticket, `422` otherwise) or `{status: discarded}`; once only (`409`) *(P7-T5)* |
 
 ### SLA & assignment (M8)
 | GET/POST | `/sla-policies` | Ad (Ag read) | |

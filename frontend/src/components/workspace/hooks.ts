@@ -17,6 +17,7 @@ import {
   workspaceApi,
 } from "@/lib/workspace/api";
 import { type AiWait, awaitingAnalysis } from "@/lib/workspace/ai";
+import { assistantApi } from "@/lib/workspace/assistant";
 import { isConflict } from "@/lib/workspace/format";
 
 export const workspaceKeys = {
@@ -231,5 +232,25 @@ export function useLinkDecision(ticketId: string) {
         void queries.invalidateQueries({ queryKey: workspaceKeys.events(id) });
       }
     },
+  });
+}
+
+/** P7-T5: ask the assistant for a reply draft (stored for audit; never sent). */
+export function useSuggestReply(ticketId: string) {
+  const api = useApi();
+  return useMutation({ mutationFn: () => assistantApi.suggest(api, ticketId) });
+}
+
+/** P7-T5: record what the agent did with a draft. */
+export function useDecideSuggestion() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: ({
+      suggestionId,
+      decision,
+    }: {
+      suggestionId: string;
+      decision: { status: "used"; message_id: string } | { status: "discarded" };
+    }) => assistantApi.decide(api, suggestionId, decision),
   });
 }

@@ -2481,6 +2481,118 @@
         "title": "Reopen",
         "type": "object"
       },
+      "ReplySuggestion": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Never sent by the system; the agent decides",
+            "title": "Draft"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "message": {
+            "description": "What to tell the agent about this outcome",
+            "title": "Message",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "answered",
+              "insufficient_context",
+              "llm_unavailable"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "sent_message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent Message Id"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "generated",
+              "used",
+              "discarded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "ticket_id": {
+            "format": "uuid",
+            "title": "Ticket Id",
+            "type": "string"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionValidation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ticket_id",
+          "outcome",
+          "draft",
+          "message",
+          "sources",
+          "validation",
+          "model",
+          "prompt_version",
+          "status",
+          "sent_message_id",
+          "latency_ms",
+          "created_at"
+        ],
+        "title": "ReplySuggestion",
+        "type": "object"
+      },
       "RerunQueued": {
         "properties": {
           "queued": {
@@ -3201,6 +3313,124 @@
           "status"
         ],
         "title": "StatusChange",
+        "type": "object"
+      },
+      "SuggestionDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reply the agent sent from this draft (required for used)",
+            "title": "Message Id"
+          },
+          "status": {
+            "enum": [
+              "used",
+              "discarded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SuggestionDecision",
+        "type": "object"
+      },
+      "SuggestionSource": {
+        "properties": {
+          "article_id": {
+            "format": "uuid",
+            "title": "Article Id",
+            "type": "string"
+          },
+          "heading_path": {
+            "title": "Heading Path",
+            "type": "string"
+          },
+          "number": {
+            "description": "The [n] the draft cites",
+            "title": "Number",
+            "type": "integer"
+          },
+          "similarity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similarity"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "article_id",
+          "title",
+          "heading_path",
+          "snippet",
+          "similarity"
+        ],
+        "title": "SuggestionSource",
+        "type": "object"
+      },
+      "SuggestionValidation": {
+        "properties": {
+          "cited": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cited",
+            "type": "array"
+          },
+          "invalid_citations": {
+            "description": "Cited numbers with no such source",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Invalid Citations",
+            "type": "array"
+          },
+          "ok": {
+            "description": "No invalid citation and no uncited policy-like sentence",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "uncited_claims": {
+            "description": "Sentences with numbers, money or durations that cite no source",
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncited Claims",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "cited",
+          "invalid_citations",
+          "uncited_claims"
+        ],
+        "title": "SuggestionValidation",
         "type": "object"
       },
       "TicketAiAnalyses": {
@@ -6222,6 +6452,134 @@
         ]
       }
     },
+    "/api/v1/reply-suggestions/{suggestion_id}": {
+      "get": {
+        "operationId": "get_suggestion_api_v1_reply_suggestions__suggestion_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplySuggestion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A stored reply suggestion",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/reply-suggestions/{suggestion_id}/decision": {
+      "post": {
+        "operationId": "decide_suggestion_api_v1_reply_suggestions__suggestion_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplySuggestion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record what the agent did with the draft: used (with the sent reply) or discarded",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
     "/api/v1/roles": {
       "get": {
         "operationId": "list_roles_api_v1_roles_get",
@@ -7954,6 +8312,65 @@
         "summary": "Public reply or internal note (needs messages.internal), optionally with attachments",
         "tags": [
           "tickets"
+        ]
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/reply-suggestions": {
+      "post": {
+        "operationId": "suggest_reply_api_v1_tickets__ticket_id__reply_suggestions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplySuggestion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft a reply from the knowledge base (never sent; stored for audit)",
+        "tags": [
+          "assistant"
         ]
       }
     },

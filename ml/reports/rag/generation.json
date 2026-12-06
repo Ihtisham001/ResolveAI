@@ -1,0 +1,145 @@
+{
+  "generated": "2026-12-06",
+  "model": "qwen2.5:7b",
+  "outcomes": {
+    "answered": 49,
+    "insufficient_context": 33
+  },
+  "prompt_version": "reply-v1",
+  "results": {
+    "all": {
+      "all_answered": {
+        "all_checks_passed": 0.5510204081632653,
+        "cites_something": 1.0,
+        "drafts": 49,
+        "flagged_but_cites_elsewhere": 1.0,
+        "no_uncited_claims": 0.5510204081632653,
+        "valid_citations": 1.0
+      },
+      "in_scope": {
+        "answered": 0.7424242424242424,
+        "checks": {
+          "all_checks_passed": 0.5510204081632653,
+          "cites_something": 1.0,
+          "drafts": 49,
+          "flagged_but_cites_elsewhere": 1.0,
+          "no_uncited_claims": 0.5510204081632653,
+          "valid_citations": 1.0
+        },
+        "cites_expected_article": 0.9591836734693877,
+        "declined_by_gate": 0.18181818181818182,
+        "declined_by_model": 0.07575757575757576,
+        "questions": 66
+      },
+      "latency_ms": {
+        "median": 2098.0,
+        "p90": 2826.6
+      },
+      "out_of_scope": {
+        "answered": 0,
+        "checks": {
+          "all_checks_passed": null,
+          "cites_something": null,
+          "drafts": 0,
+          "flagged_but_cites_elsewhere": null,
+          "no_uncited_claims": null,
+          "valid_citations": null
+        },
+        "declined": 1.0,
+        "declined_by_gate": 0.9375,
+        "declined_by_model": 0.0625,
+        "questions": 16
+      }
+    },
+    "dev": {
+      "all_answered": {
+        "all_checks_passed": 0.5454545454545454,
+        "cites_something": 1.0,
+        "drafts": 22,
+        "flagged_but_cites_elsewhere": 1.0,
+        "no_uncited_claims": 0.5454545454545454,
+        "valid_citations": 1.0
+      },
+      "in_scope": {
+        "answered": 0.6666666666666666,
+        "checks": {
+          "all_checks_passed": 0.5454545454545454,
+          "cites_something": 1.0,
+          "drafts": 22,
+          "flagged_but_cites_elsewhere": 1.0,
+          "no_uncited_claims": 0.5454545454545454,
+          "valid_citations": 1.0
+        },
+        "cites_expected_article": 0.9090909090909091,
+        "declined_by_gate": 0.21212121212121213,
+        "declined_by_model": 0.12121212121212122,
+        "questions": 33
+      },
+      "latency_ms": {
+        "median": 1821.0,
+        "p90": 2821.6
+      },
+      "out_of_scope": {
+        "answered": 0,
+        "checks": {
+          "all_checks_passed": null,
+          "cites_something": null,
+          "drafts": 0,
+          "flagged_but_cites_elsewhere": null,
+          "no_uncited_claims": null,
+          "valid_citations": null
+        },
+        "declined": 1.0,
+        "declined_by_gate": 1.0,
+        "declined_by_model": 0.0,
+        "questions": 6
+      }
+    },
+    "test": {
+      "all_answered": {
+        "all_checks_passed": 0.5555555555555556,
+        "cites_something": 1.0,
+        "drafts": 27,
+        "flagged_but_cites_elsewhere": 1.0,
+        "no_uncited_claims": 0.5555555555555556,
+        "valid_citations": 1.0
+      },
+      "in_scope": {
+        "answered": 0.8181818181818182,
+        "checks": {
+          "all_checks_passed": 0.5555555555555556,
+          "cites_something": 1.0,
+          "drafts": 27,
+          "flagged_but_cites_elsewhere": 1.0,
+          "no_uncited_claims": 0.5555555555555556,
+          "valid_citations": 1.0
+        },
+        "cites_expected_article": 1.0,
+        "declined_by_gate": 0.15151515151515152,
+        "declined_by_model": 0.030303030303030304,
+        "questions": 33
+      },
+      "latency_ms": {
+        "median": 2167.0,
+        "p90": 2814.8
+      },
+      "out_of_scope": {
+        "answered": 0,
+        "checks": {
+          "all_checks_passed": null,
+          "cites_something": null,
+          "drafts": 0,
+          "flagged_but_cites_elsewhere": null,
+          "no_uncited_claims": null,
+          "valid_citations": null
+        },
+        "declined": 1.0,
+        "declined_by_gate": 0.9,
+        "declined_by_model": 0.1,
+        "questions": 10
+      }
+    }
+  },
+  "sufficiency_threshold": 0.427,
+  "task": "P7-T4"
+}

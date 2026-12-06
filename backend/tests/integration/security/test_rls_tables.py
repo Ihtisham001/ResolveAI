@@ -255,6 +255,13 @@ def insert_for(
                 "array_fill(0.1::real, ARRAY[384])::vector, %s)",
                 (new, org, rows["knowledge_articles"], harness_model_id()),
             )
+        case "ai_response_suggestions":
+            return (
+                "INSERT INTO ai_response_suggestions (id, organization_id, ticket_id, "
+                "requested_by, query_text, outcome, llm_model, prompt_version, latency_ms) "
+                "VALUES (%s, %s, %s, %s, 'Probe', 'llm_unavailable', 'none', 'reply-v1', 1)",
+                (new, org, rows["tickets"], admin),
+            )
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 
 

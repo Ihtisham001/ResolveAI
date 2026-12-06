@@ -96,6 +96,16 @@ class Settings(BaseSettings):
     # (backend/uploads/ is git-ignored).
     attachments_dir: Path = Path("uploads/attachments")
 
+    # ---- Reply assistant LLM (P7-T4, DEPLOYMENT_STRATEGY "profiles", D-05) ----
+    # none: passages only (the ₹0 default and the hosted demo). ollama: a local model (Ollama runs
+    # natively on the host; from Docker use http://host.docker.internal:11434). openai_compatible:
+    # any /v1/chat/completions endpoint the operator configures (text then leaves the system).
+    llm_provider: Literal["none", "ollama", "openai_compatible"] = "none"
+    llm_base_url: str = "http://localhost:11434"
+    llm_model: str = "qwen2.5:7b"
+    llm_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
+
     # ---- Email and invitations (P2-T5) ----
     # Base URL of the web app, used to build links in emails (e.g. invitation acceptance).
     public_app_url: str = "http://localhost:3000"

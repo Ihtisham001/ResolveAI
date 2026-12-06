@@ -316,6 +316,11 @@ this size.
 
 **ai_response_suggestions**: audit of every RAG draft (FR-6.6)
 - `id` PK · `organization_id` · `ticket_id` · `requested_by` · `query_text` · `retrieved jsonb` (chunk ids + scores) · `llm_model` · `prompt_version` · `draft` · `outcome` (answered, insufficient_context, llm_unavailable) · `status` (generated, used, discarded) · `latency_ms` · `created_at`
+- *Built in P7-T5 (migration 0013):* plus `validation jsonb` (citation and uncited-claim flags),
+  `sent_message_id` (composite FK to the reply the agent sent from the draft; required when
+  `used`), `decided_at`, `updated_at`. `retrieved` holds numbers, chunk and article ids, titles,
+  heading paths and scores, never passage text. Composite FKs to the organisation's ticket and
+  user; forced RLS; no DELETE for the app role.
 
 ### 3.4 Operations
 

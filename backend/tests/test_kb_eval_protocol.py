@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -47,3 +48,36 @@ def test_committed_report_matches_results() -> None:
     assert text == kb_report.render(result)
     assert "synthetic, self-authored" in text.replace("**", "")
     assert result["sufficiency"]["chosen_on"] == "dev"
+
+
+GENERATION = ev.OUT / "generation.json"
+
+
+def test_generation_summary_counts_declines_and_checks() -> None:
+    from tests.evaluation.rag_generation import summarise
+
+    def row(in_scope: bool, outcome: str, ok: bool = True, by: str | None = None) -> dict[str, Any]:
+        validation = {"ok": ok, "cited": [1], "invalid_citations": [],
+                      "uncited_claims": [] if ok else ["5 days."]}  # fmt: skip
+        return {"in_scope": in_scope, "outcome": outcome, "declined_by": by,
+                "validation": validation if outcome == "answered" else None,
+                "cites_expected": True, "latency_ms": 1000}  # fmt: skip
+
+    s = summarise([row(True, "answered"), row(True, "answered", ok=False),
+                   row(True, "insufficient_context", by="gate"),
+                   row(False, "insufficient_context", by="model")])  # fmt: skip
+    assert s["in_scope"]["answered"] == pytest.approx(2 / 3)
+    assert s["in_scope"]["declined_by_gate"] == pytest.approx(1 / 3)
+    assert s["out_of_scope"]["declined"] == 1.0 and s["out_of_scope"]["answered"] == 0
+    assert s["all_answered"]["all_checks_passed"] == 0.5
+    assert s["all_answered"]["flagged_but_cites_elsewhere"] == 1.0
+
+
+@pytest.mark.skipif(not GENERATION.exists(), reason="no committed results")
+def test_committed_generation_report_matches_results() -> None:
+    from tests.evaluation import rag_report
+
+    result = json.loads(Path(GENERATION).read_text(encoding="utf-8"))
+    text = (GENERATION.parent / "GENERATION_REPORT.md").read_text(encoding="utf-8")
+    assert text == rag_report.render(result)
+    assert "No faithfulness or correctness score is claimed" in text.replace("**", "")

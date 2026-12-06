@@ -136,3 +136,24 @@ performance on a real company's KB. [Report](../ml/reports/rag/RETRIEVAL_REPORT.
   below **0.427** → "not enough information". Test: 85% of in-scope questions answered, 90% of
   out-of-scope questions declined (10 out-of-scope test questions: a coarse estimate).
 
+## Reply assistant (P7-T4): automatic checks only
+
+The shipped assistant (`qwen2.5:7b` via Ollama, prompt `reply-v1`, sufficiency gate 0.427) on the
+demo questions asked as tickets. **Automatic checks only** (owner's decision): no faithfulness or
+correctness score is claimed; every draft is published for reading.
+[Report](../ml/reports/rag/GENERATION_REPORT.md) · [drafts](../ml/reports/rag/generation-drafts.jsonl).
+
+| All 82 questions | Result |
+|---|---|
+| Out-of-scope questions declined | **16 of 16** (all by the gate) |
+| In-scope questions answered | 74% (test 82%); the rest declined by the gate (18%) or the model (8%) |
+| Answered drafts citing only existing sources | 100% |
+| Answered drafts citing an expected article | 96% |
+| Answered drafts with no uncited number, price or time | **55%** |
+| Latency (retrieval + generation, M2 Pro) | median 2.1 s, p90 2.8 s |
+
+- The main weakness: the model usually cites once at the end of a paragraph, not after each
+  sentence, so sentences with numbers are flagged. The agent sees the flagged sentences; nothing
+  was tuned after the run.
+- Nothing is ever sent by the assistant (integration and Playwright tests).
+

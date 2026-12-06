@@ -473,3 +473,77 @@ test("an agent links a possible duplicate after confirming, and both histories s
   });
   expect(((await after.json()) as { status: string }).status).toBe("open");
 });
+
+test("a suggested reply is never sent until the agent sends it, and its use is recorded", async ({
+  page,
+  request,
+}) => {
+  const tenant = await createTenant(request, "ws-assist");
+  const ticket = await newTicket(request, tenant, "Where is my refund?");
+  const suggestionId = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a77";
+
+  // CI's stack has no LLM or models: the draft is the one stubbed call. Sending is the real API.
+  await page.route(`**/api/v1/tickets/${ticket.id}/reply-suggestions`, (route) =>
+    route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: suggestionId,
+        ticket_id: ticket.id,
+        outcome: "answered",
+        draft: "Card refunds take 5 to 10 working days after we confirm your return [1].",
+        message: "Review the draft and its sources before sending.",
+        sources: [
+          {
+            number: 1,
+            article_id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a88",
+            title: "Refund policy",
+            heading_path: "Refund timing",
+            snippet: "Card refunds appear within 5 to 10 working days.",
+            similarity: 0.7,
+          },
+        ],
+        validation: { ok: true, cited: [1], invalid_citations: [], uncited_claims: [] },
+        model: "qwen2.5:7b",
+        prompt_version: "reply-v1",
+        status: "generated",
+        sent_message_id: null,
+        latency_ms: 3000,
+        created_at: new Date().toISOString(),
+      }),
+    }),
+  );
+  const decisions: unknown[] = [];
+  await page.route(`**/api/v1/reply-suggestions/${suggestionId}/decision`, (route) => {
+    decisions.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+
+  await staffLogin(page, tenant.org, tenant.agent);
+  await openWorkspace(page, ticket);
+  const messages = page.getByTestId("message");
+  await expect(messages).toHaveCount(1);
+
+  const form = composer(page);
+  await form.getByRole("button", { name: /Suggest reply/ }).click();
+  const suggestion = page.getByTestId("reply-suggestion");
+  await expect(suggestion).toContainText("Card refunds take 5 to 10 working days");
+  await expect(suggestion.getByTestId("suggestion-sources")).toContainText("Refund policy");
+  await suggestion.getByRole("button", { name: "Use draft" }).click();
+
+  // The draft is in the reply box, without the source marker, and nothing was sent.
+  const box = form.getByLabel("Reply to the customer");
+  await expect(box).toHaveValue(
+    "Card refunds take 5 to 10 working days after we confirm your return.",
+  );
+  await expect(messages).toHaveCount(1);
+  expect(decisions).toEqual([]);
+
+  await box.fill("Hi! Card refunds take 5 to 10 working days after we confirm your return.");
+  await form.getByRole("button", { name: "Send reply" }).click();
+  await expect(form.getByText("Reply sent.")).toBeVisible();
+  await expect(messages).toHaveCount(2);
+  await expect(messages.nth(1)).toContainText("Hi! Card refunds take 5 to 10 working days");
+  await expect.poll(() => decisions.length).toBe(1);
+  expect(decisions[0]).toMatchObject({ status: "used" });
+});

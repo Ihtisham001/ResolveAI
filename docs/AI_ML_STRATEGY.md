@@ -287,6 +287,16 @@ dev ([report](../ml/reports/rag/RETRIEVAL_REPORT.md)).
 is judged by automatic checks only (citation validity, uncited policy claims, abstention on
 out-of-scope questions); no faithfulness score is claimed.
 
+**P7-T4/T5 as built:** providers `none` (default: passages only), `ollama`, `openai_compatible`
+(`RESOLVEAI_LLM_*`; standard-library HTTP, no new dependency). Prompt `ml_runtime/prompts/reply-v1.md`
+(version stored on every suggestion); temperature 0.2, seed 42; at most 5 passages, 2 per article.
+Gate τ = 0.427 (top passage similarity, P7-T3 dev). Validator: citations of missing sources and
+sentences with numbers, money, durations or percentages without a citation are flagged; the
+model's `INSUFFICIENT` counts as a decline. Evaluation (automatic checks only): out-of-scope
+declined 16/16; answered drafts cite only existing sources (100%) and an expected article (96%),
+but only 55% cite every policy-like sentence (the model cites per paragraph)
+([report](../ml/reports/rag/GENERATION_REPORT.md)).
+
 **Candidate local LLMs (decide by hardware, D-05):** `llama3.2:3b` (Llama 3.2 Community licence),
 `qwen2.5:3b`/`qwen2.5:7b` (verify licence per size), `phi3.5` (MIT), `mistral:7b` (Apache-2.0).
 3–4B models need ~4 GB RAM (4-bit); 7B needs ~8 GB.
