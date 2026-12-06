@@ -879,6 +879,8 @@ TABLES: tuple[Table, ...] = (
     Table("customer_feedback", TableKind.TENANT, update_set="comment = 'Hacked'",
           app_may_delete=False),
     Table("notifications", TableKind.TENANT, update_set="read_at = now()"),
+    # P5-T8 (migration 0008): analysis runs, never changed once stored
+    Table("ticket_ai_analyses", TableKind.APPEND_ONLY, app_may_delete=False),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}

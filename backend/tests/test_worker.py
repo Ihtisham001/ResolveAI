@@ -16,10 +16,16 @@ def test_ping_job_returns_pong() -> None:
     assert asyncio.run(worker_settings.ping({})) == "pong"
 
 
-def test_worker_registers_ping_and_health_check() -> None:
-    names = {getattr(fn, "__name__", "") for fn in worker_settings.WorkerSettings.functions}
+def test_worker_registers_its_jobs_and_health_check() -> None:
+    names = {
+        getattr(fn, "name", None) or getattr(fn, "__name__", "")
+        for fn in worker_settings.WorkerSettings.functions
+    }
 
-    assert names == {"ping"}
+    assert names == {"ping", "analyse_ticket"}
+    assert [job.name for job in worker_settings.WorkerSettings.cron_jobs] == [
+        "cron:sweep_unanalysed"
+    ]
     assert worker_settings.WorkerSettings.health_check_interval > 0
 
 

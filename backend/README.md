@@ -322,6 +322,23 @@ Only versions in `models.lock.json` can be registered, activated or loaded. A ro
 differs from the lock is refused. `metrics` and `dataset_ref` are copied from the lock, and
 `tests/test_ml_runtime.py` checks them against the evaluation reports. Rows are never deleted.
 
+### Ticket analysis (P5-T8, `app/modules/ai_triage`)
+
+Creating a portal ticket queues `analyse_ticket` after the request commits. If Redis is down,
+the ticket is still created and the failure is logged. The worker classifies the ticket, scores
+its sentiment with the registry's active models and stores one `ticket_ai_analyses` row. Nothing
+on the ticket changes, with one exception. If the organisation set `auto_apply_ai_category: true`
+(off by default), an uncategorised ticket whose prediction reaches `ai_confidence_threshold`
+(default 0.60, accepted range 0.5–0.99) gets the matching category. That change is recorded as a
+`category_changed` event by the `ai` actor. A category chosen by a customer or agent is never
+replaced.
+
+The `sweep_unanalysed` cron job (every minute) re-queues tickets from the last 7 days that are
+over 2 minutes old and have no analysis. With no usable model nothing is stored, and the ticket
+waits for the next sweep. In Docker Compose, `migrate` registers the fetched models (`sync
+--skip-missing`), and the worker reads them from `./models` (read-only mount). So run
+`uv run python -m ml_runtime.fetch` once before `docker compose up`.
+
 ## Quality checks
 
 ```bash

@@ -16,6 +16,7 @@ from app.core.mailer import create_mailer
 from app.core.middleware import RequestContextMiddleware
 from app.core.redis import create_redis
 from app.core.storage import LocalDiskStorage
+from app.modules.ai_triage.queue import create_queue
 from app.modules.auth.invitations import InvitationAcceptance
 from app.modules.auth.rate_limit import AuthRateLimiter
 from app.modules.auth.registration import RegistrationService
@@ -38,6 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # One connection pool and one Redis client per process, closed on shutdown.
         app.state.db = Database.from_settings(settings)
         app.state.redis = create_redis(settings)
+        # Job queue for ticket analysis (P5-T8); enqueue failures never fail a request.
+        app.state.queue = create_queue(settings)
         # Auth endpoints answer 503 until both a database and a JWT secret are configured.
         if app.state.db is not None and settings.jwt_secret is not None:
             app.state.auth = AuthService(app.state.db, settings, redis=app.state.redis)
@@ -50,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if app.state.db is not None:
                 await app.state.db.dispose()
             await app.state.redis.aclose()
+            await app.state.queue.aclose()
 
     app = FastAPI(
         lifespan=lifespan,
@@ -63,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Set at startup by the lifespan. None until then (e.g. in tests that skip startup).
     app.state.db = None
     app.state.redis = None
+    app.state.queue = None
     app.state.auth = None
     app.state.registration = None
     app.state.auth_rate_limiter = None

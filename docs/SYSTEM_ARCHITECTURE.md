@@ -135,9 +135,11 @@ sequenceDiagram
   W->>D: notifications
 ```
 
-**If Redis/worker is down:** the ticket is still created. An `ai_status = pending` flag plus a
-periodic "sweeper" re-enqueues pending tickets once the worker is back. (A transactional-outbox
-table makes this reliable. It is optional in v1, which uses the sweeper on `ai_status`.)
+**If Redis/worker is down:** the ticket is still created; the enqueue failure is only logged. A
+sweeper (worker cron, every minute) re-queues tickets from the last 7 days that are over 2 minutes
+old and have no `ticket_ai_analyses` row. It finds them through the SECURITY DEFINER lookup
+`ai_unanalysed_tickets`, which returns ids only (P5-T8). There is no `ai_status` column and no
+outbox table in v1 (D-P5T8-1).
 
 ### 4.3 AI/ML processing
 

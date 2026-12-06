@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Ticket analysis job (P5-T8, PR C). New tickets are queued for `analyse_ticket` after commit. The
+  worker stores category (top 3, confidence, needs-review at the organisation threshold) and
+  sentiment in the new append-only `ticket_ai_analyses` (migration 0008, RLS), with the
+  `ml_models` rows used. Advisory by default: `auto_apply_ai_category` (off) sets only an empty
+  category, and records it as an `ai` event. Prediction errors are stored as `failed` with the
+  error class only. A one-minute sweeper re-queues recent unanalysed tickets through an ids-only
+  SECURITY DEFINER lookup, so ticket creation works with Redis or the worker down. No
+  `tickets.ai_status` column (D-P5T8-1). Compose `migrate` registers fetched models, and the
+  worker mounts `./models`.
 - Model registry (P5-T7, PR B). Migration 0007 adds `ml_models`, a global table the app role
   can only read: one active version per task, and hash, URI, metrics, dataset and training
   config taken from `models.lock.json` and each model's checked `metadata.json`. Operator command

@@ -4,6 +4,7 @@ Used by Alembic (``migrations/env.py``) and by the schema drift test. Add new mo
 """
 
 from app.core.database import Base
+from app.modules.ai_triage.models import TicketAiAnalysis
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthSession, Invitation
 from app.modules.customers.models import Customer
@@ -35,6 +36,7 @@ __all__ = [
     "Permission",
     "Role",
     "Ticket",
+    "TicketAiAnalysis",
     "TicketCategory",
     "TicketEvent",
     "TicketMessage",

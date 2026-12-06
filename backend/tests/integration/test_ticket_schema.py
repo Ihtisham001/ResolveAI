@@ -86,8 +86,11 @@ def test_every_ticket_table_has_exactly_the_tenant_isolation_policy(
         "FROM pg_policies WHERE tablename = ANY(%s)",
         (list(TICKET_TABLES),),
     ).fetchall()
+    # Plus the owner-only lookup behind the analysis sweeper's SECURITY DEFINER function
+    # (migration 0008); the app role never gets it.
     assert sorted(rows) == sorted(
-        (table, "tenant_isolation", "ALL", ["public"], True, True) for table in TICKET_TABLES
+        [(table, "tenant_isolation", "ALL", ["public"], True, True) for table in TICKET_TABLES]
+        + [("tickets", "owner_sweeper_lookup", "SELECT", ["resolveai_owner"], None, False)]
     )
     flags = owner.execute(
         "SELECT relname, relrowsecurity AND relforcerowsecurity FROM pg_class "

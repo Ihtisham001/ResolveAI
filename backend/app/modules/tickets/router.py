@@ -22,7 +22,16 @@ import uuid
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from pydantic import AwareDatetime
 
@@ -31,6 +40,7 @@ from app.core.logging import get_logger
 from app.core.pagination import Page, PageParams, page_params
 from app.core.storage import AttachmentStorage, StorageError
 from app.core.tenancy import TenantContext
+from app.modules.ai_triage.queue import enqueue_analysis
 from app.modules.auth.dependencies import Auth, CurrentContext, TenantDb, require
 from app.modules.tickets import views
 from app.modules.tickets.errors import InvalidIfMatchError, PreconditionRequiredError
@@ -270,6 +280,7 @@ async def create_ticket(
     db: TenantDb,
     context: CurrentContext,
     request: Request,
+    background: BackgroundTasks,
 ) -> CustomerTicket:
     body = submission.data
     async with store_attachments(
@@ -281,6 +292,14 @@ async def create_ticket(
             category_id=body.category_id,
             attachments=files,
         )
+    # Runs after the response, so after the commit (P5-T8); a failure is logged, never raised.
+    background.add_task(
+        enqueue_analysis,
+        request.app.state.queue,
+        context.organization_id,
+        ticket.id,
+        reason="created",
+    )
     return await _customer_ticket(service, ticket)
 
 
