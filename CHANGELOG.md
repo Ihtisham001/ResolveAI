@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- AI triage API (P5-T8, PR D). Staff can read a ticket's analyses
+  (`GET /tickets/{id}/ai-analysis`, latest or `?all=true`) with the mapped organisation category
+  and the model versions used. They can queue a re-run (`POST .../rerun`, 202) and accept the
+  suggested category (`POST .../apply`, If-Match), recorded as the agent's `category_changed`
+  event with the analysis id. Admins manage `GET/PATCH /ai-settings` (auto-apply, confidence
+  threshold 0.5–0.99). All five routes are in the security harness (role matrix and
+  cross-organisation checks). OpenAPI snapshot and frontend types regenerated.
 - Ticket analysis job (P5-T8, PR C). New tickets are queued for `analyse_ticket` after commit. The
   worker stores category (top 3, confidence, needs-review at the organisation threshold) and
   sentiment in the new append-only `ticket_ai_analyses` (migration 0008, RLS), with the

@@ -4,6 +4,24 @@
  */
 
 export interface paths {
+    "/api/v1/ai-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's AI triage settings */
+        get: operations["get_ai_settings_api_v1_ai_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change auto-apply and/or the confidence threshold (0.5 to 0.99) */
+        patch: operations["update_ai_settings_api_v1_ai_settings_patch"];
+        trace?: never;
+    };
     "/api/v1/attachments/{attachment_id}/download": {
         parameters: {
             query?: never;
@@ -468,6 +486,57 @@ export interface paths {
         patch: operations["update_ticket_api_v1_tickets__ticket_id__patch"];
         trace?: never;
     };
+    "/api/v1/tickets/{ticket_id}/ai-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The ticket's latest analysis (every analysis with ?all=true) */
+        get: operations["get_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{ticket_id}/ai-analysis/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept an analysis's suggested category (If-Match required; recorded as an event) */
+        post: operations["apply_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{ticket_id}/ai-analysis/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a new analysis of the ticket (kept alongside earlier ones) */
+        post: operations["rerun_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_rerun_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tickets/{ticket_id}/assign": {
         parameters: {
             query?: never;
@@ -636,6 +705,69 @@ export interface components {
              */
             id: string;
         };
+        /** AiAnalysis */
+        AiAnalysis: {
+            category: components["schemas"]["CategorySuggestion"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latency Ms */
+            latency_ms: number;
+            models: components["schemas"]["AnalysisModels"];
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "created" | "sweep" | "manual";
+            sentiment: components["schemas"]["SentimentResult"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "partial" | "failed";
+        };
+        /** AiSettings */
+        AiSettings: {
+            /**
+             * Ai Confidence Threshold
+             * @description Below this confidence an analysis needs review and is never auto-applied
+             */
+            ai_confidence_threshold: number;
+            /**
+             * Auto Apply Ai Category
+             * @description Set the AI's category on uncategorised tickets when confident enough
+             */
+            auto_apply_ai_category: boolean;
+        };
+        /** AiSettingsUpdate */
+        AiSettingsUpdate: {
+            /** Ai Confidence Threshold */
+            ai_confidence_threshold?: number | null;
+            /** Auto Apply Ai Category */
+            auto_apply_ai_category?: boolean | null;
+        };
+        /** AnalysisModels */
+        AnalysisModels: {
+            classification: components["schemas"]["ModelRef"] | null;
+            sentiment: components["schemas"]["ModelRef"] | null;
+        };
+        /** ApplyAnalysis */
+        ApplyAnalysis: {
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+        };
         /**
          * Assignment
          * @description ``"me"`` assigns the caller; ``null`` unassigns.
@@ -702,6 +834,20 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+        };
+        /** CategorySuggestion */
+        CategorySuggestion: {
+            category: components["schemas"]["CategoryRef"] | null;
+            /** Confidence */
+            confidence: number;
+            /** Label */
+            label: string;
+            /** Needs Review */
+            needs_review: boolean;
+            /** Review Threshold */
+            review_threshold: number | null;
+            /** Top K */
+            top_k: components["schemas"]["ScoredCategory"][];
         };
         /** CategoryUpdate */
         CategoryUpdate: {
@@ -1086,6 +1232,13 @@ export interface components {
             /** Role */
             role: string;
         };
+        /** ModelRef */
+        ModelRef: {
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+        };
         /**
          * NotificationOut
          * @description A pointer to a ticket: identifiers and names only, never message text (SECURITY §6).
@@ -1225,6 +1378,14 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** RerunQueued */
+        RerunQueued: {
+            /**
+             * Queued
+             * @description False if a run for this ticket was already queued
+             */
+            queued: boolean;
+        };
         /** RoleOut */
         RoleOut: {
             /**
@@ -1240,6 +1401,29 @@ export interface components {
             name: string;
             /** Permissions */
             permissions: string[];
+        };
+        /** ScoredCategory */
+        ScoredCategory: {
+            category: components["schemas"]["CategoryRef"] | null;
+            /** Label */
+            label: string;
+            /** Probability */
+            probability: number;
+        };
+        /** SentimentResult */
+        SentimentResult: {
+            /** Confidence */
+            confidence: number;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "negative" | "neutral" | "positive";
+            /**
+             * Score
+             * @description Polarity: P(positive) - P(negative), from -1 to 1
+             */
+            score: number;
         };
         /** StaffMessage */
         StaffMessage: {
@@ -1389,6 +1573,28 @@ export interface components {
              * @enum {string}
              */
             status: "in_progress" | "pending" | "resolved" | "closed";
+        };
+        /**
+         * TicketAiAnalyses
+         * @description ``state`` is ``pending`` until the first analysis is stored (D-P5T8-1).
+         */
+        TicketAiAnalyses: {
+            /**
+             * History
+             * @description Every analysis, newest first, with ?all=true; otherwise empty
+             */
+            history: components["schemas"]["AiAnalysis"][];
+            latest: components["schemas"]["AiAnalysis"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "analysed";
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
         };
         /** TicketCounts */
         TicketCounts: {
@@ -1546,6 +1752,72 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_ai_settings_api_v1_ai_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_ai_settings_api_v1_ai_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_attachment_api_v1_attachments__attachment_id__download_get: {
         parameters: {
             query?: never;
@@ -2672,6 +2944,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffTicket"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_get: {
+        parameters: {
+            query?: {
+                all?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketAiAnalyses"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_apply_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyAnalysis"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTicket"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rerun_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_rerun_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RerunQueued"];
                 };
             };
             /** @description Validation Error */

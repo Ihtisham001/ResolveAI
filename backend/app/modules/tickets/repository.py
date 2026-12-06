@@ -343,6 +343,15 @@ class TicketCategoryRepository(TenantRepository[TicketCategory]):
         rows = await self._all(self._select().where(TicketCategory.id.in_(ids)))
         return {row.id: row for row in rows}
 
+    async def active_by_ml_label(self, label: str) -> Sequence[TicketCategory]:
+        """Active categories carrying ``label`` (at most two: enough to tell if it is unique)."""
+        return await self._all(
+            self._select()
+            .where(TicketCategory.ml_label == label, TicketCategory.is_active.is_(True))
+            .order_by(TicketCategory.id)
+            .limit(2)
+        )
+
     async def key_exists(self, key: str) -> bool:
         return await self._one_or_none(self._select().where(TicketCategory.key == key)) is not None
 

@@ -333,6 +333,10 @@ on the ticket changes, with one exception. If the organisation set `auto_apply_a
 `category_changed` event by the `ai` actor. A category chosen by a customer or agent is never
 replaced.
 
+Staff read analyses at `GET /api/v1/tickets/{id}/ai-analysis`, queue a re-run, or accept the
+suggested category (`.../apply`). Admins change both settings at `/api/v1/ai-settings`
+(docs/API_DESIGN.md).
+
 The `sweep_unanalysed` cron job (every minute) re-queues tickets from the last 7 days that are
 over 2 minutes old and have no analysis. With no usable model nothing is stored, and the ticket
 waits for the next sweep. In Docker Compose, `migrate` registers the fetched models (`sync

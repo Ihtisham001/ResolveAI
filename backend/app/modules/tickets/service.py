@@ -543,6 +543,42 @@ class TicketService:
         await self._session.flush()
         return ticket
 
+    async def apply_ai_category(
+        self, ticket_id: uuid.UUID, expected_version: int, *, label: str | None,
+        analysis_id: uuid.UUID,
+    ) -> Ticket:  # fmt: skip
+        """Accept an analysis's suggested category (P5-T8): ``category_source = 'ai'``.
+
+        The event is the agent's (who accepted it) and names the analysis, so accepted and
+        overridden suggestions can be counted. The label must map to exactly one active category.
+        """
+        ticket = await self._locked_at_version(ticket_id, expected_version)
+        if label is None:
+            raise FieldError("analysis_id", "this analysis has no suggested category")
+        matches = await self._categories.active_by_ml_label(label)
+        if len(matches) != 1:
+            raise FieldError(
+                "analysis_id", "no single active category has this analysis's suggested label"
+            )
+        category = matches[0]
+        if ticket.category_id == category.id and ticket.category_source == "ai":
+            return ticket
+        self._record(
+            ticket.id,
+            "category_changed",
+            from_value={
+                "category_id": str(ticket.category_id) if ticket.category_id else None,
+                "source": ticket.category_source,
+            },
+            to_value={"category_id": str(category.id), "source": "ai"},
+            analysis_id=str(analysis_id),
+            accepted_suggestion=True,
+        )
+        ticket = await self._tickets.apply(ticket, {"category_id": category.id,
+                                                    "category_source": "ai"})  # fmt: skip
+        await self._session.flush()
+        return ticket
+
     async def change_status(
         self, ticket_id: uuid.UUID, expected_version: int, *, target: str, reason: str | None
     ) -> Ticket:
