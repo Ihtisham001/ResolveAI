@@ -73,3 +73,12 @@ export type NotificationOut = Schemas["NotificationOut"];
 export type NotificationType = NotificationOut["type"];
 export type NotificationPage = Schemas["Page_NotificationOut_"];
 export type UnreadCount = Schemas["UnreadCount"];
+
+// Staff app (P5-T8 AI triage panel and AI settings).
+export type TicketAiAnalyses = Schemas["TicketAiAnalyses"];
+export type AiAnalysis = Schemas["AiAnalysis"];
+export type CategorySuggestion = Schemas["CategorySuggestion"];
+export type SentimentResult = Schemas["SentimentResult"];
+export type RerunQueued = Schemas["RerunQueued"];
+export type AiSettings = Schemas["AiSettings"];
+export type AiSettingsUpdate = Schemas["AiSettingsUpdate"];

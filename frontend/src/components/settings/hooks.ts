@@ -6,7 +6,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useApi } from "@/components/data/query-provider";
 import { inboxKeys } from "@/components/inbox/hooks";
-import type { CategoryCreate, CategoryUpdate, StaffRole, UserUpdate } from "@/lib/api/types";
+import type {
+  AiSettingsUpdate,
+  CategoryCreate,
+  CategoryUpdate,
+  StaffRole,
+  UserUpdate,
+} from "@/lib/api/types";
 import { settingsApi } from "@/lib/settings/api";
 
 export const settingsKeys = {
@@ -15,6 +21,7 @@ export const settingsKeys = {
   staff: () => [...inboxKeys.all, "users", "all"] as const,
   roles: () => [...inboxKeys.all, "roles"] as const,
   invitations: () => [...inboxKeys.all, "invitations"] as const,
+  ai: () => [...inboxKeys.all, "ai-settings"] as const,
 };
 
 export function useStaff() {
@@ -94,5 +101,19 @@ export function useUpdateCategory() {
     mutationFn: ({ categoryId, changes }: { categoryId: string; changes: CategoryUpdate }) =>
       settingsApi.updateCategory(api, categoryId, changes),
     onSettled: () => queries.invalidateQueries({ queryKey: inboxKeys.categories() }),
+  });
+}
+
+export function useAiSettings() {
+  const api = useApi();
+  return useQuery({ queryKey: settingsKeys.ai(), queryFn: () => settingsApi.aiSettings(api) });
+}
+
+export function useUpdateAiSettings() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: AiSettingsUpdate) => settingsApi.updateAiSettings(api, changes),
+    onSuccess: (saved) => queries.setQueryData(settingsKeys.ai(), saved),
   });
 }

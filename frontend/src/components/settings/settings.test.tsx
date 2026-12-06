@@ -32,6 +32,7 @@ import type {
   UserOut,
 } from "@/lib/api/types";
 
+import { AiSettingsPage } from "./ai-settings-page";
 import { CategoriesPage } from "./categories-page";
 import { SettingsHome } from "./settings-home";
 import { SettingsLayout } from "./settings-layout";
@@ -508,5 +509,57 @@ describe("CategoriesPage (P4-T6)", () => {
     const { api } = fakeApi(categoryRoutes({ categories: [] }));
     renderWith(api, <CategoriesPage />);
     expect(await screen.findByText("No categories yet")).toBeDefined();
+  });
+});
+
+describe("AiSettingsPage (P5-T8)", () => {
+  it("is a settings tab for settings.manage", () => {
+    identity.permissions = ["settings.manage"];
+    identity.pathname = "/app/settings/ai";
+    renderWith(fakeApi({}).api, <SettingsLayout>content</SettingsLayout>);
+    const tabs = within(screen.getByRole("navigation", { name: "Settings" })).getAllByRole("link");
+    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("aria-current")])).toEqual([
+      ["Categories", null],
+      ["AI triage", "page"],
+    ]);
+  });
+
+  it("shows the saved settings, checks the threshold and saves both", async () => {
+    const { api, calls } = fakeApi({
+      "GET /ai-settings": () => ({ auto_apply_ai_category: false, ai_confidence_threshold: 0.6 }),
+      "PATCH /ai-settings": (options) => options.body,
+    });
+    renderWith(api, <AiSettingsPage />);
+    const auto = await screen.findByLabelText("Set categories automatically");
+    const threshold = screen.getByLabelText("Confidence threshold (%)");
+    expect((auto as HTMLInputElement).checked).toBe(false);
+    expect((threshold as HTMLInputElement).value).toBe("60");
+
+    fireEvent.change(threshold, { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter a whole number from 50 to 99.")).toBeDefined();
+    expect(calls.some((call) => call.key === "PATCH /ai-settings")).toBe(false);
+
+    fireEvent.change(threshold, { target: { value: "75" } });
+    fireEvent.click(auto);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeDefined();
+    const patch = calls.find((call) => call.key === "PATCH /ai-settings");
+    expect(patch?.options.body).toEqual({
+      auto_apply_ai_category: true,
+      ai_confidence_threshold: 0.75,
+    });
+  });
+
+  it("shows an error with a retry when the settings cannot be loaded", async () => {
+    const { api } = fakeApi({
+      "GET /ai-settings": () => {
+        throw problem(403, "Forbidden");
+      },
+    });
+    renderWith(api, <AiSettingsPage />);
+    expect((await screen.findByTestId("error-state")).textContent).toContain(
+      "Could not load the AI settings",
+    );
   });
 });

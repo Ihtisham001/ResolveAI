@@ -61,7 +61,7 @@ function category(id: string | null, names: NameBook): string {
 }
 
 export interface EventView {
-  /** Who did it ("You", a name, or "System"). */
+  /** Who did it ("You", a name, "AI" or "System"). */
   actor: string;
   /** What happened, in a sentence fragment after the actor. */
   summary: string;
@@ -72,7 +72,9 @@ export interface EventView {
 /** One history entry in words ("changed the status from Open to In progress"). */
 export function describeEvent(event: TicketEvent, names: NameBook): EventView {
   const actor = !event.actor
-    ? "System"
+    ? event.actor_type === "ai"
+      ? "AI"
+      : "System"
     : event.actor.id === names.me
       ? "You"
       : event.actor.full_name;
@@ -98,10 +100,14 @@ export function describeEvent(event: TicketEvent, names: NameBook): EventView {
       return view(
         `changed the priority from ${priorityLabel(text(from, "priority"))} to ${priorityLabel(text(to, "priority"))}`,
       );
-    case "category_changed":
-      return view(
-        `changed the category from ${category(text(from, "category_id"), names)} to ${category(text(to, "category_id"), names)}`,
-      );
+    case "category_changed": {
+      const change = `from ${category(text(from, "category_id"), names)} to ${category(text(to, "category_id"), names)}`;
+      // P5-T8: an agent accepting the AI's suggestion, or the AI applying it (auto-apply).
+      if (event.metadata.accepted_suggestion === true) {
+        return view(`applied the AI's suggested category, ${change}`);
+      }
+      return view(`changed the category ${change}`);
+    }
     case "assigned": {
       const assignee = text(to, "assignee_id");
       if (!assignee) return view(`unassigned ${person(text(from, "assignee_id"), names)}`);

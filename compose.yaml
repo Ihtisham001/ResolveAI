@@ -138,9 +138,11 @@ services:
       - ./backend/migrations:/app/migrations
       - ./models:/models:ro
     healthcheck:
+      # `arq --check` imports the worker settings, ML runtime included (~3 s locally since P5-T8),
+      # so a busy CI runner needs more than 5 s.
       test: ["CMD", "arq", "--check", "app.worker.settings.WorkerSettings"]
       interval: 15s
-      timeout: 5s
+      timeout: 20s
       retries: 4
       start_period: 15s
 
