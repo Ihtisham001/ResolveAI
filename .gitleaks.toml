@@ -1,0 +1,12 @@
+# gitleaks configuration: the default rules, plus one narrow exception.
+[extend]
+useDefault = true
+
+# models.lock.json pins model files by sha256. A file named tokenizer.json makes the hash look like
+# an API key to the generic rule. Only 64-hex-digit values in that one file are exempt.
+[[allowlists]]
+description = "sha256 digests in the model lock"
+condition = "AND"
+paths = ['''^backend/ml_runtime/models\.lock\.json$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']
