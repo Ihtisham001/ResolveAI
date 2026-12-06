@@ -23,6 +23,8 @@ class SourceFile:
     name: str
     url: str
     max_bytes: int  # refuse anything larger: a guard against a wrong or hostile response
+    # This file's exact CSV columns, when a source's files differ (D9); else the source's.
+    columns: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,28 @@ _BANKING77_REVISION = "57ec275d8078af65b7731c2a98be812d844a6d6b"
 _BANKING77_RAW = (
     f"https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/{_BANKING77_REVISION}"
 )
+
+# Mendeley Data "Help Desk Tickets" v1 (DOI 10.17632/btm76zndnt.1): the public file URLs of
+# version 1. A published Mendeley version is immutable; the sha256 in the manifest pins the bytes.
+_HELPDESK_VERSION = "btm76zndnt.1"
+_HELPDESK_FILES = "https://data.mendeley.com/public-files/datasets/btm76zndnt/files"
+_HELPDESK_ISSUE_COLUMNS = (
+    "id", "started", "ended", "issue_num", "issue_proj", "issue_reporter", "issue_assignee",
+    "issue_contr_count", "issue_type", "issue_priority", "issue_created",
+    "issue_resolution_date", "issue_resolution", "issue_status", "issue_comments_count",
+    "last_change_date",
+    *(
+        f"{prefix}_{step}"
+        for step in (
+            "in_review", "deployment", "resolved", "open", "monitoring", "done",
+            "pending_customer_approval", "rejected", "testing_monitoring", "in_progress",
+            "reopened", "to_do", "validation", "resolved_under_monitoring", "closed", "waiting",
+            "cancelled", "under_review", "approved", "pending_deployment",
+        )
+        for prefix in ("wf", "wfe")
+    ),
+    "wf_total_time", "processing_steps",
+)  # fmt: skip
 
 SOURCES: dict[str, Source] = {
     "D1": Source(
@@ -130,5 +154,37 @@ SOURCES: dict[str, Source] = {
             for name in ("emotions.txt", "train.tsv", "test.tsv")
         ),
         format="goemotions",
+    ),
+    "D9": Source(
+        id="D9",
+        title="Help Desk Tickets (issues and sample utterances), evaluation only",
+        homepage="https://data.mendeley.com/datasets/btm76zndnt/1",
+        revision=_HELPDESK_VERSION,
+        licence="CC-BY-4.0",
+        licence_url="https://creativecommons.org/licenses/by/4.0/",
+        files=(
+            SourceFile(
+                name="issues.csv",
+                url=f"{_HELPDESK_FILES}/2018b884-181a-482b-8a06-a86bbf41f4e7/file_downloaded",
+                max_bytes=40 * 1024 * 1024,
+                columns=_HELPDESK_ISSUE_COLUMNS,
+            ),
+            SourceFile(
+                name="sample_utterances.csv",
+                url=f"{_HELPDESK_FILES}/4e1eec04-5c2f-44f5-a855-690519f57f4d/file_downloaded",
+                max_bytes=10 * 1024 * 1024,
+                columns=(
+                    "issueid",
+                    "id",
+                    "comment_seq",
+                    "utr_seq",
+                    "author",
+                    "created",
+                    "is_private",
+                    "actionbody",
+                    "author_role",
+                ),
+            ),
+        ),
     ),
 }

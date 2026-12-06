@@ -276,6 +276,19 @@ def goemotions_sentiment(emotions: list[str]) -> str | None:
     return groups.pop() if len(groups) == 1 else None
 
 
+# D9 Help Desk Tickets: the company's operational priority -> ResolveAI level, for evaluating the
+# priority scorer only (P6-T4). Fixed before any run. The five-step Jira-style scale is collapsed
+# onto four levels by order: both ends of the scale share a level. "unknown" is not a label.
+D9_PRIORITY: dict[str, str | None] = {
+    "Lowest": "low",
+    "Low": "low",
+    "Medium": "medium",
+    "High": "high",
+    "Highest": "critical",
+    "Blocker": "critical",
+    "unknown": None,
+}
+
 _SUFFIX = re.compile(r"_\d+$")
 
 

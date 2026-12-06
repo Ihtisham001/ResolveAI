@@ -129,3 +129,10 @@ commit), not ours. A row gets a sentiment only when all its emotions agree.
 
 Usable rows: train 36,172, test 4,539.
 
+## D9 Help Desk Tickets: operational priority → level (evaluation only)
+
+Fixed in `labels.D9_PRIORITY` before any run (P6-T4). The company's five-step scale is collapsed
+onto ResolveAI's four levels by order: Lowest, Low → Low; Medium → Medium; High → High; Highest,
+Blocker → Critical; `unknown` is left out. Weak labels for the priority scorer's evaluation; never
+used to tune it.
+

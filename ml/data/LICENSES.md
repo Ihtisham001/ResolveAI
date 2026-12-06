@@ -16,6 +16,7 @@ the 400-row runtime parity fixture described under D6 and D8 below.
 | D5 | Customer Support Ticket Dataset (suraj520) | CC0 1.0 (as stated on Kaggle) | Recorded only; not acquired |
 | **D6** | Banking77 | **CC BY 4.0** | **Acquired** 2026-12-06, test split only, **evaluation only** (P5-T5 PR 2) |
 | **D8** | GoEmotions | **Apache 2.0** | **Acquired** 2026-12-06 (train + test): sentiment training and evaluation (P5-T6) |
+| **D9** | Help Desk Tickets (Mendeley Data) | **CC BY 4.0** | **Acquired** 2026-12-07, **evaluation only** of the priority scorer (P6-T4) |
 | **D7** | ABCD (Action-Based Conversations Dataset) | **MIT** | **Acquired** in P5-T2 (approved 2026-12-05): gold-set source (test and dev splits) and training data (train split) |
 
 ## D1: Bitext customer support (acquired)
@@ -147,6 +148,22 @@ the 400-row runtime parity fixture described under D6 and D8 below.
 | D4 TweetEval, SST-2/5, IMDB, Rotten Tomatoes, dair-ai/emotion | unknown or "other" | licence not verifiable |
 | Financial PhraseBank | CC BY-NC-SA 3.0 | non-commercial |
 | Yelp reviews, Amazon reviews | provider terms restrict use | terms |
+
+## D9: Help Desk Tickets (acquired 2026-12-07, evaluation only)
+
+- **Source:** Mendeley Data, https://data.mendeley.com/datasets/btm76zndnt/1 (DOI
+  10.17632/btm76zndnt.1, version 1), files `issues.csv` and `sample_utterances.csv` (sha256 in
+  [manifest.json](manifest.json)).
+- **Licence:** Creative Commons Attribution 4.0 International (SPDX `CC-BY-4.0`), as stated on
+  the dataset page. Checked 2026-12-07. The page footer reserves text and data mining rights for
+  Elsevier's site content but says "For all open access content, the Creative Commons licensing
+  terms apply"; this dataset is published under CC BY 4.0.
+- **What it allows / obligations:** as D6: any use with attribution, a licence link and an
+  indication of changes. We do not redistribute the data; reports hold aggregates only.
+- **Attribution we give:** "Help Desk Tickets, Mohammad Abdellatif, Mendeley Data, V1,
+  doi:10.17632/btm76zndnt.1, CC BY 4.0", in the data card and the priority report.
+- **Use:** weak-label evaluation of the priority scorer only (owner's decision, 2026-12-07).
+  [Data card](cards/D9_helpdesk.md).
 
 ## Pretrained model used for comparison (P5-T6)
 
