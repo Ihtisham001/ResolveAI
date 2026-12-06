@@ -170,6 +170,14 @@ Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, 
 **ticket_links**: duplicates/related (FR-5.4)
 - `id` PK · `organization_id` · `source_ticket_id` · `target_ticket_id` · `link_type` (duplicate, related) · `status` (suggested, confirmed, rejected) · `similarity real` · `method` (embedding/tfidf) · `decided_by` · `decided_at` · `created_at`
 - **UQ** `(source_ticket_id, target_ticket_id, link_type)` · CK `source <> target`
+- *Implemented in P6-T3 (migration 0010; D-P6T3-1):* only **decisions** are stored. `status` is
+  `confirmed` or `rejected` (no `suggested` rows: possible duplicates are computed when similar
+  tickets are read, at the organisation's current `duplicate_threshold`); `method` became
+  `origin` (`suggestion` or `manual`, the model is known from `similarity`); `decided_by` and
+  `decided_at` are required. Uniqueness is per **unordered** pair: unique index on
+  `(organization_id, least(source, target), greatest(source, target), link_type)`. Composite FKs to
+  the organisation's tickets and user; forced RLS; the app role has no DELETE (unlinking sets
+  `rejected`).
 
 **customer_feedback**
 - `id` PK · `organization_id` · `ticket_id` **UQ** · `customer_id` · `rating smallint` CK 1–5 · `comment` · `created_at`

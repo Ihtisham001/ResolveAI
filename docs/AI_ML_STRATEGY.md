@@ -237,6 +237,10 @@ score = base[category]                                  # e.g. Account Access 30
   suggests a neighbour for about 3% of tickets, while bge-small meets the same precision target at
   recall 0.10; P6-T3 should treat the threshold as a per-org setting and show "similar tickets"
   (top-K) rather than rely on the duplicate hint.
+- **P6-T3 (in progress):** the agent sees the top-5 similar tickets whatever the threshold; the
+  possible-duplicate hint uses the organisation's `duplicate_threshold` (default 0.95, adjustable
+  0.70–0.99, can be switched off) and is computed on read, so a changed threshold applies at once.
+  Linking is always an agent's confirmed decision.
 
 ### 3.5 RAG response assistant (M6)
 

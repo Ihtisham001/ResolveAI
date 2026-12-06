@@ -7,6 +7,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.ai_triage.service import MAX_THRESHOLD, MIN_THRESHOLD
+from app.modules.similarity import settings as dup
 from app.modules.tickets.schemas import CategoryRef
 
 
@@ -76,6 +77,7 @@ class ApplyAnalysis(BaseModel):
 
 
 Threshold = Annotated[float, Field(ge=MIN_THRESHOLD, le=MAX_THRESHOLD)]
+DuplicateThreshold = Annotated[float, Field(ge=dup.MIN_THRESHOLD, le=dup.MAX_THRESHOLD)]
 
 
 class AiSettings(BaseModel):
@@ -85,6 +87,13 @@ class AiSettings(BaseModel):
     ai_confidence_threshold: float = Field(
         description="Below this confidence an analysis needs review and is never auto-applied"
     )
+    duplicate_suggestions_enabled: bool = Field(
+        description="Flag similar tickets at or above duplicate_threshold as possible duplicates"
+    )
+    duplicate_threshold: float = Field(
+        description="Cosine similarity for a possible-duplicate hint (0.70 to 0.99). The default "
+        "0.95 is a starting point, not a validated duplicate-detection threshold"
+    )
 
 
 class AiSettingsUpdate(BaseModel):
@@ -92,11 +101,13 @@ class AiSettingsUpdate(BaseModel):
 
     auto_apply_ai_category: bool | None = None
     ai_confidence_threshold: Threshold | None = None
+    duplicate_suggestions_enabled: bool | None = None
+    duplicate_threshold: DuplicateThreshold | None = None
 
     @model_validator(mode="after")
     def _something_to_change(self) -> Self:
         if not self.model_fields_set:
-            raise ValueError("provide auto_apply_ai_category and/or ai_confidence_threshold")
+            raise ValueError("provide at least one setting to change")
         for name in self.model_fields_set:
             if getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null")

@@ -229,6 +229,42 @@ def ticket_with_analysis(ctx: Ctx) -> uuid.UUID:
     return ticket_id
 
 
+_LINK_TARGET_OF: dict[uuid.UUID, uuid.UUID] = {}  # ticket id -> another ticket (link routes)
+
+
+def ticket_with_link_target(ctx: Ctx) -> uuid.UUID:
+    """The organisation's first ticket, with its second as the link target (P6-T3).
+
+    Reuses the fixture's tickets: new ones would push the customer's own tickets off the first
+    page of the portal list. Confirming and rejecting the same pair again is idempotent (200).
+    """
+    ticket_id, target = ctx.org.ticket_ids[0], ctx.org.ticket_ids[1]
+    _LINK_TARGET_OF[ticket_id] = target
+    return ticket_id
+
+
+def ticket_with_link(ctx: Ctx) -> uuid.UUID:
+    """A ticket with a confirmed duplicate link to another ticket of the same organisation."""
+    ticket_id = ticket_with_link_target(ctx)
+    response = ctx.client.post(
+        f"{API}/tickets/{ticket_id}/links",
+        json={"target_ticket_id": str(_LINK_TARGET_OF[ticket_id])},
+        headers=ctx.org.admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    ctx.org.known_ids.add(uuid.UUID(response.json()["id"]))
+    return ticket_id
+
+
+def _link_call(path: str) -> Callable[[uuid.UUID], "Call"]:
+    def call(ticket_id: uuid.UUID) -> Call:
+        # Unknown ticket ids (cross-organisation probes) get a random target: still a 404.
+        target = _LINK_TARGET_OF.get(ticket_id, uuid.uuid4())
+        return Call("POST", f"{API}/tickets/{ticket_id}/{path}", {"target_ticket_id": str(target)})
+
+    return call
+
+
 def _apply_call(ticket_id: uuid.UUID) -> "Call":
     # Unknown ticket ids (cross-organisation probes) get a random analysis id: still a 404.
     analysis = _ANALYSIS_OF.get(ticket_id, uuid.uuid4())
@@ -769,6 +805,49 @@ ROUTES: tuple[Route, ...] = (
         AI_CHANGE,
         resource=Resource(create=ticket_with_analysis, call=_apply_call, snapshot=ticket_snapshot),
     ),
+    # P6-T3 similar tickets and links (FR-5.2 to FR-5.4) ------------------------------------
+    Route(
+        "GET",
+        f"{API}/tickets/{{ticket_id}}/similar",
+        Access.PROTECTED,
+        AI_READ,
+        resource=Resource(
+            create=lambda ctx: ctx.org.ticket_ids[0],
+            call=lambda tid: Call("GET", f"{API}/tickets/{tid}/similar"),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "GET",
+        f"{API}/tickets/{{ticket_id}}/links",
+        Access.PROTECTED,
+        READ_ALL,
+        resource=Resource(
+            create=ticket_with_link,
+            call=lambda tid: Call("GET", f"{API}/tickets/{tid}/links"),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/links",
+        Access.PROTECTED,
+        READ_ALL | UPDATE,
+        resource=Resource(
+            create=ticket_with_link_target, call=_link_call("links"), snapshot=ticket_snapshot
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/links/reject",
+        Access.PROTECTED,
+        READ_ALL | UPDATE,
+        resource=Resource(
+            create=ticket_with_link_target,
+            call=_link_call("links/reject"),
+            snapshot=ticket_snapshot,
+        ),
+    ),
     Route(
         "GET",
         f"{API}/ai-settings",
@@ -987,6 +1066,9 @@ TABLES: tuple[Table, ...] = (
     # P6-T1 (migration 0009): replaced when another embedder is active, never deleted.
     Table("ticket_embeddings", TableKind.TENANT, key_column="ticket_id",
           update_set="updated_at = now()", app_may_delete=False),
+    # P6-T3 (migration 0010): agents' link decisions; a decision changes, a row is never deleted.
+    Table("ticket_links", TableKind.TENANT, update_set="status = 'rejected'",
+          app_may_delete=False),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}

@@ -621,13 +621,16 @@ async def test_apply_refuses_an_analysis_without_a_category(
 
 def test_ai_settings_default_change_and_validation(client: TestClient, api_org: Any) -> None:
     path, admin = f"{API}/ai-settings", api_org.admin.headers
+    duplicates = {"duplicate_suggestions_enabled": True, "duplicate_threshold": 0.95}  # P6-T3
     assert expect(client.get(path, headers=admin), 200) == {
-        "auto_apply_ai_category": False, "ai_confidence_threshold": 0.6,
+        "auto_apply_ai_category": False, "ai_confidence_threshold": 0.6, **duplicates,
     }  # fmt: skip
     changed = expect(client.patch(path, json={"auto_apply_ai_category": True}, headers=admin), 200)
-    assert changed == {"auto_apply_ai_category": True, "ai_confidence_threshold": 0.6}
+    assert changed == {"auto_apply_ai_category": True, "ai_confidence_threshold": 0.6,
+                       **duplicates}  # fmt: skip
     changed = expect(client.patch(path, json={"ai_confidence_threshold": 0.75}, headers=admin), 200)
-    assert changed == {"auto_apply_ai_category": True, "ai_confidence_threshold": 0.75}
+    assert changed == {"auto_apply_ai_category": True, "ai_confidence_threshold": 0.75,
+                       **duplicates}  # fmt: skip
     for bad in ({}, {"ai_confidence_threshold": 0.3}, {"ai_confidence_threshold": 1.0},
                 {"auto_apply_ai_category": None}, {"other": 1}):  # fmt: skip
         assert client.patch(path, json=bad, headers=admin).status_code == 422, bad

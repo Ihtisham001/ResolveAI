@@ -36,7 +36,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
     """One row per ticket table (plus a spare ticket); returns table -> row key."""
     category, ticket, spare, message = uuid7(), uuid7(), uuid7(), uuid7()
     attachment, event, feedback, notification = uuid7(), uuid7(), uuid7(), uuid7()
-    analysis = uuid7()
+    analysis, link = uuid7(), uuid7()
     # The tickets' own customer, so the organisation's fixture customer stays unreferenced
     # (deletable: the harness's DELETE positive control).
     customer = uuid7()
@@ -96,6 +96,13 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
             "VALUES (%s, %s, %s, array_fill(0.05::real, ARRAY[384])::vector)",
             (ticket, org.id, harness_model_id()),
         )
+        # P6-T3: a confirmed duplicate link between the two tickets.
+        conn.execute(
+            "INSERT INTO ticket_links (id, organization_id, source_ticket_id, target_ticket_id, "
+            "link_type, status, origin, decided_by, decided_at) "
+            "VALUES (%s, %s, %s, %s, 'duplicate', 'confirmed', 'manual', %s, now())",
+            (link, org.id, ticket, spare, org.admin_id),
+        )
         conn.execute(
             "INSERT INTO notifications (id, organization_id, user_id, type, payload) "
             "VALUES (%s, %s, %s, 'ticket_assigned', '{}')",
@@ -112,6 +119,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
         "notifications": notification,
         "ticket_ai_analyses": analysis,
         "ticket_embeddings": ticket,  # keyed by its ticket
+        "ticket_links": link,
         SPARE_TICKET: spare,
         TICKET_CUSTOMER: customer,
     }

@@ -11,7 +11,7 @@ from app.modules.customers.models import Customer
 from app.modules.ml_models.models import MlModel
 from app.modules.notifications.models import Notification
 from app.modules.organizations.models import Organization
-from app.modules.similarity.models import TicketEmbedding
+from app.modules.similarity.models import TicketEmbedding, TicketLink
 from app.modules.tickets.models import (
     Attachment,
     CustomerFeedback,
@@ -41,6 +41,7 @@ __all__ = [
     "TicketCategory",
     "TicketEmbedding",
     "TicketEvent",
+    "TicketLink",
     "TicketMessage",
     "TicketSequence",
     "User",

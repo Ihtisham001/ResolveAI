@@ -228,6 +228,19 @@ def insert_for(
                 "VALUES (%s, %s, %s, array_fill(0.1::real, ARRAY[384])::vector)",
                 (rows[SPARE_TICKET], org, harness_model_id()),
             )
+        case "ticket_links":
+            return (
+                "INSERT INTO ticket_links (id, organization_id, source_ticket_id, "
+                "target_ticket_id, link_type, status, origin, decided_by, decided_at) "
+                "VALUES (%s, %s, %s, %s, 'related', 'confirmed', 'manual', %s, now())",
+                (
+                    new,
+                    org,
+                    rows["tickets"],
+                    rows[SPARE_TICKET],
+                    admin,
+                ),  # the fixture's is duplicate
+            )
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 
 

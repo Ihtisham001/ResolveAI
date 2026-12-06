@@ -33,6 +33,7 @@ from app.modules.ai_triage.service import (
 )
 from app.modules.ml_models.models import MlModel
 from app.modules.organizations.models import Organization
+from app.modules.similarity import settings as dup
 from app.modules.tickets.models import Ticket, TicketCategory
 from app.modules.tickets.schemas import CategoryRef
 
@@ -106,6 +107,8 @@ class AnalysisReader:
         return AiSettings(
             auto_apply_ai_category=auto_apply_enabled(stored),
             ai_confidence_threshold=review_threshold(stored),
+            duplicate_suggestions_enabled=dup.suggestions_enabled(stored),
+            duplicate_threshold=dup.duplicate_threshold(stored),
         )
 
     async def update_settings(self, changes: dict[str, Any]) -> AiSettings:
@@ -114,6 +117,10 @@ class AnalysisReader:
             stored[AUTO_APPLY_SETTING] = changes["auto_apply_ai_category"]
         if "ai_confidence_threshold" in changes:
             stored[THRESHOLD_SETTING] = changes["ai_confidence_threshold"]
+        if "duplicate_suggestions_enabled" in changes:
+            stored[dup.ENABLED_SETTING] = changes["duplicate_suggestions_enabled"]
+        if "duplicate_threshold" in changes:
+            stored[dup.THRESHOLD_SETTING] = changes["duplicate_threshold"]
         await self._session.execute(
             update(Organization).where(Organization.id == self._org).values(settings=stored)
         )
