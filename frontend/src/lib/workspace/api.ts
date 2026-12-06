@@ -7,6 +7,8 @@
 import type { ApiFetch } from "@/lib/api/client";
 import type {
   CustomerProfile,
+  RerunQueued,
+  TicketAiAnalyses,
   StaffMessage,
   StaffStatusTarget,
   StaffTicket,
@@ -104,6 +106,24 @@ export const workspaceApi = {
   downloadAttachment(api: ApiFetch, attachmentId: string): Promise<Blob> {
     if (!isUuid(attachmentId)) throw new TypeError("not an attachment id");
     return api<Blob>(`/attachments/${attachmentId}/download`, { responseType: "blob" });
+  },
+
+  /** P5-T8: the latest analysis (`state: "pending"` until the worker has stored one). */
+  getAiAnalysis: (api: ApiFetch, ticketId: string) =>
+    api<TicketAiAnalyses>(ticketPath(ticketId, "/ai-analysis")),
+
+  /** P5-T8: queue a new analysis; earlier ones are kept. */
+  rerunAiAnalysis: (api: ApiFetch, ticketId: string) =>
+    api<RerunQueued>(ticketPath(ticketId, "/ai-analysis/rerun"), { method: "POST" }),
+
+  /** P5-T8: accept an analysis's suggested category (recorded as the agent's change). */
+  applyAiAnalysis(api: ApiFetch, ticket: StaffTicket, analysisId: string): Promise<StaffTicket> {
+    if (!isUuid(analysisId)) throw new TypeError("not an analysis id");
+    return api<StaffTicket>(ticketPath(ticket.id, "/ai-analysis/apply"), {
+      method: "POST",
+      body: { analysis_id: analysisId },
+      headers: ifMatch(ticket.version),
+    });
   },
 
   /** FR-2.12 (P4-T3b): contact details, ticket counts and past CSAT. */

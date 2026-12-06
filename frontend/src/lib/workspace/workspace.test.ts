@@ -77,6 +77,26 @@ describe("describeEvent", () => {
     ).toBe("Cara Customer confirmed the resolution, which closed the ticket");
   });
 
+  it("words AI category changes: the AI applying one, and an agent accepting one (P5-T8)", () => {
+    expect(
+      line({
+        event_type: "category_changed",
+        actor_type: "ai",
+        actor: null,
+        from_value: { category_id: null, source: null },
+        to_value: { category_id: CATEGORY, source: "ai" },
+      }),
+    ).toBe("AI changed the category from none to Billing");
+    expect(
+      line({
+        event_type: "category_changed",
+        from_value: { category_id: null },
+        to_value: { category_id: CATEGORY, source: "ai" },
+        metadata: { analysis_id: "a1", accepted_suggestion: true },
+      }),
+    ).toBe("You applied the AI's suggested category, from none to Billing");
+  });
+
   it("words priority and category changes with names, not ids", () => {
     expect(
       line({

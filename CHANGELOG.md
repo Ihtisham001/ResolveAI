@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- AI triage panel (P5-T8, PR E). The ticket workspace shows the latest analysis to staff with
+  `ai.view`: suggested category with confidence, needs-review and alternatives, sentiment, model
+  versions, Apply (If-Match) and Retry analysis, with pending (polling up to a minute), failed and
+  partial states. History shows AI-made changes as "AI" and accepted suggestions in words.
+  Settings gains an AI triage tab for auto-apply and the confidence threshold.
 - AI triage API (P5-T8, PR D). Staff can read a ticket's analyses
   (`GET /tickets/{id}/ai-analysis`, latest or `?all=true`) with the mapped organisation category
   and the model versions used. They can queue a re-run (`POST .../rerun`, 202) and accept the

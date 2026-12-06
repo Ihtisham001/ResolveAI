@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api/client";
 import type { StaffStatusTarget, StaffTicket } from "@/lib/api/types";
 import { multipartBody } from "@/lib/portal/api";
 import { type Assignee, type TicketChanges, workspaceApi } from "@/lib/workspace/api";
+import { type AiWait, awaitingAnalysis } from "@/lib/workspace/ai";
 import { isConflict } from "@/lib/workspace/format";
 
 export const workspaceKeys = {
@@ -20,7 +21,12 @@ export const workspaceKeys = {
   // P4-T3b: under the inbox lists, so any ticket change refreshes a customer's counts and list.
   customer: (id: string) => [...inboxKeys.lists(), "customer", id] as const,
   customerTickets: (id: string) => [...inboxKeys.lists(), "customer", id, "tickets"] as const,
+  // P5-T8: under the ticket, so any ticket change also refreshes the panel's "applied" state.
+  ai: (id: string) => [...inboxKeys.all, "ticket", id, "ai"] as const,
 };
+
+/** How often the AI panel asks again while an analysis is awaited. */
+export const AI_POLL_MS = 3_000;
 
 /** Tickets the customer panel lists (newest first); the profile's counts give the total. */
 export const CUSTOMER_TICKETS_SHOWN = 5;
@@ -96,7 +102,8 @@ export type TicketAction =
   | { kind: "status"; status: StaffStatusTarget }
   | { kind: "update"; changes: TicketChanges }
   | { kind: "assign"; assignee: Assignee }
-  | { kind: "escalate"; reason: string };
+  | { kind: "escalate"; reason: string }
+  | { kind: "applyAi"; analysisId: string };
 
 export function useTicketAction(ticket: StaffTicket | undefined) {
   const api = useApi();
@@ -107,6 +114,9 @@ export function useTicketAction(ticket: StaffTicket | undefined) {
       if (action.kind === "status") return workspaceApi.changeStatus(api, ticket, action.status);
       if (action.kind === "update") return workspaceApi.update(api, ticket, action.changes);
       if (action.kind === "escalate") return workspaceApi.escalate(api, ticket, action.reason);
+      if (action.kind === "applyAi") {
+        return workspaceApi.applyAiAnalysis(api, ticket, action.analysisId);
+      }
       return workspaceApi.assign(api, ticket, action.assignee);
     },
     onSuccess: changed,
@@ -144,4 +154,25 @@ export function useStaffDownload() {
       saveBlob(await workspaceApi.downloadAttachment(api, id), filename);
     },
   });
+}
+
+/**
+ * P5-T8: the ticket's latest analysis. While one is awaited (none stored yet, or a re-run was just
+ * queued) the panel asks again every few seconds, for up to a minute from `wait.since`; after that
+ * "Retry analysis" is the way forward.
+ */
+export function useAiAnalysis(ticketId: string, enabled: boolean, wait: AiWait) {
+  const api = useApi();
+  return useQuery({
+    queryKey: workspaceKeys.ai(ticketId),
+    queryFn: () => workspaceApi.getAiAnalysis(api, ticketId),
+    enabled,
+    refetchInterval: (query) =>
+      awaitingAnalysis(query.state.data, wait, Date.now()) ? AI_POLL_MS : false,
+  });
+}
+
+export function useRerunAnalysis(ticketId: string) {
+  const api = useApi();
+  return useMutation({ mutationFn: () => workspaceApi.rerunAiAnalysis(api, ticketId) });
 }

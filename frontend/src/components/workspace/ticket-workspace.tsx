@@ -40,6 +40,7 @@ import {
 } from "@/lib/workspace/format";
 import { cn } from "@/lib/utils";
 
+import { AiPanel } from "./ai-panel";
 import { AssigneePicker } from "./assignee-picker";
 import { CustomerPanel } from "./customer-panel";
 import { EscalateDialog } from "./escalate-dialog";
@@ -53,7 +54,7 @@ import {
   useTicketEvents,
 } from "./hooks";
 
-/** `/app/tickets/[ticketId]`: the ticket workspace (P4-T2; two panes until the AI panel). */
+/** `/app/tickets/[ticketId]`: the ticket workspace (P4-T2; AI triage panel under the details, P5-T8). */
 export function TicketWorkspacePage({ ticketId }: { ticketId: string }) {
   const back = (
     <Link href="/app/inbox" className="flex w-fit items-center gap-1 text-sm hover:underline">
@@ -77,6 +78,7 @@ function NotFound() {
 }
 
 function Workspace({ ticketId }: { ticketId: string }) {
+  const me = useMe();
   const ticket = useStaffTicket(ticketId);
   if (ticket.isPending) {
     return (
@@ -107,7 +109,12 @@ function Workspace({ ticketId }: { ticketId: string }) {
       </header>
       {/* Phones: details, conversation, customer. Wide screens: details and customer on the left. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-        <Details ticket={data} />
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          <Details ticket={data} />
+          {me.permissions.includes("ai.view") && (
+            <AiPanel ticket={data} permissions={me.permissions} />
+          )}
+        </div>
         <Main ticket={data} />
         <CustomerPanel
           customerId={data.customer.id}
@@ -126,6 +133,7 @@ const ACTION_DONE: Record<TicketAction["kind"], string> = {
   update: "Ticket updated.",
   assign: "Assignment changed.",
   escalate: "Ticket escalated.",
+  applyAi: "Suggested category applied.",
 };
 
 function Details({ ticket }: { ticket: StaffTicket }) {
@@ -142,10 +150,7 @@ function Details({ ticket }: { ticket: StaffTicket }) {
   const run = (next: TicketAction) => action.mutate(next);
 
   return (
-    <aside
-      aria-label="Ticket details"
-      className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1"
-    >
+    <aside aria-label="Ticket details" className="flex flex-col gap-4">
       <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
         <dt className="text-muted-foreground">Status</dt>
         <dd>

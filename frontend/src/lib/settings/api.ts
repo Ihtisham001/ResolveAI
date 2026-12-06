@@ -6,6 +6,8 @@
 
 import type { ApiFetch } from "@/lib/api/client";
 import type {
+  AiSettings,
+  AiSettingsUpdate,
   CategoryCreate,
   CategoryOut,
   CategoryUpdate,
@@ -72,4 +74,10 @@ export const settingsApi = {
 
   updateCategory: (api: ApiFetch, categoryId: string, changes: CategoryUpdate) =>
     api<CategoryOut>(idPath("/ticket-categories", categoryId), { method: "PATCH", body: changes }),
+
+  /** P5-T8: auto-apply and the confidence threshold of the AI triage. */
+  aiSettings: (api: ApiFetch) => api<AiSettings>("/ai-settings"),
+
+  updateAiSettings: (api: ApiFetch, changes: AiSettingsUpdate) =>
+    api<AiSettings>("/ai-settings", { method: "PATCH", body: changes }),
 };
