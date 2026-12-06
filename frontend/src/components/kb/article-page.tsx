@@ -27,6 +27,7 @@ import { isConflict } from "@/lib/workspace/format";
 import { useArticle, useArticleAction } from "./hooks";
 import { StatusBadge } from "./kb-list";
 import { Markdown } from "./markdown";
+import { IndexBadge } from "./passages";
 
 export function ArticlePage({ articleId }: { articleId: string }) {
   return (
@@ -141,6 +142,9 @@ function Editor({ article }: { article: KbArticle }) {
     >
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={article.status} />
+        {(article.status === "published" || article.index_status !== "not_indexed") && (
+          <IndexBadge status={article.index_status} />
+        )}
         <span className="text-xs text-muted-foreground" data-testid="article-meta">
           Version {article.version}
           {article.updated_by ? ` · last change by ${article.updated_by.full_name}` : ""} ·{" "}

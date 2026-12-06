@@ -63,3 +63,31 @@ class ArticleCounts(BaseModel):
     draft: int = Field(ge=0)
     published: int = Field(ge=0)
     archived: int = Field(ge=0)
+
+
+class SearchArticleRef(BaseModel):
+    id: uuid.UUID
+    title: str
+    category: CategoryRef | None
+
+
+class SearchHit(BaseModel):
+    article: SearchArticleRef
+    chunk_id: uuid.UUID
+    heading_path: str = Field(description="Headings the passage sits under")
+    snippet: str = Field(description="The passage, at most 400 characters")
+    score: float = Field(description="Reciprocal Rank Fusion score")
+    matched_by: list[Literal["meaning", "keywords"]]
+    similarity: float | None = Field(description="Cosine similarity, when matched by meaning")
+
+
+class SearchResults(BaseModel):
+    query: str
+    mode: Literal["hybrid", "keyword_only"] = Field(
+        description="keyword_only: no text-similarity model is available"
+    )
+    results: list[SearchHit]
+
+
+class KbSuggestions(SearchResults):
+    ticket_id: uuid.UUID

@@ -13,6 +13,7 @@
 """
 
 import uuid
+from urllib.parse import parse_qsl
 
 import pytest
 
@@ -159,11 +160,14 @@ def test_an_organisation_id_query_parameter_changes_nothing(
 ) -> None:
     call = route.build(ctx_b)
     headers = world.b.principals[route.actor].headers
-    baseline = ctx_b.client.get(call.path, params=PAGE if route.paginated else {}, headers=headers)
+    # Keep the route's own query (e.g. /kb/search?q=...): params= would replace it.
+    path, _, query = call.path.partition("?")
+    own = {**dict(parse_qsl(query)), **(PAGE if route.paginated else {})}
+    baseline = ctx_b.client.get(path, params=own, headers=headers)
     assert baseline.status_code == 200, baseline.text
     for value in (str(world.a.id), str(uuid.uuid4())):
-        params = {**(PAGE if route.paginated else {}), "organization_id": value}
-        response = ctx_b.client.get(call.path, params=params, headers=headers)
+        params = {**own, "organization_id": value}
+        response = ctx_b.client.get(path, params=params, headers=headers)
         assert response.status_code == 200, response.text
         assert body_of(route, response) == body_of(route, baseline)
 

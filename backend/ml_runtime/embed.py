@@ -85,6 +85,10 @@ class Embedder:
             )
         return cls(session, tokenizer, info)
 
+    def count_tokens(self, text: str) -> int:
+        """Tokens the model reads for ``text`` (with [CLS] and [SEP]; capped at the maximum)."""
+        return len(self._tokenizer.encode(text).ids)
+
     def embed(self, texts: list[str]) -> np.ndarray:
         """One unit-length float32 row of ``dimension`` values per text."""
         if not texts:

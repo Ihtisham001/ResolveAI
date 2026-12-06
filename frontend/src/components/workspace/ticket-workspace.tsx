@@ -53,6 +53,7 @@ import {
   useTicketAction,
   useTicketEvents,
 } from "./hooks";
+import { KnowledgePanel } from "./knowledge-panel";
 import { SimilarPanel } from "./similar-panel";
 
 /** `/app/tickets/[ticketId]`: the ticket workspace (P4-T2; AI triage panel under the details, P5-T8). */
@@ -118,6 +119,7 @@ function Workspace({ ticketId }: { ticketId: string }) {
               <SimilarPanel ticket={data} permissions={me.permissions} />
             </>
           )}
+          {me.permissions.includes("kb.read") && <KnowledgePanel ticket={data} />}
         </div>
         <Main ticket={data} />
         <CustomerPanel

@@ -28,6 +28,8 @@ UNBOUND_SESSION_ALLOWED = {
     "registry (no organisation, read-only for the app role)",
     ("modules/similarity/jobs.py", "sweep_unembedded"): "calls only the SECURITY DEFINER "
     "ai_unembedded_tickets(), which returns ids; each job then binds its organisation",
+    ("modules/knowledge/jobs.py", "sweep_unindexed"): "calls only the SECURITY DEFINER "
+    "kb_articles_to_index(), which returns ids; each job then binds its organisation",
 }
 # (file, function) -> why session.get() (identity-map lookup without SQL) is safe there.
 SESSION_GET_ALLOWED = {

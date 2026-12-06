@@ -4,8 +4,9 @@
   as for an article of another organisation. ``kb.manage`` sees and changes every article.
 * Every change needs ``If-Match`` with the version the editor saw (409 when stale), like tickets.
 * "Delete" archives: nothing is removed. An archived article can be edited and published again.
-* Publishing and archiving are written to the audit log. Indexing for search follows in P7-T2:
-  ``index_status`` stays ``not_indexed`` until then.
+* Publishing and archiving are written to the audit log.
+* **Indexing (P7-T2):** publishing, editing a published article and archiving one mark it
+  ``queued``; the router then enqueues ``index_article`` after the commit (``needs_indexing``).
 """
 
 import uuid
@@ -127,6 +128,8 @@ class ArticleService(TenantRepository[KnowledgeArticle]):
         changes = {k: v for k, v in changes.items() if getattr(article, k) != v}
         if not changes:
             return article
+        if article.status == "published" and changes.keys() & {"title", "body_markdown"}:
+            changes["index_status"] = "queued"
         return await self._apply(article, changes)
 
     async def publish(self, article_id: uuid.UUID, version: int) -> KnowledgeArticle:
@@ -137,8 +140,10 @@ class ArticleService(TenantRepository[KnowledgeArticle]):
             raise ConflictError("An article needs a body before it can be published.")
         now = self._clock()
         article = await self._apply(
-            article, {"status": "published", "published_at": now, "archived_at": None}
-        )
+            article,
+            {"status": "published", "published_at": now, "archived_at": None,
+             "index_status": "queued"},
+        )  # fmt: skip
         self._audit("kb.article_published", article)
         return article
 
@@ -146,7 +151,10 @@ class ArticleService(TenantRepository[KnowledgeArticle]):
         article = await self._locked(article_id, version)
         if article.status == "archived":
             return article
-        article = await self._apply(article, {"status": "archived", "archived_at": self._clock()})
+        changes: dict[str, Any] = {"status": "archived", "archived_at": self._clock()}
+        if article.index_status != "not_indexed":
+            changes["index_status"] = "queued"  # the job removes its chunks
+        article = await self._apply(article, changes)
         self._audit("kb.article_archived", article)
         return article
 

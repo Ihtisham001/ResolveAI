@@ -112,10 +112,13 @@ services:
       # RESOLVEAI_ATTACHMENTS_ENABLED=false in .env to refuse uploads (as on the hosted demo, D-07).
       RESOLVEAI_ATTACHMENTS_DIR: /data/attachments
       RESOLVEAI_ATTACHMENTS_ENABLED: ${RESOLVEAI_ATTACHMENTS_ENABLED:-true}
+      # Knowledge base search (P7-T2) embeds the query with the registry's active embedder.
+      RESOLVEAI_MODELS_DIR: /models
     volumes:
       - ./backend/app:/app/app
       - ./backend/migrations:/app/migrations
       - attachments_data:/data/attachments
+      - ./models:/models:ro
     ports:
       - "127.0.0.1:${RESOLVEAI_API_PORT:-8000}:8000"
     healthcheck:

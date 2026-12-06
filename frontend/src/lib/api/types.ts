@@ -88,6 +88,10 @@ export type KbArticleSummary = Schemas["ArticleSummary"];
 export type KbArticleStatus = KbArticle["status"];
 export type KbArticleCounts = Schemas["ArticleCounts"];
 export type KbArticlePage = { items: KbArticleSummary[]; next_cursor: string | null };
+export type KbIndexStatus = KbArticle["index_status"];
+export type KbSearchResults = Schemas["SearchResults"];
+export type KbSearchHit = Schemas["SearchHit"];
+export type KbSuggestions = Schemas["KbSuggestions"];
 // P6-T4 priority recommendation
 export type PriorityRecommendation = Schemas["PriorityRecommendation"];
 export type PriorityReason = Schemas["PriorityReason"];

@@ -247,6 +247,14 @@ def insert_for(
                 "author_id, updated_by) VALUES (%s, %s, 'Probe', '', %s, %s)",
                 (new, org, admin, admin),
             )
+        case "knowledge_chunks":
+            return (
+                "INSERT INTO knowledge_chunks (id, organization_id, article_id, article_version, "
+                "chunk_index, heading_path, content, token_count, embedding, model_id) "
+                "VALUES (%s, %s, %s, 1, 1, '', 'Probe', 1, "
+                "array_fill(0.1::real, ARRAY[384])::vector, %s)",
+                (new, org, rows["knowledge_articles"], harness_model_id()),
+            )
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 
 

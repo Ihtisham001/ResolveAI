@@ -265,6 +265,37 @@ def article_snapshot(ctx: Ctx, article_id: uuid.UUID) -> dict[str, Any] | None:
     return body
 
 
+_INDEXED: dict[uuid.UUID, uuid.UUID] = {}  # organisation -> a published article with a chunk
+
+
+def indexed_article(ctx: Ctx) -> uuid.UUID:
+    """A published article with one chunk (inserted directly: keyword search needs no model)."""
+    article_id = published_article(ctx)
+    with psycopg.connect(libpq_dsn(os.environ["RESOLVEAI_TEST_DATABASE_URL"])) as conn:
+        conn.execute("SELECT set_config('app.org_id', %s, true)", (str(ctx.org.id),))
+        conn.execute(
+            "INSERT INTO knowledge_chunks (id, organization_id, article_id, article_version, "
+            "chunk_index, heading_path, content, token_count, embedding, model_id) "
+            "SELECT gen_random_uuid(), %s, id, version, 0, 'Refunds', "
+            "'Payment fails at checkout: refunds within 30 days.', 9, "
+            "array_fill(0.1::real, ARRAY[384])::vector, %s FROM knowledge_articles WHERE id = %s",
+            (ctx.org.id, harness_model_id(), article_id),
+        )
+    _INDEXED[ctx.org.id] = article_id
+    return article_id
+
+
+def _search_kb(ctx: Ctx) -> "Call":
+    indexed_article(ctx)
+    return Call("GET", f"{API}/kb/search?q=checkout")
+
+
+def ticket_with_kb_article(ctx: Ctx) -> uuid.UUID:
+    """A ticket ("Payment fails at checkout") and an indexed article that matches it."""
+    indexed_article(ctx)
+    return new_ticket(ctx)
+
+
 def _list_articles(ctx: Ctx) -> "Call":
     published_article(ctx)  # newest first: the positive control is on the first page
     return Call("GET", f"{API}/kb/articles")
@@ -937,6 +968,26 @@ ROUTES: tuple[Route, ...] = (
         own_ids=lambda org, role: {_NEWEST_PUBLISHED[org.id]},
         paginated=True,
     ),
+    # P7-T2 search (FR-6.2, FR-6.3) ------------------------------------------------------------
+    Route(
+        "GET",
+        f"{API}/kb/search",
+        Access.PROTECTED,
+        KB_READ,
+        prepare=_search_kb,
+        own_ids=lambda org, role: {_INDEXED[org.id]},
+    ),
+    Route(
+        "GET",
+        f"{API}/tickets/{{ticket_id}}/kb-suggestions",
+        Access.PROTECTED,
+        KB_READ | READ_ALL,
+        resource=Resource(
+            create=ticket_with_kb_article,
+            call=lambda tid: Call("GET", f"{API}/tickets/{tid}/kb-suggestions"),
+            snapshot=ticket_snapshot,
+        ),
+    ),
     Route(
         "GET",
         f"{API}/kb/article-counts",
@@ -1225,6 +1276,8 @@ TABLES: tuple[Table, ...] = (
     # P7-T1 (migration 0011): archived, never deleted.
     Table("knowledge_articles", TableKind.TENANT, update_set="title = 'Hacked'",
           app_may_delete=False),
+    # P7-T2 (migration 0012): derived search chunks, replaced wholesale by the indexing job.
+    Table("knowledge_chunks", TableKind.TENANT, update_set="content = 'Hacked'"),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}

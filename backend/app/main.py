@@ -26,6 +26,7 @@ from app.modules.auth.service import AuthService
 from app.modules.customers.router import router as customers_router
 from app.modules.health.router import router as health_router
 from app.modules.knowledge.router import router as knowledge_router
+from app.modules.knowledge.search import QueryEmbedder
 from app.modules.notifications.router import router as notifications_router
 from app.modules.similarity.router import router as similarity_router
 from app.modules.tickets.router import portal_router as tickets_portal_router
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.redis = create_redis(settings)
         # Job queue for ticket analysis (P5-T8); enqueue failures never fail a request.
         app.state.queue = create_queue(settings)
+        app.state.query_embedder = QueryEmbedder()  # loads the embedder on the first KB search
         # Auth endpoints answer 503 until both a database and a JWT secret are configured.
         if app.state.db is not None and settings.jwt_secret is not None:
             app.state.auth = AuthService(app.state.db, settings, redis=app.state.redis)
