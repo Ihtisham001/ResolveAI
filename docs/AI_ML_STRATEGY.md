@@ -278,7 +278,10 @@ embedded is "article title > heading path" plus the chunk. Retrieval: pgvector t
 iterative scan) + `websearch_to_tsquery` full text top 20 → RRF (k = 60); only published
 articles at their current version; keyword-only when no embedder is available. Indexing runs in
 the worker (`index_article`, sweeper every minute); the API embeds queries itself (models mounted
-read-only). Recall@5/MRR are measured on the demo KB in P7-T3.
+read-only). **P7-T3:** on the synthetic demo KB, test recall@5 1.000, MRR 0.877 hybrid vs 0.929
+meaning only; keyword retrieval OR-s the query's words (an AND of every word matched 3% of
+questions in the first run). Sufficiency threshold τ = **0.427** (top passage cosine), chosen on
+dev ([report](../ml/reports/rag/RETRIEVAL_REPORT.md)).
 
 **Local LLM decided (2026-12-07):** `qwen2.5:7b` via Ollama (Apache-2.0; M2 Pro, 16 GB). Generation
 is judged by automatic checks only (citation validity, uncited policy claims, abstention on

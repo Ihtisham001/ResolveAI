@@ -2,8 +2,11 @@
 
 * **Meaning:** the query's vector (active embedder) against chunk vectors, pgvector cosine, top
   ``CANDIDATES`` (HNSW with iterative scan so the organisation filter cannot starve it).
-* **Keywords:** Postgres full text (``websearch_to_tsquery``, English) on heading path + text,
-  ``ts_rank_cd``, top ``CANDIDATES``: exact terms such as "30-day refund" still count.
+* **Keywords:** Postgres full text (English) on heading path + text, top ``CANDIDATES`` by
+  ``ts_rank_cd``: exact terms such as "30-day refund" still count. The query's words are
+  **OR-ed** (any word may match; passages with more and closer matches rank higher). An AND of
+  every word, as ``websearch_to_tsquery`` builds, almost never matches a whole question: the
+  P7-T3 evaluation's first run found the right article for 3% of questions that way.
 * **Fusion:** Reciprocal Rank Fusion, ``1 / (RRF_K + rank)`` summed over both lists.
 * Only chunks of **published** articles at their **current version** from the **active** model
   are searched, always within the caller's organisation (RLS and an explicit filter).
@@ -16,7 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import anyio
-from sqlalchemy import and_, func, select, text
+from sqlalchemy import Text, and_, func, select, text
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
@@ -88,8 +92,12 @@ async def hybrid_search(
     embedded: tuple[MlModel, list[float]] | None,
     *,
     limit: int,
+    use_keywords: bool = True,
 ) -> tuple[str, list[Hit]]:
-    """(mode, hits best first). ``mode`` is ``hybrid`` or ``keyword_only``."""
+    """(mode, hits best first). ``mode`` is ``hybrid`` or ``keyword_only``.
+
+    ``use_keywords=False`` (meaning only) exists for the offline retrieval evaluation (P7-T3).
+    """
     hits: dict[uuid.UUID, Hit] = {}
 
     if embedded is not None:
@@ -112,21 +120,24 @@ async def hybrid_search(
             hit.vector_rank, hit.similarity = rank, round(1.0 - float(row.d), 4)
             hit.score += 1.0 / (RRF_K + rank)
 
-    tsquery = func.websearch_to_tsquery(text("'english'::regconfig"), query)
-    rank_expr = func.ts_rank_cd(KnowledgeChunk.content_tsv, tsquery)
-    rows = (
-        await session.execute(
-            select(KnowledgeChunk.id, KnowledgeChunk.article_id, rank_expr.label("r"))
-            .join(KnowledgeArticle, _current(organization_id))
-            .where(KnowledgeChunk.content_tsv.op("@@")(tsquery))
-            .order_by(rank_expr.desc(), KnowledgeChunk.id)
-            .limit(CANDIDATES)
-        )
-    ).all()
-    for rank, row in enumerate(rows, start=1):
-        hit = hits.setdefault(row.id, Hit(row.id, row.article_id))
-        hit.keyword_rank = rank
-        hit.score += 1.0 / (RRF_K + rank)
+    if use_keywords or embedded is None:
+        tsquery = func.replace(
+            func.plainto_tsquery(text("'english'::regconfig"), query).cast(Text), " & ", " | "
+        ).cast(TSQUERY)
+        rank_expr = func.ts_rank_cd(KnowledgeChunk.content_tsv, tsquery)
+        rows = (
+            await session.execute(
+                select(KnowledgeChunk.id, KnowledgeChunk.article_id, rank_expr.label("r"))
+                .join(KnowledgeArticle, _current(organization_id))
+                .where(KnowledgeChunk.content_tsv.op("@@")(tsquery))
+                .order_by(rank_expr.desc(), KnowledgeChunk.id)
+                .limit(CANDIDATES)
+            )
+        ).all()
+        for rank, row in enumerate(rows, start=1):
+            hit = hits.setdefault(row.id, Hit(row.id, row.article_id))
+            hit.keyword_rank = rank
+            hit.score += 1.0 / (RRF_K + rank)
 
     best = sorted(hits.values(), key=lambda h: (-h.score, str(h.chunk_id)))[:limit]
     if best:
