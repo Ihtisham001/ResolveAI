@@ -13,6 +13,7 @@ import uuid
 from app.core.ids import uuid7
 from tests.integration.conftest import StackUrls
 from tests.integration.identity import Org, as_app
+from tests.integration.security.registry import harness_model_id
 
 # Extra row the harness needs: a ticket without feedback (feedback is one per ticket).
 SPARE_TICKET = "_spare_ticket"
@@ -89,6 +90,12 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
             "error, latency_ms) VALUES (%s, %s, %s, 'created', 'failed', 'probe', 0)",
             (analysis, org.id, ticket),
         )
+        # P6-T1: the harness's own inactive model row (never loaded).
+        conn.execute(
+            "INSERT INTO ticket_embeddings (ticket_id, organization_id, model_id, embedding) "
+            "VALUES (%s, %s, %s, array_fill(0.05::real, ARRAY[384])::vector)",
+            (ticket, org.id, harness_model_id()),
+        )
         conn.execute(
             "INSERT INTO notifications (id, organization_id, user_id, type, payload) "
             "VALUES (%s, %s, %s, 'ticket_assigned', '{}')",
@@ -104,6 +111,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
         "customer_feedback": feedback,
         "notifications": notification,
         "ticket_ai_analyses": analysis,
+        "ticket_embeddings": ticket,  # keyed by its ticket
         SPARE_TICKET: spare,
         TICKET_CUSTOMER: customer,
     }

@@ -419,7 +419,7 @@ async def test_enqueue_failure_is_reported_not_raised() -> None:
 def test_worker_registers_the_analysis_job_and_the_sweeper() -> None:
     names = {getattr(f, "name", getattr(f, "__name__", None)) for f in WorkerSettings.functions}
     assert {"ping", "analyse_ticket"} <= names
-    assert [c.name for c in WorkerSettings.cron_jobs] == ["cron:sweep_unanalysed"]
+    assert "cron:sweep_unanalysed" in [c.name for c in WorkerSettings.cron_jobs]
 
 
 @pytest.fixture(scope="module")
@@ -468,7 +468,8 @@ def test_ticket_creation_queues_an_analysis_after_commit(
     )
     ticket_id = body["id"]
     assert seen == [
-        ("analyse_ticket", str(org.id), ticket_id, "created", f"analyse_ticket:{ticket_id}")
+        ("analyse_ticket", str(org.id), ticket_id, "created", f"analyse_ticket:{ticket_id}"),
+        ("embed_ticket", str(org.id), ticket_id, f"embed_ticket:{ticket_id}"),  # P6-T1
     ]
 
 

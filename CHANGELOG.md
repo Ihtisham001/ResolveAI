@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Ticket embeddings (P6-T1, PR B). Migration 0009 adds `ticket_embeddings`: one 384-d vector per
+  ticket with its `ml_models` row, an HNSW cosine index and RLS (no DELETE for the app role). New
+  tickets queue `embed_ticket` after commit. A per-minute sweeper uses the ids-only SECURITY
+  DEFINER `ai_unembedded_tickets` to embed tickets with no vector from the active embedder
+  (newest first, 200 a minute). That covers lost enqueues, backfill and model switches. In the
+  security harness (table, INSERT probe, guards, least privilege).
 - Embedder runtime (P6-T1, PR A; D-06 decided: ONNX). `ml_runtime.embed` runs
   `sentence-transformers/all-MiniLM-L6-v2` (Apache-2.0) from the model repository's own ONNX export
   at a pinned revision with `onnxruntime` + `tokenizers`, no torch: 384-d mean-pooled, unit-length

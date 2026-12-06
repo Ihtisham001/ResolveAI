@@ -42,6 +42,7 @@ from app.core.storage import AttachmentStorage, StorageError
 from app.core.tenancy import TenantContext
 from app.modules.ai_triage.queue import enqueue_analysis
 from app.modules.auth.dependencies import Auth, CurrentContext, TenantDb, require
+from app.modules.similarity.queue import enqueue_embedding
 from app.modules.tickets import views
 from app.modules.tickets.errors import InvalidIfMatchError, PreconditionRequiredError
 from app.modules.tickets.models import Attachment, Ticket, TicketMessage
@@ -299,6 +300,9 @@ async def create_ticket(
         context.organization_id,
         ticket.id,
         reason="created",
+    )
+    background.add_task(
+        enqueue_embedding, request.app.state.queue, context.organization_id, ticket.id
     )
     return await _customer_ticket(service, ticket)
 
