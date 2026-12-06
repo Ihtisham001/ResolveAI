@@ -80,7 +80,8 @@ fictional clothing store; [data card](../ml/data/cards/D7_abcd.md)).
 | Classifier training | **D1** (26,872 rows) **+ D7 train split** (8,034 conversations), mapped in [LABEL_MAPPING.md](../ml/data/LABEL_MAPPING.md). D7 supplies *Technical Problems* and *Product Complaints*, which D1 lacks. |
 | Classifier evaluation | (a) D1 held-out split, reported as optimistic (EDA: 53–57% of test texts have a near-duplicate in training). (b) **Gold set: role unchanged**: about 600 tickets hand-labelled into all 8 categories, never trained or tuned on, the headline metric. **Source: D7 test and dev splits**, which are **human-written role-play, not real customer tickets**, and every report says so ([GOLD_SET.md](../ml/data/GOLD_SET.md)). Gold-set scores are reported for two models, D1 only and D1 + D7 train, so the effect of sharing a source is visible. |
 | Sentiment | D4 is excluded, so the D4-trained baseline and D4 test evaluation are dropped unless a licensed labelled sentiment set is found (P5-T6). Gold-set sentiment labels may be added in P5-T3. |
-| Duplicate-detection pairs, demo data | Were to draw on D2; to be revisited in Phase 6 and P8-T0 (D7 is a candidate). |
+| Duplicate-detection pairs | **Decided in P6-T2:** no hand-labelled pairs (owner: no manual labelling, ₹0). D7 subflow and D6 intent labels from the datasets' authors serve as **weak supervision for intent similarity**; every pair within D7 dev, D7 test and D6 test is scored. This measures intent-level similar-ticket retrieval, **not duplicate-detection accuracy** (§3.4). |
+| Demo data | Were to draw on D2; to be revisited in P8-T0 (D7 is a candidate). |
 
 EDA findings that shape preprocessing (P5-T4) are in the [EDA report](../ml/reports/eda/EDA_REPORT.md)
 and summarised at the end of LABEL_MAPPING.md.
@@ -223,7 +224,19 @@ score = base[category]                                  # e.g. Account Access 30
   sha256-checked against `models.lock.json`, with mean pooling + L2 norm as sentence-transformers
   does (`ml_runtime/embed.py`). Parity with the PyTorch weights: max |Δ| 4.1e-07 on the fixture
   texts (`python -m resolveai_ml.embedder.fixture`). onnxruntime telemetry is switched off
-  (`ORT_DISABLE_TELEMETRY`). The bge-small comparison and thresholds are P6-T2.
+  (`ORT_DISABLE_TELEMETRY`).
+- **P6-T2 evaluation (done; [report](../ml/reports/similarity/SIMILARITY_REPORT.md)).** No
+  hand-labelled pair set: relevance is "same author intent label" (D7 subflow; D6 intent), weak
+  supervision for **intent similarity**. Two customers asking for the same kind of refund are
+  relevant by this label but are not duplicates; genuine duplicates (same customer, order or
+  incident) are not in these datasets, so **duplicate-detection accuracy is not measured**.
+  Threshold rule (precision ≥ 0.85, lowest such score) and model rule (highest D7 dev PR-AUC; keep
+  the shipped MiniLM unless beaten by > 0.02) were fixed before the run and applied on **D7 dev
+  only**; D7 test and D6 are reported, never tuned on. Outcome: MiniLM kept (dev PR-AUC 0.447 vs
+  bge-small 0.451, TF-IDF 0.332), threshold 0.957. That threshold rests on 22 dev pairs and
+  suggests a neighbour for about 3% of tickets, while bge-small meets the same precision target at
+  recall 0.10; P6-T3 should treat the threshold as a per-org setting and show "similar tickets"
+  (top-K) rather than rely on the duplicate hint.
 
 ### 3.5 RAG response assistant (M6)
 

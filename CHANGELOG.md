@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Similar-ticket evaluation (P6-T2): `python -m resolveai_ml.similarity evaluate` compares TF-IDF, MiniLM (shipped) and bge-small (pinned ONNX export, MIT) on every ticket pair of D7 ABCD dev/test and D6 BANKING77 test. Relevance is the datasets' authors' intent labels (weak supervision for intent similarity, not duplicate-detection accuracy). Threshold (precision ≥ 0.85) and model rule fixed before the run, applied on D7 dev only: MiniLM kept at 0.957. D7 test PR-AUC 0.409 [0.375–0.448] vs bge-small 0.383 and TF-IDF 0.292; ticket-level bootstrap CIs; ONNX/PyTorch parity checked. Report in `ml/reports/similarity/`.
 - Ticket embeddings (P6-T1, PR B). Migration 0009 adds `ticket_embeddings`: one 384-d vector per
   ticket with its `ml_models` row, an HNSW cosine index and RLS (no DELETE for the app role). New
   tickets queue `embed_ticket` after commit. A per-minute sweeper uses the ids-only SECURITY

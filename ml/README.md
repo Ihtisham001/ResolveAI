@@ -16,6 +16,9 @@ Online inference code lives in `backend/ml_runtime/` and only loads versioned ar
 > comparison needs `uv sync --group pretrained` (offline only).
 > The embedder parity fixture (P6-T1) needs `uv sync --group embedder`:
 > `uv run python -m resolveai_ml.embedder.fixture` writes `backend/tests/fixtures/embedder_parity.json`.
+> P6-T2 done: similar-ticket evaluation (TF-IDF vs MiniLM vs bge-small, threshold on D7 dev only):
+> `uv run --group embedder python -m resolveai_ml.similarity evaluate`
+> ([report](reports/similarity/SIMILARITY_REPORT.md); intent similarity, not duplicate accuracy).
 
 Run from `ml/` with [uv](https://docs.astral.sh/uv/): `uv sync`, then `uv run ruff check .` and
 `uv run pytest` (offline; CI runs both). Dataset commands are in [data/README.md](data/README.md).

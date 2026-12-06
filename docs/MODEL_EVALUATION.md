@@ -61,3 +61,35 @@ whatever the pretrained comparison shows. [Report](../ml/reports/sentiment/SENTI
   test cases, not a benchmark).
 - Deployment: 6.3 MB; p50 0.54 ms per text on one CPU thread.
 
+## Similar tickets (P6-T2)
+
+**What is measured:** intent-level similarity, with the datasets' authors' intent labels as
+**weak supervision** (two tickets are relevant when they share an ABCD subflow or a BANKING77
+intent). **This is not a duplicate-detection accuracy figure**: same-intent tickets are usually
+different customers with different problems, and no real duplicates are in these datasets.
+No pair was labelled by hand or by a model. [Report](../ml/reports/similarity/SIMILARITY_REPORT.md).
+
+Every unordered pair in each corpus is scored. Thresholds (precision ≥ 0.85) are chosen on D7 dev
+only and applied unchanged; the recommendation rule (highest D7 dev PR-AUC, keep the shipped
+MiniLM unless beaten by more than 0.02) was fixed before the run. Test intervals: 200 ticket-level
+bootstrap resamples.
+
+| Corpus | Method | PR-AUC [95% CI] | Hit@1 | Hit@5 | MRR@10 |
+|---|---|---|---|---|---|
+| D7 ABCD dev (selection) | TF-IDF / MiniLM / bge-small | 0.332 / 0.447 / 0.451 | 0.649 / 0.790 / 0.772 | 0.882 / 0.914 / 0.923 | 0.751 / 0.845 / 0.837 |
+| D7 ABCD test | TF-IDF | 0.292 [0.261–0.331] | 0.654 | 0.886 | 0.750 |
+| | **MiniLM (shipped)** | **0.409** [0.375–0.448] | 0.788 | 0.911 | 0.841 |
+| | bge-small | 0.383 [0.350–0.423] | 0.778 | 0.921 | 0.839 |
+| D6 BANKING77 test (out of domain) | TF-IDF | 0.109 [0.101–0.118] | 0.488 | 0.763 | 0.604 |
+| | **MiniLM (shipped)** | **0.444** [0.424–0.462] | 0.888 | 0.959 | 0.918 |
+| | bge-small | 0.520 [0.502–0.537] | 0.902 | 0.966 | 0.930 |
+
+- **Outcome by the rule:** MiniLM is kept, threshold **0.957** (cosine). Both embedders beat
+  TF-IDF clearly; MiniLM and bge-small are close in-domain, bge-small is ahead out of domain.
+- **Operating point:** MiniLM's threshold rests on 22 D7 dev pairs (recall 0.002); on D7 test it
+  gives precision 0.944 [0.681–1.000] at recall 0.002 and a suggestion for 2.9% of tickets.
+  bge-small meets the same target on dev at recall 0.104 (test: precision 0.803, recall 0.081).
+  The threshold is a starting point, configurable per organisation.
+- **Limits:** role-played in-domain text (ABCD) and short banking queries (BANKING77); intent
+  labels stand in for relevance; ONNX vs PyTorch parity ≤ 3.9e-07 for both embedders.
+
