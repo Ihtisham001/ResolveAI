@@ -33,7 +33,7 @@ def models_dir() -> Path:
     directory = artifacts.default_models_dir()
     try:
         for spec in LOCK.values():
-            artifacts.read_metadata(spec, directory)
+            artifacts.check_files(spec, directory)
     except artifacts.ArtifactError as error:
         if os.environ.get("RESOLVEAI_REQUIRE_MODELS") == "1":
             raise
@@ -78,11 +78,14 @@ async def test_sync_registers_the_lock_and_activates_one_model_per_task(
         for task, spec in LOCK.items():
             row = await service.active_model(session, task)
             assert row is not None
-            assert (row.version, row.sha256) == (spec.version, spec.sha256["model.joblib"])
-            assert row.artifact_uri == spec.url["model.joblib"]
+            assert (row.version, row.sha256) == (spec.version, spec.sha256[spec.model_file])
+            assert row.artifact_uri == spec.url[spec.model_file]
             assert row.metrics == spec.metrics  # the reported evaluation, from the lock
             assert row.dataset_ref == spec.dataset_ref
-            assert row.training_config["preprocess_version"] == "1"
+            if spec.trained_here:
+                assert row.training_config["preprocess_version"] == "1"
+            else:  # the embedder: how the published model is used, pinned revision included
+                assert row.training_config == spec.config
 
 
 async def test_a_row_that_differs_from_the_lock_is_refused(

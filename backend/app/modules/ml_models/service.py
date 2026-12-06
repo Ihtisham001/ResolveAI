@@ -49,11 +49,16 @@ def _row_values(spec: artifacts.ModelSpec, metadata: dict[str, Any]) -> dict[str
         "task": spec.task,
         "name": spec.name,
         "version": spec.version,
-        "artifact_uri": spec.url[artifacts.MODEL_FILE],
-        "sha256": spec.sha256[artifacts.MODEL_FILE],
+        "artifact_uri": spec.url[spec.model_file],
+        "sha256": spec.sha256[spec.model_file],
         "metrics": spec.metrics,
         "dataset_ref": spec.dataset_ref,
-        "training_config": {k: metadata[k] for k in TRAINING_CONFIG_KEYS if k in metadata},
+        # A pretrained model used as published (the embedder) records how it is used instead.
+        "training_config": (
+            {k: metadata[k] for k in TRAINING_CONFIG_KEYS if k in metadata}
+            if spec.trained_here
+            else spec.config
+        ),
     }
 
 
@@ -74,7 +79,8 @@ async def sync(
 ) -> list[str]:
     """Register every locked version not yet registered; activate one where a task has none.
 
-    Reads each version's metadata.json from the models directory (sha256 checked), so run
+    Reads each version's metadata.json (or, for a pretrained model, hashes its files) from the
+    models directory (sha256 checked), so run
     ``python -m ml_runtime.fetch`` first. With ``skip_missing`` a version whose files were not
     fetched is skipped instead of refused (the Compose ``migrate`` service; a file that is
     present but altered is still refused). Returns what changed.
@@ -84,13 +90,13 @@ async def sync(
     for spec in artifacts.read_lock():
         existing = await _find(session, spec.version)
         if existing is not None:
-            if existing.sha256 != spec.sha256[artifacts.MODEL_FILE] or existing.task != spec.task:
+            if existing.sha256 != spec.sha256[spec.model_file] or existing.task != spec.task:
                 raise RegistryError(f"{spec.version}: registered row differs from the lock")
             continue
-        if skip_missing and not (models_dir / spec.version / artifacts.METADATA_FILE).is_file():
+        if skip_missing and not all((models_dir / spec.version / f).is_file() for f in spec.files):
             changes.append(f"skipped {spec.task} {spec.version} (not fetched)")
             continue
-        metadata = artifacts.read_metadata(spec, models_dir)
+        metadata = artifacts.check_files(spec, models_dir)
         session.add(MlModel(**_row_values(spec, metadata)))
         changes.append(f"registered {spec.task} {spec.version}")
     await session.flush()
@@ -110,7 +116,7 @@ async def activate(session: AsyncSession, version: str) -> MlModel:
     row = await _find(session, version)
     if row is None:
         raise RegistryError(f"{version} is not registered; run `sync` first")
-    if row.sha256 != spec.sha256[artifacts.MODEL_FILE]:
+    if row.sha256 != spec.sha256[spec.model_file]:
         raise RegistryError(f"{version}: registered row differs from the lock")
     # Deactivate first: the one-active-per-task index is checked after each statement.
     await session.execute(
@@ -128,7 +134,7 @@ def load_predictor(row: MlModel, models_dir: Path | None = None) -> Classifier |
     if row.task not in PREDICTORS:
         raise artifacts.ArtifactError(f"no runtime predictor for task {row.task}")
     spec = artifacts.spec_for_version(row.version)
-    if spec.task != row.task or spec.sha256[artifacts.MODEL_FILE] != row.sha256:
+    if spec.task != row.task or spec.sha256[spec.model_file] != row.sha256:
         raise artifacts.ArtifactError(f"{row.version}: registry row differs from the lock")
     predictor: Classifier | Sentiment = PREDICTORS[row.task].from_spec(spec, models_dir)
     return predictor

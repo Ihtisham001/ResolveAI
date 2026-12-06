@@ -200,12 +200,24 @@ def test_fetch_refuses_plain_http() -> None:
         fetch._download("http://example.invalid/model.joblib")
 
 
-def test_lock_names_one_model_per_task_with_release_urls() -> None:
+def test_lock_names_one_model_per_task_with_pinned_urls() -> None:
     specs = artifacts.read_lock()
-    assert sorted(s.task for s in specs) == ["classification", "sentiment"]
+    assert sorted(s.task for s in specs) == ["classification", "embedding", "sentiment"]
     for spec in specs:
-        assert set(spec.sha256) == set(artifacts.FILES)
-        assert all(url.startswith("https://github.com/") for url in spec.url.values())
+        assert set(spec.bytes) == set(spec.sha256)
+        if spec.trained_here:  # our own release
+            assert set(spec.sha256) == set(artifacts.FILES)
+            assert all(url.startswith("https://github.com/") for url in spec.url.values())
+        else:  # the publisher's files at the pinned revision
+            assert set(spec.sha256) == {artifacts.ONNX_FILE, "tokenizer.json"}
+            revision = spec.config["revision"]
+            assert len(revision) == 40
+            assert all(
+                url.startswith(
+                    f"https://huggingface.co/{spec.config['source']}/resolve/{revision}/"
+                )
+                for url in spec.url.values()
+            )
 
 
 # Where each lock metrics block comes from in its report (the registry copies them into ml_models).
@@ -219,6 +231,9 @@ REPORT_SOURCES = {
 def test_lock_metrics_match_the_evaluation_reports() -> None:
     for spec in artifacts.read_lock():
         assert spec.dataset_ref
+        if not spec.trained_here:  # the embedder is evaluated in P6-T2
+            assert spec.metrics == {}
+            continue
         report = json.loads((REPO / spec.metrics["report"]).read_text(encoding="utf-8"))
         blocks = {k: v for k, v in spec.metrics.items() if k != "report"}
         assert blocks

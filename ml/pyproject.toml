@@ -21,6 +21,13 @@ pretrained = [
     "torch>=2.6",
     "transformers>=4.46",
 ]
+# Embedder export (P6-T1): sentence-transformers/all-MiniLM-L6-v2 to ONNX, checked against torch.
+embedder = [
+    "torch>=2.6",
+    "transformers>=4.46",
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+]
 
 [build-system]
 requires = ["hatchling"]

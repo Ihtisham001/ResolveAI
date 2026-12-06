@@ -24,3 +24,13 @@ It contains text from two openly licensed datasets, redistributed under their li
   renamed; labels grouped.
 
 The full licence and attribution record is [ml/data/LICENSES.md](../../../ml/data/LICENSES.md).
+
+## embedder_parity.json
+
+Written by `python -m resolveai_ml.embedder.fixture` (in `ml/`, `--group embedder`). Twelve short
+texts written for this fixture (no dataset text) with the 384-dimensional vectors the original
+PyTorch weights of `sentence-transformers/all-MiniLM-L6-v2` give at the pinned revision (mean
+pooling, L2 norm), after the script has checked the lock's ONNX file agrees to 1e-5.
+`tests/test_ml_runtime_embed.py` checks that `ml_runtime.embed` reproduces them, and keeps three
+similarity orderings the reference model gives (a regression guard, not an evaluation). The model
+is Apache-2.0 and is not redistributed here: only its outputs on these texts are stored.

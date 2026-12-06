@@ -81,6 +81,12 @@ jobs:
           done
           if grep -qE '^[A-Z_]+=change-me' .env; then echo "placeholder value left in .env" >&2; exit 1; fi
 
+      - name: Cache the fetched models (keyed on the lock; fetch still checks every sha256)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: models
+          key: models-${{ hashFiles('backend/ml_runtime/models.lock.json') }}
+
       - name: Fetch the released models (registry tests and the worker load them)
         working-directory: backend
         run: uv run python -m ml_runtime.fetch
@@ -163,6 +169,12 @@ jobs:
       - name: Install dependencies (locked)
         working-directory: backend
         run: uv sync --frozen
+
+      - name: Cache the fetched models (keyed on the lock; fetch still checks every sha256)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: models
+          key: models-${{ hashFiles('backend/ml_runtime/models.lock.json') }}
 
       - name: Fetch the released models (sha256 checked against models.lock.json)
         working-directory: backend

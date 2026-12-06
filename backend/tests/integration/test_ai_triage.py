@@ -64,7 +64,7 @@ async def models(urls: StackUrls, migrated: None) -> AsyncIterator[Path]:
     directory = artifacts.default_models_dir()
     try:
         for spec in artifacts.read_lock():
-            artifacts.read_metadata(spec, directory)
+            artifacts.check_files(spec, directory)
     except artifacts.ArtifactError as error:
         if os.environ.get("RESOLVEAI_REQUIRE_MODELS") == "1":
             raise

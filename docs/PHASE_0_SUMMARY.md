@@ -56,7 +56,7 @@ configuration changes (e.g. switch to a 7B model).
 | D-03 | User belongs to **exactly one org** (simple, safer) vs global users with memberships. | One org. |
 | D-04 | Add a 4th **Manager** role now, or keep 3 roles (permission model supports adding later). | Keep 3 roles now. |
 | D-05 | Hosted demo LLM: **passages-only** (pure ₹0, no third party) vs optionally using a free-tier OpenAI-compatible API (no card, but text leaves the system and free terms can change). | Passages-only by default + recorded video of full local RAG; optional provider supported in code. |
-| D-06 | Hosted embeddings: ONNX runtime on Render vs precomputed demo embeddings (new tickets on the demo then get no similarity). | ONNX if it fits in memory (test in Phase 13), else precompute. |
+| D-06 | Hosted embeddings: ONNX runtime on Render vs precomputed demo embeddings (new tickets on the demo then get no similarity). | ONNX if it fits in memory (test in Phase 13), else precompute. **Decided 2026-12-06 (P6-T1): ONNX.** The official ONNX export of the pinned embedder runs with `onnxruntime` + `tokenizers` (no torch); the Phase 13 memory test still applies. |
 | D-07 | Hosted attachments: disable on demo vs free S3-compatible storage (most require a card). | Disable on demo; full support locally. |
 | D-08 | Public or private GitHub repo? Public = unlimited free Actions minutes + CodeQL, and suits a portfolio. | Public from Phase 1 (no secrets ever committed). |
 | D-09 | Demo company/brand and domain for KB articles (e.g. a fictional e-commerce store "Northwind Goods"). | Fictional e-commerce store (matches categories). |
