@@ -2,11 +2,16 @@
 [extend]
 useDefault = true
 
-# models.lock.json pins model files by sha256. A file named tokenizer.json makes the hash look like
-# an API key to the generic rule. Only 64-hex-digit values in that one file are exempt.
+# Model files are pinned by sha256. A file named tokenizer.json makes the hash look like an API key
+# to the generic rule. Only 64-hex-digit values are exempt, and only in the model lock and the
+# P6-T2 similarity pins and their recorded results.
 [[allowlists]]
-description = "sha256 digests in the model lock"
+description = "sha256 digests of pinned model files"
 condition = "AND"
-paths = ['''^backend/ml_runtime/models\.lock\.json$''']
+paths = [
+  '''^backend/ml_runtime/models\.lock\.json$''',
+  '''^ml/src/resolveai_ml/similarity/encoders\.py$''',
+  '''^ml/reports/similarity/results\.json$''',
+]
 regexTarget = "secret"
 regexes = ['''^[0-9a-f]{64}$''']

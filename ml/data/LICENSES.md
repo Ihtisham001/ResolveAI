@@ -161,3 +161,18 @@ the 400-row runtime parity fixture described under D6 and D8 below.
   in the report.
 - **Attribution we give:** "cardiffnlp/twitter-roberta-base-sentiment-latest, CC BY 4.0",
   citing Loureiro et al., "TimeLMs", ACL 2022 demos.
+
+## Pretrained embedders compared in P6-T2
+
+Checked 2026-12-07 on the Hugging Face model cards at the pinned revisions. Used as published
+(ONNX exports from the model repositories), not fine-tuned, not redistributed.
+
+- `sentence-transformers/all-MiniLM-L6-v2` @ `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`:
+  **Apache-2.0**. The shipped embedder (P6-T1); files and sha256 in
+  `backend/ml_runtime/models.lock.json`.
+- `BAAI/bge-small-en-v1.5` @ `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`: **MIT**. Offline
+  comparison only (`ml/src/resolveai_ml/similarity/encoders.py` pins the sha256 of
+  `onnx/model.onnx` and `tokenizer.json`).
+- **Evaluation data:** D7 ABCD dev + test (MIT) and D6 BANKING77 test (CC BY 4.0, evaluation
+  only), under the terms above. Reports contain aggregate metrics only, no dataset text.
+
