@@ -217,7 +217,13 @@ score = base[category]                                  # e.g. Account Access 30
 - **Thresholds:** chosen from the labelled pair set's precision-recall curve (target precision ≥ 0.85 for "possible duplicate"). The numbers come from data, not a guess. Configurable per org.
 - **Metrics:** PR-AUC, precision/recall at the chosen threshold, recall@5 for "similar tickets" retrieval.
 - **Hosting note:** torch + sentence-transformers needs ~400–600 MB RAM. For the hosted profile, export
-  the model to ONNX and run with `onnxruntime`, or precompute demo embeddings locally. Open decision D-06.
+  the model to ONNX and run with `onnxruntime`, or precompute demo embeddings locally. **D-06 decided
+  (P6-T1): ONNX everywhere.** The backend runs the model repository's own ONNX export
+  (`onnx/model.onnx`) and `tokenizer.json` at a pinned revision, fetched by `ml_runtime.fetch` and
+  sha256-checked against `models.lock.json`, with mean pooling + L2 norm as sentence-transformers
+  does (`ml_runtime/embed.py`). Parity with the PyTorch weights: max |Δ| 4.1e-07 on the fixture
+  texts (`python -m resolveai_ml.embedder.fixture`). onnxruntime telemetry is switched off
+  (`ORT_DISABLE_TELEMETRY`). The bge-small comparison and thresholds are P6-T2.
 
 ### 3.5 RAG response assistant (M6)
 

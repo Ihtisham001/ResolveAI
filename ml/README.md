@@ -14,6 +14,8 @@ Online inference code lives in `backend/ml_runtime/` and only loads versioned ar
 > and a Banking77 subset (`classifier evaluate`; [summary](../docs/MODEL_EVALUATION.md)). P5-T6 done: sentiment
 > baseline on GoEmotions ([report](reports/sentiment/SENTIMENT_REPORT.md)); the pretrained
 > comparison needs `uv sync --group pretrained` (offline only).
+> The embedder parity fixture (P6-T1) needs `uv sync --group embedder`:
+> `uv run python -m resolveai_ml.embedder.fixture` writes `backend/tests/fixtures/embedder_parity.json`.
 
 Run from `ml/` with [uv](https://docs.astral.sh/uv/): `uv sync`, then `uv run ruff check .` and
 `uv run pytest` (offline; CI runs both). Dataset commands are in [data/README.md](data/README.md).

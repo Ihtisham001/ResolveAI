@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Embedder runtime (P6-T1, PR A; D-06 decided: ONNX). `ml_runtime.embed` runs
+  `sentence-transformers/all-MiniLM-L6-v2` (Apache-2.0) from the model repository's own ONNX export
+  at a pinned revision with `onnxruntime` + `tokenizers`, no torch: 384-d mean-pooled, unit-length
+  vectors. The lock's new `embedding` entry fetches the publisher's files (sha256 checked) and
+  carries the model's config; `ml_models sync` registers it. Parity fixture from the PyTorch
+  weights (max |Δ| 4.1e-07). onnxruntime telemetry off. CI caches fetched models by lock hash.
 - AI triage panel (P5-T8, PR E). The ticket workspace shows the latest analysis to staff with
   `ai.view`: suggested category with confidence, needs-review and alternatives, sentiment, model
   versions, Apply (If-Match) and Retry analysis, with pending (polling up to a minute), failed and

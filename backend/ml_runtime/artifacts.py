@@ -8,6 +8,10 @@ scikit-learn version, or whose classes differ from its metadata.
 
 Local layout (same as ml/artifacts/, git-ignored): ``<models_dir>/<version>/model.joblib`` and
 ``metadata.json``. ``python -m ml_runtime.fetch`` fills it.
+
+A pretrained model used as published (the embedder, P6-T1) has no ``metadata.json``: its lock
+entry names its own files, fetched from the publisher at a pinned revision (``urls``), and says
+how it is used in ``config``. Its files are hashed just the same.
 """
 
 import hashlib
@@ -27,7 +31,8 @@ LOCK_PATH = Path(__file__).with_name("models.lock.json")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODEL_FILE = "model.joblib"
 METADATA_FILE = "metadata.json"
-FILES = (MODEL_FILE, METADATA_FILE)
+FILES = (MODEL_FILE, METADATA_FILE)  # a model trained here
+ONNX_FILE = "model.onnx"  # a pretrained model used as published
 
 
 class ArtifactError(ValueError):
@@ -44,6 +49,20 @@ class ModelSpec:
     url: dict[str, str]  # file name -> release asset URL
     dataset_ref: str = ""
     metrics: dict[str, Any] = field(default_factory=dict)  # copied from the evaluation report
+    config: dict[str, Any] = field(default_factory=dict)  # how a pretrained model is used
+
+    @property
+    def files(self) -> tuple[str, ...]:
+        return tuple(self.sha256)
+
+    @property
+    def model_file(self) -> str:
+        """The file the registry row's ``artifact_uri`` and ``sha256`` describe."""
+        return MODEL_FILE if MODEL_FILE in self.sha256 else ONNX_FILE
+
+    @property
+    def trained_here(self) -> bool:
+        return METADATA_FILE in self.sha256
 
 
 def default_models_dir() -> Path:
@@ -60,9 +79,10 @@ def read_lock(path: Path = LOCK_PATH) -> list[ModelSpec]:
             version=entry["version"],
             sha256=entry["sha256"],
             bytes=entry["bytes"],
-            url={f: f"{base}/{entry['version']}.{f}" for f in FILES},
+            url=entry.get("urls") or {f: f"{base}/{entry['version']}.{f}" for f in entry["sha256"]},
             dataset_ref=entry["dataset_ref"],
             metrics=entry["metrics"],
+            config=entry.get("config", {}),
         )
         for entry in lock["models"]
     ]
@@ -100,6 +120,15 @@ def read_checked(spec: ModelSpec, models_dir: Path, file: str) -> bytes:
 def read_metadata(spec: ModelSpec, models_dir: Path) -> dict[str, Any]:
     metadata: dict[str, Any] = json.loads(read_checked(spec, models_dir, METADATA_FILE))
     return metadata
+
+
+def check_files(spec: ModelSpec, models_dir: Path) -> dict[str, Any]:
+    """Hash every file of one version; returns its metadata (empty for a pretrained model)."""
+    if spec.trained_here:
+        return read_metadata(spec, models_dir)
+    for file in spec.files:
+        read_checked(spec, models_dir, file)
+    return {}
 
 
 def load(spec: ModelSpec, models_dir: Path) -> tuple[Any, dict[str, Any]]:

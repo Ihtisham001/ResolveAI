@@ -12,7 +12,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from .artifacts import FILES, ModelSpec, default_models_dir, read_lock, sha256
+from .artifacts import ModelSpec, default_models_dir, read_lock, sha256
 
 TIMEOUT_S = 60
 
@@ -29,7 +29,7 @@ def fetch(spec: ModelSpec, dest: Path, from_dir: Path | None = None) -> list[str
     """Files written for one model (empty when it was already in place)."""
     written = []
     target = dest / spec.version
-    for file in FILES:
+    for file in spec.files:
         path = target / file
         if path.is_file() and sha256(path.read_bytes()) == spec.sha256[file]:
             continue

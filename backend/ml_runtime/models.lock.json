@@ -1,5 +1,5 @@
 {
-  "comment": "Models the backend may load (P5-T7). Release assets are <version>.<file>; fetch and load refuse any file whose sha256 differs. metrics are copied from the named report (tests check they match). Change only together with backend/tests/fixtures/ml_runtime_parity.json.",
+  "comment": "Models the backend may load (P5-T7). Release assets are <version>.<file>; a pretrained model used as published (embedding) is fetched from its publisher at the pinned revision (urls) and has no metadata.json; fetch and load refuse any file whose sha256 differs. metrics are copied from the named report (tests check they match). Change only together with backend/tests/fixtures/ml_runtime_parity.json.",
   "release": "models-2026-12-06",
   "base_url": "https://github.com/Ihtisham001/ResolveAI/releases/download/models-2026-12-06",
   "models": [
@@ -65,6 +65,35 @@
           "accuracy": 0.7346264051135112,
           "labels": "human emotion labels grouped to sentiment, out of domain (Reddit)"
         }
+      }
+    },
+    {
+      "task": "embedding",
+      "name": "all-minilm-l6-v2-onnx",
+      "version": "emb-all-minilm-l6-v2-1110a24",
+      "sha256": {
+        "model.onnx": "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452",
+        "tokenizer.json": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
+      },
+      "bytes": {
+        "model.onnx": 90405214,
+        "tokenizer.json": 466247
+      },
+      "urls": {
+        "model.onnx": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/onnx/model.onnx",
+        "tokenizer.json": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer.json"
+      },
+      "dataset_ref": "Pretrained by sentence-transformers on 1B+ sentence pairs (model card); used as published, not trained here",
+      "metrics": {},
+      "config": {
+        "source": "sentence-transformers/all-MiniLM-L6-v2",
+        "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+        "licence": "Apache-2.0",
+        "dimension": 384,
+        "max_seq_length": 256,
+        "pooling": "mean",
+        "normalize": true,
+        "runtime": "onnxruntime (official ONNX export in the model repository)"
       }
     }
   ]
