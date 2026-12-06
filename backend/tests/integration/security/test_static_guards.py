@@ -20,6 +20,10 @@ UNBOUND_SESSION_ALLOWED = {
     ("core/database.py", "get_db_session"): "request session; TenantDb binds it before any SQL",
     ("modules/auth/service.py", "_login_failed"): "binds when the organisation is known; "
     "otherwise writes only a pre-auth audit row with organization_id NULL",
+    ("modules/ai_triage/service.py", "active"): "reads only ml_models, the global model "
+    "registry (no organisation, read-only for the app role)",
+    ("modules/ai_triage/jobs.py", "sweep_unanalysed"): "calls only the SECURITY DEFINER "
+    "ai_unanalysed_tickets(), which returns ids; each job then binds its organisation",
 }
 # (file, function) -> why session.get() (identity-map lookup without SQL) is safe there.
 SESSION_GET_ALLOWED = {

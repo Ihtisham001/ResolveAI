@@ -139,7 +139,7 @@ transaction. This is gap-free enough and race-safe because of row locking. *Alte
 | `first_response_due_at`, `resolution_due_at` | computed from SLA |
 | `first_response_at`, `first_resolved_at`, `resolved_at`, `closed_at` | denormalised for fast analytics; maintained by the service layer, verifiable from events |
 | `sla_first_response_breached`, `sla_resolution_breached` | bool |
-| `ai_status` | pending / done / failed / skipped |
+| ~~`ai_status`~~ | Not built (D-P5T8-1, migration 0008): a ticket with no `ticket_ai_analyses` row is waiting for analysis, and its latest row gives the outcome. A status column would bump `version`/`updated_at` on every analysis (false `409`s for agents, reordered lists). |
 | `reopen_count`, `escalated` (bool ever-escalated) | |
 | `source` | portal / import / api |
 | `external_ref` | for imports, **UQ** `(organization_id, external_ref)` |
@@ -178,7 +178,7 @@ Indexes: `(organization_id, status, priority)`, `(organization_id, assignee_id, 
 `ticket_sequences`, `tickets`, `ticket_messages`, `attachments`, `ticket_events`,
 `customer_feedback` and `notifications`, all under forced RLS with composite foreign keys.
 - **Columns arrive with their phase:** SLA columns (`sla_policy_id`, due times, breach flags, and
-  the due-time partial index) in Phase 9; `tickets.ai_status` and message sentiment in Phase 5;
+  the due-time partial index) in Phase 9; message sentiment later (per-ticket sentiment is in `ticket_ai_analyses`, P5-T8; no `ai_status`, D-P5T8-1);
   `ticket_messages.ai_suggestion_id` / `was_ai_edited` in Phase 7; `ticket_links` in Phase 6.
 - **Extra index:** `(organization_id, customer_id, created_at DESC)` for the customer's list.
 - **Length checks** are backstops (subject 1–200, description and message body 1–10,000); the
@@ -271,6 +271,15 @@ this size.
 - `priority_suggested`, `priority_score`, `priority_reasons jsonb`, `priority_rules_version`
 - `needs_review bool` · `status` (success/partial/failed) · `error` · `latency_ms` · `created_at`
 - IX `(ticket_id, created_at DESC)`
+- *Implemented in P5-T8 (migration 0008)* with `reason` (created/sweep/manual), `review_threshold`
+  (the organisation threshold used) and `sentiment_confidence`; `sentiment_score` is the polarity
+  P(positive) − P(negative). The priority columns arrive with the priority scorer (P6-T4). RLS;
+  append-only for the app role. CHECKs keep each task's fields all-or-nothing and `status`
+  consistent with them. `error` holds only an error class, never ticket text.
+- Sweeper lookup: SECURITY DEFINER `ai_unanalysed_tickets(created_before, created_after, limit)`
+  returns only `(organization_id, ticket_id)` of recent tickets with no analysis (owner-only
+  `owner_sweeper_lookup` SELECT policies on `tickets` and `ticket_ai_analyses`). The job then
+  binds that organisation and reads under RLS.
 
 **ticket_embeddings**
 - `ticket_id` PK/FK · `organization_id` · `model_id` · `embedding vector(384)` · `created_at`
@@ -416,7 +425,7 @@ marked *(approved 2026-12-02)* were confirmed by the project owner before implem
 
 - Ticket creation: reference increment + ticket + first message + `created` event + SLA due times in **one** transaction.
 - Status change: row lock (`SELECT … FOR UPDATE`) → validate transition → update → event → notification, all in one transaction.
-- Jobs are enqueued **after commit** (to avoid jobs for rolled-back rows). Lost enqueues are recovered by the `ai_status='pending'` sweeper.
+- Jobs are enqueued **after commit** (to avoid jobs for rolled-back rows). Lost enqueues are recovered by the sweeper, which re-queues recent tickets that have no `ticket_ai_analyses` row (P5-T8).
 - Optimistic concurrency on ticket edits via `updated_at` / `version` check: stale update returns `409`.
 
 ## 7. Storage budget (hosted demo on a 1 GB free database)

@@ -1,7 +1,7 @@
 """Operator commands for the model registry (owner role, like migrations).
 
     python -m app.modules.ml_models list
-    python -m app.modules.ml_models sync [--models-dir DIR]   # after `python -m ml_runtime.fetch`
+    python -m app.modules.ml_models sync [--models-dir DIR] [--skip-missing]   # after fetch
     python -m app.modules.ml_models activate VERSION
 
 Needs RESOLVEAI_MIGRATION_DATABASE_URL. Each command is one transaction.
@@ -31,7 +31,7 @@ async def run(args: argparse.Namespace) -> int:
     try:
         async with AsyncSession(engine) as session, session.begin():
             if args.command == "sync":
-                changes = await sync(session, args.models_dir)
+                changes = await sync(session, args.models_dir, skip_missing=args.skip_missing)
                 print("\n".join(changes) or "registry already matches models.lock.json")
             elif args.command == "activate":
                 row = await activate(session, args.version)
@@ -54,6 +54,9 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("list", help="show registered versions (* = active)")
     sync_cmd = commands.add_parser("sync", help="register the versions in models.lock.json")
     sync_cmd.add_argument("--models-dir", type=Path, default=None)
+    sync_cmd.add_argument(
+        "--skip-missing", action="store_true", help="skip versions whose files are not fetched"
+    )
     activate_cmd = commands.add_parser("activate", help="make a version its task's active model")
     activate_cmd.add_argument("version")
     return asyncio.run(run(parser.parse_args(argv)))

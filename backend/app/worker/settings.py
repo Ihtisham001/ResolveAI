@@ -3,17 +3,27 @@
 Run:  ``arq app.worker.settings.WorkerSettings``
 Health check (used by Docker):  ``arq --check app.worker.settings.WorkerSettings``
 
-Real jobs (ticket analysis, KB indexing, imports, SLA sweeps) are registered here in later tasks.
-For now the worker only has ``ping``, a diagnostic job used to verify the queue end to end
-(API container enqueues → Redis → worker executes → result returned).
+Jobs:
+
+* ``ping``: diagnostic, proves a job can travel through the queue and back.
+* ``analyse_ticket`` (P5-T8): classify a ticket and score its sentiment with the registry's active
+  models, store a ``ticket_ai_analyses`` row (app/modules/ai_triage).
+* ``sweep_unanalysed`` (cron, every minute): re-queue recent tickets with no analysis, so a ticket
+  whose enqueue was lost (Redis or the worker down) is still analysed.
+
+The worker connects as the app role (RLS applies), like the API.
 """
 
 from typing import Any, ClassVar
 
+from arq import cron, func
 from arq.connections import RedisSettings
 
 from app.core.config import get_settings
+from app.core.database import Database
 from app.core.logging import configure_logging, get_logger
+from app.modules.ai_triage.jobs import analyse_ticket, sweep_unanalysed
+from app.modules.ai_triage.service import ModelCache
 
 logger = get_logger("app.worker")
 
@@ -23,12 +33,19 @@ async def ping(_ctx: dict[str, Any]) -> str:
     return "pong"
 
 
-async def on_startup(_ctx: dict[str, Any]) -> None:
-    configure_logging(get_settings())
+async def on_startup(ctx: dict[str, Any]) -> None:
+    settings = get_settings()
+    configure_logging(settings)
+    ctx["db"] = Database.from_settings(settings)
+    if ctx["db"] is None:
+        raise RuntimeError("RESOLVEAI_DATABASE_URL is not set; the worker needs the database")
+    ctx["models"] = ModelCache()
     logger.info("worker_started")
 
 
-async def on_shutdown(_ctx: dict[str, Any]) -> None:
+async def on_shutdown(ctx: dict[str, Any]) -> None:
+    if ctx.get("db") is not None:
+        await ctx["db"].dispose()
     logger.info("worker_stopped")
 
 
@@ -37,7 +54,14 @@ def redis_settings() -> RedisSettings:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping]
+    functions: ClassVar[list[Any]] = [
+        ping,
+        # No kept result: the job id (one per ticket) can be queued again as soon as it finishes.
+        func(analyse_ticket, keep_result=0, timeout=60),
+    ]
+    cron_jobs: ClassVar[list[Any]] = [
+        cron(sweep_unanalysed, second=0, run_at_startup=False, unique=True, timeout=60),
+    ]
     on_startup = on_startup
     on_shutdown = on_shutdown
     redis_settings = redis_settings()

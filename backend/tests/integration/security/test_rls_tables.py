@@ -215,6 +215,12 @@ def insert_for(
                 "VALUES (%s, %s, %s, 'customer_replied')",
                 (new, org, admin),
             )
+        case "ticket_ai_analyses":
+            return (
+                "INSERT INTO ticket_ai_analyses (id, organization_id, ticket_id, reason, status, "
+                "error, latency_ms) VALUES (%s, %s, %s, 'manual', 'failed', 'probe', 0)",
+                (new, org, rows["tickets"]),
+            )
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 
 

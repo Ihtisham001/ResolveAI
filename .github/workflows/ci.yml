@@ -81,14 +81,14 @@ jobs:
           done
           if grep -qE '^[A-Z_]+=change-me' .env; then echo "placeholder value left in .env" >&2; exit 1; fi
 
+      - name: Fetch the released models (registry tests and the worker load them)
+        working-directory: backend
+        run: uv run python -m ml_runtime.fetch
+
       - name: Start the Docker Compose stack
         # Fresh volume: the init script creates the roles plus the resolveai and resolveai_test
         # databases; the one-shot migrate service applies Alembic migrations as the owner role.
         run: docker compose up -d --build --wait
-
-      - name: Fetch the released models (the model-registry tests load them)
-        working-directory: backend
-        run: uv run python -m ml_runtime.fetch
 
       - name: Backend tests (unit + database/Redis integration)
         # Uses the isolated resolveai_test database and Redis db 15. Integration tests fail

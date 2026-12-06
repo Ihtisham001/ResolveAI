@@ -35,6 +35,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
     """One row per ticket table (plus a spare ticket); returns table -> row key."""
     category, ticket, spare, message = uuid7(), uuid7(), uuid7(), uuid7()
     attachment, event, feedback, notification = uuid7(), uuid7(), uuid7(), uuid7()
+    analysis = uuid7()
     # The tickets' own customer, so the organisation's fixture customer stays unreferenced
     # (deletable: the harness's DELETE positive control).
     customer = uuid7()
@@ -84,6 +85,11 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
             (feedback, org.id, ticket, customer),
         )
         conn.execute(
+            "INSERT INTO ticket_ai_analyses (id, organization_id, ticket_id, reason, status, "
+            "error, latency_ms) VALUES (%s, %s, %s, 'created', 'failed', 'probe', 0)",
+            (analysis, org.id, ticket),
+        )
+        conn.execute(
             "INSERT INTO notifications (id, organization_id, user_id, type, payload) "
             "VALUES (%s, %s, %s, 'ticket_assigned', '{}')",
             (notification, org.id, org.admin_id),
@@ -97,6 +103,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
         "ticket_events": event,
         "customer_feedback": feedback,
         "notifications": notification,
+        "ticket_ai_analyses": analysis,
         SPARE_TICKET: spare,
         TICKET_CUSTOMER: customer,
     }

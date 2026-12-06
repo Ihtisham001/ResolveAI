@@ -69,11 +69,15 @@ async def active_model(session: AsyncSession, task: str) -> MlModel | None:
     return result.one_or_none()
 
 
-async def sync(session: AsyncSession, models_dir: Path | None = None) -> list[str]:
+async def sync(
+    session: AsyncSession, models_dir: Path | None = None, *, skip_missing: bool = False
+) -> list[str]:
     """Register every locked version not yet registered; activate one where a task has none.
 
     Reads each version's metadata.json from the models directory (sha256 checked), so run
-    ``python -m ml_runtime.fetch`` first. Returns what changed.
+    ``python -m ml_runtime.fetch`` first. With ``skip_missing`` a version whose files were not
+    fetched is skipped instead of refused (the Compose ``migrate`` service; a file that is
+    present but altered is still refused). Returns what changed.
     """
     models_dir = models_dir or artifacts.default_models_dir()
     changes: list[str] = []
@@ -83,12 +87,15 @@ async def sync(session: AsyncSession, models_dir: Path | None = None) -> list[st
             if existing.sha256 != spec.sha256[artifacts.MODEL_FILE] or existing.task != spec.task:
                 raise RegistryError(f"{spec.version}: registered row differs from the lock")
             continue
+        if skip_missing and not (models_dir / spec.version / artifacts.METADATA_FILE).is_file():
+            changes.append(f"skipped {spec.task} {spec.version} (not fetched)")
+            continue
         metadata = artifacts.read_metadata(spec, models_dir)
         session.add(MlModel(**_row_values(spec, metadata)))
         changes.append(f"registered {spec.task} {spec.version}")
     await session.flush()
     for spec in artifacts.read_lock():
-        if await active_model(session, spec.task) is None:
+        if await active_model(session, spec.task) is None and await _find(session, spec.version):
             await activate(session, spec.version)
             changes.append(f"activated {spec.task} {spec.version}")
     return changes
