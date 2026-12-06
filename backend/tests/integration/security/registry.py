@@ -9,12 +9,14 @@ How to register a new module: see README.md in this directory.
 """
 
 import inspect
+import os
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+import psycopg
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
@@ -22,6 +24,7 @@ from starlette.routing import BaseRoute
 
 from app.modules.auth.dependencies import current_context
 from app.modules.auth.tokens import AccessTokenService
+from tests.integration.conftest import libpq_dsn
 from tests.integration.security.world import API, Org, add_staff, create_ticket, invite
 
 # ------------------------------------------------------------------------------ route model
@@ -185,6 +188,58 @@ def ticket_with_history(ctx: Ctx) -> uuid.UUID:
     return ticket_id
 
 
+# P5-T8: a stored analysis needs a model row. The harness keeps one inactive, global row of its
+# own (never in the lock, never loaded); other tests leave rows named HARNESS_MODEL alone.
+HARNESS_MODEL = "harness-probe"
+_ANALYSIS_OF: dict[uuid.UUID, uuid.UUID] = {}  # ticket id -> its analysis (apply route)
+
+
+def harness_model_id() -> uuid.UUID:
+    with psycopg.connect(libpq_dsn(os.environ["RESOLVEAI_TEST_MIGRATION_DATABASE_URL"])) as conn:
+        conn.execute(
+            "INSERT INTO ml_models (id, task, name, version, artifact_uri, sha256, dataset_ref) "
+            "VALUES (gen_random_uuid(), 'classification', %s, 'probe-1', "
+            "'https://example.invalid/probe', repeat('0', 64), 'none') ON CONFLICT DO NOTHING",
+            (HARNESS_MODEL,),
+        )
+        row = conn.execute(
+            "SELECT id FROM ml_models WHERE name = %s AND version = 'probe-1'", (HARNESS_MODEL,)
+        ).fetchone()
+    assert row is not None
+    model_id: uuid.UUID = row[0]
+    return model_id
+
+
+def ticket_with_analysis(ctx: Ctx) -> uuid.UUID:
+    """A ticket with one stored analysis suggesting payment_issues (a default category)."""
+    ticket_id = new_ticket(ctx)
+    analysis_id, model_id = uuid.uuid4(), harness_model_id()
+    with psycopg.connect(libpq_dsn(os.environ["RESOLVEAI_TEST_DATABASE_URL"])) as conn:
+        conn.execute("SELECT set_config('app.org_id', %s, true)", (str(ctx.org.id),))
+        conn.execute(
+            "INSERT INTO ticket_ai_analyses (id, organization_id, ticket_id, reason, status, "
+            "category_label, category_confidence, category_top_k, needs_review, "
+            "classifier_model_id, latency_ms) VALUES (%s, %s, %s, 'created', 'partial', "
+            '\'payment_issues\', 0.9, \'[{"label": "payment_issues", "probability": 0.9}]\', '
+            "false, %s, 3)",
+            (analysis_id, ctx.org.id, ticket_id, model_id),
+        )
+    _ANALYSIS_OF[ticket_id] = analysis_id
+    ctx.org.known_ids.add(analysis_id)
+    return ticket_id
+
+
+def _apply_call(ticket_id: uuid.UUID) -> "Call":
+    # Unknown ticket ids (cross-organisation probes) get a random analysis id: still a 404.
+    analysis = _ANALYSIS_OF.get(ticket_id, uuid.uuid4())
+    return Call(
+        "POST",
+        f"{API}/tickets/{ticket_id}/ai-analysis/apply",
+        {"analysis_id": str(analysis)},
+        {"If-Match": '"1"'},
+    )
+
+
 def ticket_snapshot(ctx: Ctx, ticket_id: uuid.UUID) -> dict[str, Any] | None:
     response = ctx.client.get(f"{API}/tickets/{ticket_id}", headers=ctx.org.admin.headers)
     if response.status_code == 404:
@@ -253,6 +308,8 @@ READ_OWN = frozenset({"tickets.read.own"})
 READ_ALL = frozenset({"tickets.read.all"})
 UPDATE = frozenset({"tickets.update"})
 SETTINGS = frozenset({"settings.manage"})
+AI_READ = frozenset({"ai.view", "tickets.read.all"})
+AI_CHANGE = frozenset({"ai.view", "tickets.read.all", "tickets.update"})
 
 
 # P3-T5 attachments ------------------------------------------------------------------------
@@ -680,6 +737,52 @@ ROUTES: tuple[Route, ...] = (
         ),
         own_ids=_organisation_id,
         binary=True,
+    ),
+    # P5-T8 AI triage: analyses, re-runs, apply; organisation AI settings --------------------
+    Route(
+        "GET",
+        f"{API}/tickets/{{ticket_id}}/ai-analysis",
+        Access.PROTECTED,
+        AI_READ,
+        resource=Resource(
+            create=ticket_with_analysis,
+            call=lambda tid: Call("GET", f"{API}/tickets/{tid}/ai-analysis?all=true"),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/ai-analysis/rerun",
+        Access.PROTECTED,
+        AI_CHANGE,
+        success=202,
+        resource=Resource(
+            create=new_ticket,
+            call=lambda tid: Call("POST", f"{API}/tickets/{tid}/ai-analysis/rerun"),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/ai-analysis/apply",
+        Access.PROTECTED,
+        AI_CHANGE,
+        resource=Resource(create=ticket_with_analysis, call=_apply_call, snapshot=ticket_snapshot),
+    ),
+    Route(
+        "GET",
+        f"{API}/ai-settings",
+        Access.PROTECTED,
+        SETTINGS,
+        prepare=lambda ctx: Call("GET", f"{API}/ai-settings"),
+        no_tenant_data=True,
+    ),
+    Route(
+        "PATCH",
+        f"{API}/ai-settings",
+        Access.PROTECTED,
+        SETTINGS,
+        prepare=lambda ctx: Call("PATCH", f"{API}/ai-settings", {"ai_confidence_threshold": 0.6}),
     ),
     # P4-T4 in-app notifications (FR-2.13): staff, each their own -----------------------------
     Route(

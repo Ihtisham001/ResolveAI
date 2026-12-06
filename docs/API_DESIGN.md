@@ -155,9 +155,10 @@ constraint, migration 0006). Whoever may see the message may download its files,
 ### AI triage & similarity (M3–M5)
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| GET | `/tickets/{id}/ai-analysis` | Ag, Ad | Latest analysis (+ history `?all=true`) |
-| POST | `/tickets/{id}/ai-analysis/rerun` | Ag, Ad | Re-enqueue |
-| POST | `/tickets/{id}/ai-analysis/apply` | Ag, Ad | Accept suggested category/priority (records event) |
+| GET | `/tickets/{id}/ai-analysis` | `ai.view` + `tickets.read.all` | `{ticket_id, state: pending\|analysed, latest, history}`; every run newest first with `?all=true`. Each analysis: status, reason, category suggestion (label, confidence, needs-review at the threshold used, top 3, mapped organisation category), sentiment (label, polarity score, confidence), model versions, error, latency *(P5-T8)* |
+| POST | `/tickets/{id}/ai-analysis/rerun` | + `tickets.update` | `202 {queued}`: queues a `manual` run, kept beside earlier runs; `queued: false` if one is already queued *(P5-T8)* |
+| POST | `/tickets/{id}/ai-analysis/apply` | + `tickets.update` | `{analysis_id}` + If-Match: set the suggested category with `category_source = ai`; a `category_changed` event by the agent records `analysis_id` and `accepted_suggestion`. `422` if the analysis has no category or no single active category has that label. Priority waits for P6-T4 *(P5-T8)* |
+| GET/PATCH | `/ai-settings` | `settings.manage` | `{auto_apply_ai_category (default false), ai_confidence_threshold (0.5–0.99, default 0.60)}`; PATCH changes either *(P5-T8)* |
 | GET | `/tickets/{id}/similar` | Ag, Ad | Top-K similar `{ticket, similarity, status}` |
 | GET | `/tickets/{id}/duplicate-suggestions` | Ag, Ad | Suggested links |
 | POST | `/ticket-links/{id}/decision` | Ag, Ad | `{decision: confirm|reject}` |

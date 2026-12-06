@@ -20,6 +20,7 @@ from app.modules.ml_models import service
 from app.modules.ml_models.models import MlModel
 from ml_runtime import Classifier, Sentiment, artifacts
 from tests.integration.conftest import StackUrls, libpq_dsn
+from tests.integration.security.registry import HARNESS_MODEL
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -45,7 +46,8 @@ async def owner(urls: StackUrls, migrated: None) -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(urls.owner_db)
     yield engine
     async with engine.begin() as conn:
-        await conn.execute(delete(MlModel))
+        # The security harness's probe model is referenced by its stored analyses: keep it.
+        await conn.execute(delete(MlModel).where(MlModel.name != HARNESS_MODEL))
     await engine.dispose()
 
 

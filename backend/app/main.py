@@ -17,6 +17,7 @@ from app.core.middleware import RequestContextMiddleware
 from app.core.redis import create_redis
 from app.core.storage import LocalDiskStorage
 from app.modules.ai_triage.queue import create_queue
+from app.modules.ai_triage.router import router as ai_router
 from app.modules.auth.invitations import InvitationAcceptance
 from app.modules.auth.rate_limit import AuthRateLimiter
 from app.modules.auth.registration import RegistrationService
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tickets_portal_router, prefix=settings.api_v1_prefix)
     app.include_router(customers_router, prefix=settings.api_v1_prefix)
     app.include_router(notifications_router, prefix=settings.api_v1_prefix)
+    app.include_router(ai_router, prefix=settings.api_v1_prefix)
 
     return app
 

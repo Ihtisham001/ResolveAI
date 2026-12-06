@@ -32,6 +32,7 @@ from ml_runtime import Classifier, artifacts
 from tests.auth_support import auth_settings
 from tests.integration.conftest import StackUrls
 from tests.integration.identity import Org, as_app, as_owner, create_org
+from tests.integration.security.registry import HARNESS_MODEL
 from tests.integration.security.world import API, build_org, expect
 from tests.integration.tickets import TICKET_CUSTOMER, create_ticket_rows, reference
 
@@ -76,7 +77,8 @@ async def models(urls: StackUrls, migrated: None) -> AsyncIterator[Path]:
         with as_owner(urls, org) as conn:
             conn.execute("DELETE FROM ticket_ai_analyses WHERE organization_id = %s", (org,))
     async with owner.begin() as conn:
-        await conn.execute(delete(MlModel))
+        # The security harness's probe model is referenced by its stored analyses: keep it.
+        await conn.execute(delete(MlModel).where(MlModel.name != HARNESS_MODEL))
     await owner.dispose()
 
 
@@ -435,8 +437,17 @@ def client(settings: Settings) -> Iterator[TestClient]:
         yield test
 
 
+@pytest.fixture
+def use_queue(client: TestClient) -> Iterator[Any]:
+    """Swap the app's job queue for one test; the real one is put back afterwards."""
+    state = client.app.state  # type: ignore[attr-defined]
+    original = state.queue
+    yield lambda fake: setattr(state, "queue", fake)
+    state.queue = original
+
+
 def test_ticket_creation_queues_an_analysis_after_commit(
-    client: TestClient, settings: Settings
+    client: TestClient, settings: Settings, use_queue: Any
 ) -> None:
     org = build_org(client, AccessTokenService(settings), "aiq")
     seen: list[tuple[Any, ...]] = []
@@ -446,7 +457,7 @@ def test_ticket_creation_queues_an_analysis_after_commit(
             seen.append((*args, _job_id))
             return object()
 
-    client.app.state.queue = Recorder()  # type: ignore[attr-defined]
+    use_queue(Recorder())
     body = expect(
         client.post(
             f"{API}/portal/tickets",
@@ -462,11 +473,11 @@ def test_ticket_creation_queues_an_analysis_after_commit(
 
 
 def test_ticket_creation_still_works_when_the_queue_is_down(
-    client: TestClient, settings: Settings
+    client: TestClient, settings: Settings, use_queue: Any
 ) -> None:
     """Graceful degradation (Phase 5 DoD): Redis/worker down never blocks a customer."""
     org = build_org(client, AccessTokenService(settings), "aid")
-    client.app.state.queue = FailingQueue()  # type: ignore[attr-defined]
+    use_queue(FailingQueue())
     body = expect(
         client.post(
             f"{API}/portal/tickets",
@@ -477,3 +488,146 @@ def test_ticket_creation_still_works_when_the_queue_is_down(
     )
     got = expect(client.get(f"{API}/tickets/{body['id']}", headers=org.admin.headers), 200)
     assert got["id"] == body["id"]
+
+
+# ------------------------------------------------------------------------- API (PR D)
+
+
+def _uuid(value: str) -> uuid.UUID:
+    return uuid.UUID(value)
+
+
+@pytest.fixture
+def api_org(client: TestClient, settings: Settings) -> Any:
+    made = build_org(client, AccessTokenService(settings), "aiapi")
+    CREATED_ORGS.append(made.id)
+    return made
+
+
+def get_analysis(client: TestClient, org: Any, ticket: uuid.UUID, all_runs: bool = False) -> Any:
+    query = "?all=true" if all_runs else ""
+    return expect(
+        client.get(f"{API}/tickets/{ticket}/ai-analysis{query}", headers=org.agent.headers), 200
+    )
+
+
+async def test_api_shows_pending_then_the_stored_analysis_with_the_org_category(
+    client: TestClient, api_org: Any, models: Path, database: Database
+) -> None:
+    ticket = api_org.ticket_ids[0]
+    assert get_analysis(client, api_org, ticket) == {
+        "ticket_id": str(ticket),
+        "state": "pending",
+        "latest": None,
+        "history": [],
+    }
+
+    cache = service.ModelCache(models)
+    first = await service.analyse_ticket(
+        database.sessionmaker, cache, api_org.id, ticket, reason="created", clock=now
+    )
+    await service.analyse_ticket(
+        database.sessionmaker, cache, api_org.id, ticket, reason="manual", clock=now
+    )
+
+    body = get_analysis(client, api_org, ticket)
+    latest = body["latest"]
+    assert (body["state"], body["history"], latest["reason"]) == ("analysed", [], "manual")
+    category = latest["category"]
+    assert category["category"]["key"] == category["label"]  # default categories carry labels
+    assert category["top_k"][0]["label"] == category["label"]
+    lock = {spec.task: spec.version for spec in artifacts.read_lock()}
+    assert latest["models"]["classification"]["version"] == lock["classification"]
+    assert latest["models"]["sentiment"]["version"] == lock["sentiment"]
+    assert latest["sentiment"]["label"] in {"negative", "neutral", "positive"}
+    history = get_analysis(client, api_org, ticket, all_runs=True)["history"]
+    assert [h["id"] for h in history] == [latest["id"], str(first.analysis_id)]
+
+
+def test_rerun_queues_a_manual_analysis_once(
+    client: TestClient, api_org: Any, use_queue: Any
+) -> None:
+    ticket = api_org.ticket_ids[0]
+    seen: list[str] = []
+
+    class OnceQueue:
+        async def enqueue_job(self, *args: Any, _job_id: str) -> object | None:
+            seen.append(args[3])
+            return object() if len(seen) == 1 else None  # second: already queued
+
+    use_queue(OnceQueue())
+    path = f"{API}/tickets/{ticket}/ai-analysis/rerun"
+    assert expect(client.post(path, headers=api_org.agent.headers), 202) == {"queued": True}
+    assert expect(client.post(path, headers=api_org.agent.headers), 202) == {"queued": False}
+    assert seen == ["manual", "manual"]
+    assert client.post(f"{API}/tickets/{uuid.uuid4()}/ai-analysis/rerun",
+                       headers=api_org.agent.headers).status_code == 404  # fmt: skip
+
+
+async def test_apply_sets_the_suggested_category_as_ai_and_records_who_accepted_it(
+    client: TestClient, api_org: Any, models: Path, database: Database, urls: StackUrls
+) -> None:
+    ticket = api_org.ticket_ids[0]
+    outcome = await service.analyse_ticket(
+        database.sessionmaker, service.ModelCache(models), api_org.id, ticket,
+        reason="created", clock=now,
+    )  # fmt: skip
+    suggested = get_analysis(client, api_org, ticket)["latest"]["category"]["category"]
+    path = f"{API}/tickets/{ticket}/ai-analysis/apply"
+    body = {"analysis_id": str(outcome.analysis_id)}
+    headers = {**api_org.agent.headers, "If-Match": '"1"'}
+
+    applied = expect(client.post(path, json=body, headers=headers), 200)
+
+    assert applied["category"]["id"] == suggested["id"]
+    assert (applied["category_source"], applied["version"]) == ("ai", 2)
+    with as_app(urls, api_org.id) as conn:
+        event = conn.execute(
+            "SELECT actor_type, actor_user_id, to_value, metadata FROM ticket_events "
+            "WHERE ticket_id = %s AND event_type = 'category_changed'",
+            (ticket,),
+        ).fetchone()
+    assert event is not None
+    assert (event[0], event[1]) == ("user", api_org.agent.user_id)
+    assert event[2] == {"category_id": suggested["id"], "source": "ai"}
+    assert event[3] == {"analysis_id": str(outcome.analysis_id), "accepted_suggestion": True}
+    # The old version is now stale; another ticket's analysis id is not found.
+    assert client.post(path, json=body, headers=headers).status_code == 409
+    other = api_org.ticket_ids[1]
+    assert client.post(f"{API}/tickets/{other}/ai-analysis/apply", json=body,
+                       headers=headers).status_code == 404  # fmt: skip
+
+
+async def test_apply_refuses_an_analysis_without_a_category(
+    client: TestClient, api_org: Any, models: Path, database: Database, urls: StackUrls
+) -> None:
+    ticket = api_org.ticket_ids[0]
+    analysis = uuid7()
+    with as_app(urls, api_org.id) as conn:
+        conn.execute(
+            "INSERT INTO ticket_ai_analyses (id, organization_id, ticket_id, reason, status, "
+            "error, latency_ms) VALUES (%s, %s, %s, 'created', 'failed', 'no text', 0)",
+            (analysis, api_org.id, ticket),
+        )
+    response = client.post(
+        f"{API}/tickets/{ticket}/ai-analysis/apply",
+        json={"analysis_id": str(analysis)},
+        headers={**api_org.agent.headers, "If-Match": '"1"'},
+    )
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["loc"] == ["body", "analysis_id"]
+
+
+def test_ai_settings_default_change_and_validation(client: TestClient, api_org: Any) -> None:
+    path, admin = f"{API}/ai-settings", api_org.admin.headers
+    assert expect(client.get(path, headers=admin), 200) == {
+        "auto_apply_ai_category": False, "ai_confidence_threshold": 0.6,
+    }  # fmt: skip
+    changed = expect(client.patch(path, json={"auto_apply_ai_category": True}, headers=admin), 200)
+    assert changed == {"auto_apply_ai_category": True, "ai_confidence_threshold": 0.6}
+    changed = expect(client.patch(path, json={"ai_confidence_threshold": 0.75}, headers=admin), 200)
+    assert changed == {"auto_apply_ai_category": True, "ai_confidence_threshold": 0.75}
+    for bad in ({}, {"ai_confidence_threshold": 0.3}, {"ai_confidence_threshold": 1.0},
+                {"auto_apply_ai_category": None}, {"other": 1}):  # fmt: skip
+        assert client.patch(path, json=bad, headers=admin).status_code == 422, bad
+    assert client.get(path, headers=api_org.agent.headers).status_code == 403

@@ -20,6 +20,185 @@
         "title": "ActorRef",
         "type": "object"
       },
+      "AiAnalysis": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategorySuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "models": {
+            "$ref": "#/components/schemas/AnalysisModels"
+          },
+          "reason": {
+            "enum": [
+              "created",
+              "sweep",
+              "manual"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "sentiment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SentimentResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "success",
+              "partial",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "category",
+          "sentiment",
+          "models",
+          "error",
+          "latency_ms",
+          "created_at"
+        ],
+        "title": "AiAnalysis",
+        "type": "object"
+      },
+      "AiSettings": {
+        "properties": {
+          "ai_confidence_threshold": {
+            "description": "Below this confidence an analysis needs review and is never auto-applied",
+            "title": "Ai Confidence Threshold",
+            "type": "number"
+          },
+          "auto_apply_ai_category": {
+            "description": "Set the AI's category on uncategorised tickets when confident enough",
+            "title": "Auto Apply Ai Category",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto_apply_ai_category",
+          "ai_confidence_threshold"
+        ],
+        "title": "AiSettings",
+        "type": "object"
+      },
+      "AiSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_confidence_threshold": {
+            "anyOf": [
+              {
+                "maximum": 0.99,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Confidence Threshold"
+          },
+          "auto_apply_ai_category": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Apply Ai Category"
+          }
+        },
+        "title": "AiSettingsUpdate",
+        "type": "object"
+      },
+      "AnalysisModels": {
+        "properties": {
+          "classification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sentiment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "classification",
+          "sentiment"
+        ],
+        "title": "AnalysisModels",
+        "type": "object"
+      },
+      "ApplyAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_id": {
+            "format": "uuid",
+            "title": "Analysis Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "ApplyAnalysis",
+        "type": "object"
+      },
       "Assignment": {
         "additionalProperties": false,
         "description": "``\"me\"`` assigns the caller; ``null`` unassigns.",
@@ -162,6 +341,60 @@
           "name"
         ],
         "title": "CategoryRef",
+        "type": "object"
+      },
+      "CategorySuggestion": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "needs_review": {
+            "title": "Needs Review",
+            "type": "boolean"
+          },
+          "review_threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Threshold"
+          },
+          "top_k": {
+            "items": {
+              "$ref": "#/components/schemas/ScoredCategory"
+            },
+            "title": "Top K",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "confidence",
+          "needs_review",
+          "review_threshold",
+          "category",
+          "top_k"
+        ],
+        "title": "CategorySuggestion",
         "type": "object"
       },
       "CategoryUpdate": {
@@ -1124,6 +1357,24 @@
         "title": "MeUser",
         "type": "object"
       },
+      "ModelRef": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "ModelRef",
+        "type": "object"
+      },
       "NotificationOut": {
         "description": "A pointer to a ticket: identifiers and names only, never message text (SECURITY §6).",
         "properties": {
@@ -1547,6 +1798,20 @@
         "title": "Reopen",
         "type": "object"
       },
+      "RerunQueued": {
+        "properties": {
+          "queued": {
+            "description": "False if a run for this ticket was already queued",
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "RerunQueued",
+        "type": "object"
+      },
       "RoleOut": {
         "properties": {
           "id": {
@@ -1582,6 +1847,64 @@
           "permissions"
         ],
         "title": "RoleOut",
+        "type": "object"
+      },
+      "ScoredCategory": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "probability",
+          "category"
+        ],
+        "title": "ScoredCategory",
+        "type": "object"
+      },
+      "SentimentResult": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "label": {
+            "enum": [
+              "negative",
+              "neutral",
+              "positive"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "score": {
+            "description": "Polarity: P(positive) - P(negative), from -1 to 1",
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "score",
+          "confidence"
+        ],
+        "title": "SentimentResult",
         "type": "object"
       },
       "StaffMessage": {
@@ -1983,6 +2306,50 @@
         "title": "StatusChange",
         "type": "object"
       },
+      "TicketAiAnalyses": {
+        "description": "``state`` is ``pending`` until the first analysis is stored (D-P5T8-1).",
+        "properties": {
+          "history": {
+            "description": "Every analysis, newest first, with ?all=true; otherwise empty",
+            "items": {
+              "$ref": "#/components/schemas/AiAnalysis"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "analysed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "ticket_id": {
+            "format": "uuid",
+            "title": "Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "state",
+          "latest",
+          "history"
+        ],
+        "title": "TicketAiAnalyses",
+        "type": "object"
+      },
       "TicketCounts": {
         "properties": {
           "open": {
@@ -2335,6 +2702,112 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/ai-settings": {
+      "get": {
+        "operationId": "get_ai_settings_api_v1_ai_settings_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The organisation's AI triage settings",
+        "tags": [
+          "ai"
+        ]
+      },
+      "patch": {
+        "operationId": "update_ai_settings_api_v1_ai_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change auto-apply and/or the confidence threshold (0.5 to 0.99)",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
     "/api/v1/attachments/{attachment_id}/download": {
       "get": {
         "operationId": "download_attachment_api_v1_attachments__attachment_id__download_get",
@@ -4804,6 +5277,220 @@
         "summary": "Change priority and/or category (If-Match required)",
         "tags": [
           "tickets"
+        ]
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/ai-analysis": {
+      "get": {
+        "operationId": "get_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "All",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketAiAnalyses"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The ticket's latest analysis (every analysis with ?all=true)",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/ai-analysis/apply": {
+      "post": {
+        "operationId": "apply_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyAnalysis"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTicket"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept an analysis's suggested category (If-Match required; recorded as an event)",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/ai-analysis/rerun": {
+      "post": {
+        "operationId": "rerun_ai_analysis_api_v1_tickets__ticket_id__ai_analysis_rerun_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RerunQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue a new analysis of the ticket (kept alongside earlier ones)",
+        "tags": [
+          "ai"
         ]
       }
     },
