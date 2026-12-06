@@ -7,6 +7,7 @@ from app.core.database import Base
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthSession, Invitation
 from app.modules.customers.models import Customer
+from app.modules.ml_models.models import MlModel
 from app.modules.notifications.models import Notification
 from app.modules.organizations.models import Organization
 from app.modules.tickets.models import (
@@ -28,6 +29,7 @@ __all__ = [
     "Customer",
     "CustomerFeedback",
     "Invitation",
+    "MlModel",
     "Notification",
     "Organization",
     "Permission",

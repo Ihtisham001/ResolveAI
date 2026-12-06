@@ -893,6 +893,7 @@ GLOBAL_TABLES: dict[str, str] = {
     "public.permissions": "global permission catalogue, read-only for the app",
     "public.role_permissions": "grants of roles; visibility follows roles (RLS), read-only",
     "public.alembic_version": "migration bookkeeping, read-only for the app",
+    "public.ml_models": "platform model registry (P5-T7), read-only for the app",
 }
 # Views must be created WITH (security_invoker = true): an ordinary view runs with its owner's
 # rights, and the owner has cross-organisation lookup policies (pre-auth resolvers), so a view
