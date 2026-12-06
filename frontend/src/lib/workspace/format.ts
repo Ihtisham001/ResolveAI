@@ -107,10 +107,14 @@ export function describeEvent(event: TicketEvent, names: NameBook): EventView {
       }
       return view(`changed the status ${change}`, reason);
     }
-    case "priority_changed":
-      return view(
-        `changed the priority from ${priorityLabel(text(from, "priority"))} to ${priorityLabel(text(to, "priority"))}`,
-      );
+    case "priority_changed": {
+      const change = `from ${priorityLabel(text(from, "priority"))} to ${priorityLabel(text(to, "priority"))}`;
+      // P6-T4: an agent accepting the recommended priority.
+      if (event.metadata.accepted_suggestion === true) {
+        return view(`applied the recommended priority, ${change}`);
+      }
+      return view(`changed the priority ${change}`);
+    }
     case "category_changed": {
       const change = `from ${category(text(from, "category_id"), names)} to ${category(text(to, "category_id"), names)}`;
       // P5-T8: an agent accepting the AI's suggestion, or the AI applying it (auto-apply).

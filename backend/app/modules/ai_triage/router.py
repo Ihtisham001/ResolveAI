@@ -10,11 +10,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
+from app.core.errors import ConflictError, NotFoundError
 from app.modules.ai_triage.queue import enqueue_analysis
 from app.modules.ai_triage.schemas import (
     AiSettings,
     AiSettingsUpdate,
     ApplyAnalysis,
+    ApplyPriority,
     RerunQueued,
     TicketAiAnalyses,
 )
@@ -84,6 +86,41 @@ async def apply_ai_analysis(
     label = await reader.analysis_category_label(ticket_id, body.analysis_id)
     ticket = await service.apply_ai_category(
         ticket_id, version, label=label, analysis_id=body.analysis_id
+    )
+    return await _staff_ticket(service, ticket, response)
+
+
+@router.post(
+    "/tickets/{ticket_id}/ai-analysis/apply-priority",
+    response_model=StaffTicket,
+    dependencies=[CHANGE],
+    summary="Accept the recommended priority (If-Match required; recorded with its reasons)",
+)
+async def apply_ai_priority(
+    ticket_id: uuid.UUID,
+    body: ApplyPriority,
+    version: ExpectedVersion,
+    reader: Reader,
+    service: Service,
+    response: Response,
+) -> StaffTicket:
+    current = await reader.priority(ticket_id)  # 404 for a ticket not visible here
+    if current is None:
+        raise NotFoundError()  # not analysed yet: there is nothing to accept
+    if current.analysis_id != body.analysis_id:
+        raise ConflictError("A newer analysis exists. Reload the ticket to see its recommendation.")
+    if current.level != body.level:
+        raise ConflictError("The recommendation has changed. Reload the ticket to see it.")
+    ticket = await service.apply_ai_priority(
+        ticket_id,
+        version,
+        level=current.level,
+        metadata={
+            "analysis_id": str(current.analysis_id),
+            "rules_version": current.rules_version,
+            "score": current.score,
+            "reasons": [r.model_dump() for r in current.reasons],
+        },
     )
     return await _staff_ticket(service, ticket, response)
 

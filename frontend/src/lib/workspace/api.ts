@@ -137,6 +137,21 @@ export const workspaceApi = {
     });
   },
 
+  /** P6-T4: accept the recommended priority the agent saw (409 if it has changed since). */
+  applyAiPriority(
+    api: ApiFetch,
+    ticket: StaffTicket,
+    analysisId: string,
+    level: TicketPriority,
+  ): Promise<StaffTicket> {
+    if (!isUuid(analysisId)) throw new TypeError("not an analysis id");
+    return api<StaffTicket>(ticketPath(ticket.id, "/ai-analysis/apply-priority"), {
+      method: "POST",
+      body: { analysis_id: analysisId, level },
+      headers: ifMatch(ticket.version),
+    });
+  },
+
   /** P6-T3: the organisation's most similar tickets (default 5), with possible-duplicate hints. */
   getSimilar: (api: ApiFetch, ticketId: string) =>
     api<SimilarTickets>(ticketPath(ticketId, "/similar")),

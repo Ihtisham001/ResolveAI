@@ -97,6 +97,17 @@ describe("describeEvent", () => {
     ).toBe("You applied the AI's suggested category, from none to Billing");
   });
 
+  it("words an agent accepting the recommended priority (P6-T4)", () => {
+    expect(
+      line({
+        event_type: "priority_changed",
+        from_value: { priority: "medium", source: "default" },
+        to_value: { priority: "high", source: "ai" },
+        metadata: { accepted_suggestion: true, rules_version: "priority-rules-v1" },
+      }),
+    ).toBe("You applied the recommended priority, from Medium to High");
+  });
+
   it("words ticket links on both tickets and rejected duplicate hints (P6-T3)", () => {
     const metadata = { other_reference: "ACME-000007", link_type: "duplicate" };
     expect(line({ event_type: "ticket_linked", metadata })).toBe(

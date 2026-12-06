@@ -55,6 +55,32 @@ class AiAnalysis(BaseModel):
     created_at: datetime
 
 
+PriorityLevel = Literal["low", "medium", "high", "critical"]
+
+
+class PriorityReason(BaseModel):
+    code: Literal[
+        "category", "security", "urgency", "sentiment", "repeat_contacts", "duplicate_cluster"
+    ]
+    points: int
+    detail: str = Field(description="The category label, the matched terms, or the count")
+
+
+class PriorityRecommendation(BaseModel):
+    """P6-T4: computed when read from the latest analysis and current signals; never applied
+    without an agent (FR-4.2 to FR-4.4)."""
+
+    analysis_id: uuid.UUID
+    level: PriorityLevel
+    score: int
+    reasons: list[PriorityReason]
+    notes: list[str] = Field(description="Signals that could not be computed")
+    capped_by_sentiment_rule: bool = Field(
+        description="Sentiment alone would have raised it above Medium (FR-4.4)"
+    )
+    rules_version: str
+
+
 class TicketAiAnalyses(BaseModel):
     """``state`` is ``pending`` until the first analysis is stored (D-P5T8-1)."""
 
@@ -64,10 +90,20 @@ class TicketAiAnalyses(BaseModel):
     history: list[AiAnalysis] = Field(
         description="Every analysis, newest first, with ?all=true; otherwise empty"
     )
+    priority: PriorityRecommendation | None = Field(
+        default=None, description="Recommended priority with reasons, once analysed (P6-T4)"
+    )
 
 
 class RerunQueued(BaseModel):
     queued: bool = Field(description="False if a run for this ticket was already queued")
+
+
+class ApplyPriority(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    analysis_id: uuid.UUID
+    level: PriorityLevel = Field(description="The recommended level the agent saw")
 
 
 class ApplyAnalysis(BaseModel):

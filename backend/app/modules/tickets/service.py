@@ -579,6 +579,30 @@ class TicketService:
         await self._session.flush()
         return ticket
 
+    async def apply_ai_priority(
+        self, ticket_id: uuid.UUID, expected_version: int, *, level: str,
+        metadata: dict[str, Any],
+    ) -> Ticket:  # fmt: skip
+        """Accept a recommended priority (P6-T4): ``priority_source = 'ai'``.
+
+        The event is the agent's (who accepted it) and carries the score, reasons and rules
+        version. The AI never changes a priority by itself (no auto-apply for priority).
+        """
+        ticket = await self._locked_at_version(ticket_id, expected_version)
+        if ticket.priority == level and ticket.priority_source == "ai":
+            return ticket
+        self._record(
+            ticket.id,
+            "priority_changed",
+            from_value={"priority": ticket.priority, "source": ticket.priority_source},
+            to_value={"priority": level, "source": "ai"},
+            accepted_suggestion=True,
+            **metadata,
+        )
+        ticket = await self._tickets.apply(ticket, {"priority": level, "priority_source": "ai"})
+        await self._session.flush()
+        return ticket
+
     async def change_status(
         self, ticket_id: uuid.UUID, expected_version: int, *, target: str, reason: str | None
     ) -> Ticket:

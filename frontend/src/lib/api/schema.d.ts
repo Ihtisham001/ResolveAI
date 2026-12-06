@@ -520,6 +520,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickets/{ticket_id}/ai-analysis/apply-priority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the recommended priority (If-Match required; recorded with its reasons) */
+        post: operations["apply_ai_priority_api_v1_tickets__ticket_id__ai_analysis_apply_priority_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tickets/{ticket_id}/ai-analysis/rerun": {
         parameters: {
             query?: never;
@@ -833,6 +850,20 @@ export interface components {
              * Format: uuid
              */
             analysis_id: string;
+        };
+        /** ApplyPriority */
+        ApplyPriority: {
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+            /**
+             * Level
+             * @description The recommended level the agent saw
+             * @enum {string}
+             */
+            level: "low" | "medium" | "high" | "critical";
         };
         /**
          * Assignment
@@ -1485,6 +1516,54 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** PriorityReason */
+        PriorityReason: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "category" | "security" | "urgency" | "sentiment" | "repeat_contacts" | "duplicate_cluster";
+            /**
+             * Detail
+             * @description The category label, the matched terms, or the count
+             */
+            detail: string;
+            /** Points */
+            points: number;
+        };
+        /**
+         * PriorityRecommendation
+         * @description P6-T4: computed when read from the latest analysis and current signals; never applied
+         *     without an agent (FR-4.2 to FR-4.4).
+         */
+        PriorityRecommendation: {
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+            /**
+             * Capped By Sentiment Rule
+             * @description Sentiment alone would have raised it above Medium (FR-4.4)
+             */
+            capped_by_sentiment_rule: boolean;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "low" | "medium" | "high" | "critical";
+            /**
+             * Notes
+             * @description Signals that could not be computed
+             */
+            notes: string[];
+            /** Reasons */
+            reasons: components["schemas"]["PriorityReason"][];
+            /** Rules Version */
+            rules_version: string;
+            /** Score */
+            score: number;
+        };
         /** ReadinessResponse */
         ReadinessResponse: {
             /** Checks */
@@ -1786,6 +1865,8 @@ export interface components {
              */
             history: components["schemas"]["AiAnalysis"][];
             latest: components["schemas"]["AiAnalysis"] | null;
+            /** @description Recommended priority with reasons, once analysed (P6-T4) */
+            priority?: components["schemas"]["PriorityRecommendation"] | null;
             /**
              * State
              * @enum {string}
@@ -3254,6 +3335,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ApplyAnalysis"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTicket"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_ai_priority_api_v1_tickets__ticket_id__ai_analysis_apply_priority_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyPriority"];
             };
         };
         responses: {

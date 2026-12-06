@@ -229,6 +229,33 @@ def ticket_with_analysis(ctx: Ctx) -> uuid.UUID:
     return ticket_id
 
 
+_PRIORITY_OF: dict[uuid.UUID, str] = {}  # ticket id -> recommended level (apply-priority route)
+
+
+def ticket_with_priority(ctx: Ctx) -> uuid.UUID:
+    """A ticket with a stored analysis and the level the API currently recommends (P6-T4)."""
+    ticket_id = ticket_with_analysis(ctx)
+    response = ctx.client.get(
+        f"{API}/tickets/{ticket_id}/ai-analysis", headers=ctx.org.admin.headers
+    )
+    assert response.status_code == 200, response.text
+    _PRIORITY_OF[ticket_id] = response.json()["priority"]["level"]
+    return ticket_id
+
+
+def _apply_priority_call(ticket_id: uuid.UUID) -> "Call":
+    # Unknown ticket ids (cross-organisation probes) get a random analysis id: still a 404.
+    return Call(
+        "POST",
+        f"{API}/tickets/{ticket_id}/ai-analysis/apply-priority",
+        {
+            "analysis_id": str(_ANALYSIS_OF.get(ticket_id, uuid.uuid4())),
+            "level": _PRIORITY_OF.get(ticket_id, "low"),
+        },
+        {"If-Match": '"1"'},
+    )
+
+
 _LINK_TARGET_OF: dict[uuid.UUID, uuid.UUID] = {}  # ticket id -> another ticket (link routes)
 
 
@@ -846,6 +873,15 @@ ROUTES: tuple[Route, ...] = (
             create=ticket_with_link_target,
             call=_link_call("links/reject"),
             snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/ai-analysis/apply-priority",
+        Access.PROTECTED,
+        AI_CHANGE,
+        resource=Resource(
+            create=ticket_with_priority, call=_apply_priority_call, snapshot=ticket_snapshot
         ),
     ),
     Route(

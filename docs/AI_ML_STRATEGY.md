@@ -209,6 +209,20 @@ score = base[category]                                  # e.g. Account Access 30
 - Weights live in `priority_rules` (org-configurable in ENH) and are versioned.
 - **Evaluation:** a hand-labelled set of ~300 tickets with expected priority; report agreement and confusion. Weights are tuned on a dev half and reported on the other half.
 - *Future:* a learned urgency classifier as one more signal, but only if we have labelled data for it.
+- **P6-T4 (implemented, `backend/ml_runtime/priority.py`, `priority-rules-v1`):** the formula above
+  with the weights as written, **fixed before any evaluation and not tuned** (owner's decision,
+  2026-12-07). Category bases: Account Access 30, Payment 30, Technical 20, Refund/Delivery/
+  Subscription 15, Product Complaints 10, General 5. Sentiment points = min(10, round(10 ×
+  −polarity)) for negative sentiment; FR-4.4 enforced explicitly (if the score without sentiment is
+  at most Medium, the level is capped at Medium). Repeat contacts: the customer's other tickets in
+  the 7 days before. Duplicate cluster: other customers' tickets within ±24 h at or above the
+  organisation's `duplicate_threshold`. Computed when read, so counts stay current; a signal that
+  cannot be computed is a note, never a guess. Never applied without an agent.
+- **Evaluation (decided 2026-12-07):** no hand-labelled set (no manual labelling). Instead the
+  Mendeley "Help Desk Tickets" dataset (CC BY 4.0): 360 real B2B software help-desk tickets with the
+  company's own operational priority as **weak labels**, a frozen level mapping, dev and test halves
+  reported, nothing tuned; plus unit tests per rule. Out of domain; agreement with operational
+  priority is not accuracy. Evaluation is P6-T4 PR B.
 
 ### 3.4 Duplicate / similar detection (M5)
 

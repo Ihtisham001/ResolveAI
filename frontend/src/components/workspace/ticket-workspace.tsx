@@ -138,6 +138,7 @@ const ACTION_DONE: Record<TicketAction["kind"], string> = {
   assign: "Assignment changed.",
   escalate: "Ticket escalated.",
   applyAi: "Suggested category applied.",
+  applyPriority: "Recommended priority applied.",
 };
 
 function Details({ ticket }: { ticket: StaffTicket }) {
