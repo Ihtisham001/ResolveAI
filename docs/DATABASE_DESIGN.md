@@ -284,6 +284,7 @@ this size.
 **ticket_embeddings**
 - `ticket_id` PK/FK · `organization_id` · `model_id` · `embedding vector(384)` · `created_at`
 - **HNSW** index `vector_cosine_ops`. Queries always filter on `organization_id`. (See risk R-07 on filtered HNSW recall: use `hnsw.iterative_scan` (pgvector ≥ 0.8), or exact search at small scale.)
+- *Built in P6-T1 (migration 0009):* plus `updated_at` (trigger) and an index on `organization_id`; composite FK `(organization_id, ticket_id)` → tickets; RLS (`tenant_isolation`, FORCE). The app role may SELECT, INSERT and UPDATE (a row from an inactive model is replaced), never DELETE. The vector is of the ticket's subject and description, which never change. SECURITY DEFINER `ai_unembedded_tickets(created_before, limit)` returns only (organisation, ticket) ids of tickets with no vector from the active embedding model, newest first; an owner-only `owner_sweeper_lookup` SELECT policy backs it.
 
 **knowledge_articles**
 - `id` PK · `organization_id` · `title` · `body_markdown` · `category_id` nullable · `status` (draft, published, archived) · `version int` · `index_status` (not_indexed, queued, indexed, failed) · `author_id` · `published_at` · timestamps

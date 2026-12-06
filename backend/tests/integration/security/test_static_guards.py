@@ -24,6 +24,10 @@ UNBOUND_SESSION_ALLOWED = {
     "registry (no organisation, read-only for the app role)",
     ("modules/ai_triage/jobs.py", "sweep_unanalysed"): "calls only the SECURITY DEFINER "
     "ai_unanalysed_tickets(), which returns ids; each job then binds its organisation",
+    ("modules/similarity/service.py", "active"): "reads only ml_models, the global model "
+    "registry (no organisation, read-only for the app role)",
+    ("modules/similarity/jobs.py", "sweep_unembedded"): "calls only the SECURITY DEFINER "
+    "ai_unembedded_tickets(), which returns ids; each job then binds its organisation",
 }
 # (file, function) -> why session.get() (identity-map lookup without SQL) is safe there.
 SESSION_GET_ALLOWED = {

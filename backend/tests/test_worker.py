@@ -22,9 +22,10 @@ def test_worker_registers_its_jobs_and_health_check() -> None:
         for fn in worker_settings.WorkerSettings.functions
     }
 
-    assert names == {"ping", "analyse_ticket"}
+    assert names == {"ping", "analyse_ticket", "embed_ticket"}
     assert [job.name for job in worker_settings.WorkerSettings.cron_jobs] == [
-        "cron:sweep_unanalysed"
+        "cron:sweep_unanalysed",
+        "cron:sweep_unembedded",
     ]
     assert worker_settings.WorkerSettings.health_check_interval > 0
 

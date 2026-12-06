@@ -40,6 +40,7 @@ from tests.integration.security.registry import (
     Table,
     TableKind,
     declared_relations,
+    harness_model_id,
 )
 from tests.integration.tickets import (
     SPARE_TICKET,
@@ -220,6 +221,12 @@ def insert_for(
                 "INSERT INTO ticket_ai_analyses (id, organization_id, ticket_id, reason, status, "
                 "error, latency_ms) VALUES (%s, %s, %s, 'manual', 'failed', 'probe', 0)",
                 (new, org, rows["tickets"]),
+            )
+        case "ticket_embeddings":
+            return (
+                "INSERT INTO ticket_embeddings (ticket_id, organization_id, model_id, embedding) "
+                "VALUES (%s, %s, %s, array_fill(0.1::real, ARRAY[384])::vector)",
+                (rows[SPARE_TICKET], org, harness_model_id()),
             )
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 

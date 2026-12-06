@@ -141,6 +141,13 @@ old and have no `ticket_ai_analyses` row. It finds them through the SECURITY DEF
 `ai_unanalysed_tickets`, which returns ids only (P5-T8). There is no `ai_status` column and no
 outbox table in v1 (D-P5T8-1).
 
+**As built (P6-T1):** embedding is its own job, `embed_ticket`, queued next to `analyse_ticket`
+after commit. It stores one vector per ticket in `ticket_embeddings` with the active embedder's
+`ml_models` row (ONNX, `ml_runtime.embed`, D-06). Its sweeper (every minute at :30) uses the
+SECURITY DEFINER lookup `ai_unembedded_tickets`. That lookup returns ids of settled tickets with
+no vector from the *active* embedder, newest first, 200 a minute, with no age limit. So one path
+covers lost enqueues, tickets older than the embedder (backfill) and a newly activated model.
+
 ### 4.3 AI/ML processing
 
 ```mermaid

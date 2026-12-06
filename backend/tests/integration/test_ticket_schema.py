@@ -40,6 +40,7 @@ TICKET_TABLES = (
     "ticket_events",
     "customer_feedback",
     "notifications",
+    "ticket_embeddings",
 )
 TICKET_FUNCTIONS = {"bump_ticket_version", "reject_ticket_event_change"}
 
@@ -91,6 +92,16 @@ def test_every_ticket_table_has_exactly_the_tenant_isolation_policy(
     assert sorted(rows) == sorted(
         [(table, "tenant_isolation", "ALL", ["public"], True, True) for table in TICKET_TABLES]
         + [("tickets", "owner_sweeper_lookup", "SELECT", ["resolveai_owner"], None, False)]
+        + [
+            (
+                "ticket_embeddings",
+                "owner_sweeper_lookup",
+                "SELECT",
+                ["resolveai_owner"],
+                None,
+                False,
+            )
+        ]
     )
     flags = owner.execute(
         "SELECT relname, relrowsecurity AND relforcerowsecurity FROM pg_class "
@@ -110,6 +121,7 @@ EXPECTED_APP_PRIVILEGES = {  # D-P3T2-5
     "ticket_events": {"SELECT", "INSERT"},
     "customer_feedback": {"SELECT", "INSERT", "UPDATE"},
     "notifications": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+    "ticket_embeddings": {"SELECT", "INSERT", "UPDATE"},  # P6-T1: replaced, never deleted
 }
 
 

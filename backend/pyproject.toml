@@ -28,6 +28,7 @@ dependencies = [
     # Embedder (P6-T1, D-06): the pinned ONNX export runs without torch.
     "onnxruntime>=1.32,<2",
     "tokenizers>=0.23,<1",
+    "pgvector>=0.4,<0.5",
 ]
 
 [dependency-groups]
@@ -66,7 +67,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "joblib.*", "onnxruntime.*"]  # no type information published
+module = ["sklearn.*", "joblib.*", "onnxruntime.*", "pgvector.*"]  # no type information published
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

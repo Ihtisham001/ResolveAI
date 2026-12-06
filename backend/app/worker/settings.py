@@ -10,6 +10,10 @@ Jobs:
   models, store a ``ticket_ai_analyses`` row (app/modules/ai_triage).
 * ``sweep_unanalysed`` (cron, every minute): re-queue recent tickets with no analysis, so a ticket
   whose enqueue was lost (Redis or the worker down) is still analysed.
+* ``embed_ticket`` (P6-T1): embed a ticket's text with the registry's active embedder and store it
+  in ``ticket_embeddings`` (app/modules/similarity).
+* ``sweep_unembedded`` (cron, every minute at :30): queue tickets with no embedding from the active
+  embedder: lost enqueues, older tickets (backfill) and a newly activated model.
 
 The worker connects as the app role (RLS applies), like the API.
 """
@@ -24,6 +28,8 @@ from app.core.database import Database
 from app.core.logging import configure_logging, get_logger
 from app.modules.ai_triage.jobs import analyse_ticket, sweep_unanalysed
 from app.modules.ai_triage.service import ModelCache
+from app.modules.similarity.jobs import embed_ticket, sweep_unembedded
+from app.modules.similarity.service import EmbedderCache
 
 logger = get_logger("app.worker")
 
@@ -40,6 +46,7 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     if ctx["db"] is None:
         raise RuntimeError("RESOLVEAI_DATABASE_URL is not set; the worker needs the database")
     ctx["models"] = ModelCache()
+    ctx["embedder"] = EmbedderCache()
     logger.info("worker_started")
 
 
@@ -58,9 +65,11 @@ class WorkerSettings:
         ping,
         # No kept result: the job id (one per ticket) can be queued again as soon as it finishes.
         func(analyse_ticket, keep_result=0, timeout=60),
+        func(embed_ticket, keep_result=0, timeout=60),
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(sweep_unanalysed, second=0, run_at_startup=False, unique=True, timeout=60),
+        cron(sweep_unembedded, second=30, run_at_startup=False, unique=True, timeout=60),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

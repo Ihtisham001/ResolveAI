@@ -984,6 +984,9 @@ TABLES: tuple[Table, ...] = (
     Table("notifications", TableKind.TENANT, update_set="read_at = now()"),
     # P5-T8 (migration 0008): analysis runs, never changed once stored
     Table("ticket_ai_analyses", TableKind.APPEND_ONLY, app_may_delete=False),
+    # P6-T1 (migration 0009): replaced when another embedder is active, never deleted.
+    Table("ticket_embeddings", TableKind.TENANT, key_column="ticket_id",
+          update_set="updated_at = now()", app_may_delete=False),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}
