@@ -8,7 +8,7 @@ import { useApi } from "@/components/data/query-provider";
 import { inboxKeys } from "@/components/inbox/hooks";
 import { saveBlob } from "@/components/portal/hooks";
 import { ApiError } from "@/lib/api/client";
-import type { StaffStatusTarget, StaffTicket } from "@/lib/api/types";
+import type { StaffStatusTarget, StaffTicket, TicketPriority } from "@/lib/api/types";
 import { multipartBody } from "@/lib/portal/api";
 import {
   type Assignee,
@@ -115,7 +115,8 @@ export type TicketAction =
   | { kind: "update"; changes: TicketChanges }
   | { kind: "assign"; assignee: Assignee }
   | { kind: "escalate"; reason: string }
-  | { kind: "applyAi"; analysisId: string };
+  | { kind: "applyAi"; analysisId: string }
+  | { kind: "applyPriority"; analysisId: string; level: TicketPriority };
 
 export function useTicketAction(ticket: StaffTicket | undefined) {
   const api = useApi();
@@ -128,6 +129,9 @@ export function useTicketAction(ticket: StaffTicket | undefined) {
       if (action.kind === "escalate") return workspaceApi.escalate(api, ticket, action.reason);
       if (action.kind === "applyAi") {
         return workspaceApi.applyAiAnalysis(api, ticket, action.analysisId);
+      }
+      if (action.kind === "applyPriority") {
+        return workspaceApi.applyAiPriority(api, ticket, action.analysisId, action.level);
       }
       return workspaceApi.assign(api, ticket, action.assignee);
     },

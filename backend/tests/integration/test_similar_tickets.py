@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.core.config import Settings
 from app.core.database import Database
+from app.core.ids import uuid7
 from app.main import create_app
 from app.modules.auth.tokens import AccessTokenService
 from app.modules.ml_models import service as registry
@@ -27,8 +28,9 @@ from ml_runtime import artifacts
 from tests.auth_support import auth_settings
 from tests.integration.conftest import StackUrls
 from tests.integration.identity import as_app, as_owner
-from tests.integration.security.registry import HARNESS_MODEL
+from tests.integration.security.registry import HARNESS_MODEL, harness_model_id
 from tests.integration.security.world import API, build_org, expect
+from tests.integration.tickets import reference
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -300,3 +302,45 @@ def test_duplicate_settings_default_change_and_validation(
     for bad in ({"duplicate_threshold": 0.69}, {"duplicate_threshold": 1.0},
                 {"duplicate_suggestions_enabled": None}):  # fmt: skip
         assert client.patch(path, json=bad, headers=admin).status_code == 422, bad
+
+
+# ------------------------------------------------------------- priority signal (P6-T4)
+
+
+async def test_priority_counts_other_customers_reporting_the_same_thing_within_a_day(
+    client: TestClient, settings: Settings, database: Database, embedder_dir: Path,
+    urls: StackUrls,
+) -> None:  # fmt: skip
+    org = new_org(client, settings, "prio")
+    mine = ticket(client, org, DOUBLE_CHARGE)
+    again = ticket(client, org, DOUBLE_CHARGE)  # same customer: a repeat contact, not a cluster
+    other_customer, theirs = uuid7(), uuid7()
+    with as_app(urls, org.id) as conn:
+        conn.execute(
+            "INSERT INTO customers (id, organization_id, email) VALUES (%s, %s, %s)",
+            (other_customer, org.id, f"other-{other_customer.hex[:8]}@example.test"),
+        )
+        conn.execute(
+            "INSERT INTO tickets (id, organization_id, reference, customer_id, subject, "
+            "description) VALUES (%s, %s, %s, %s, %s, %s)",
+            (theirs, org.id, reference(), other_customer, *DOUBLE_CHARGE),
+        )
+        model = harness_model_id()
+        conn.execute(
+            "INSERT INTO ticket_ai_analyses (id, organization_id, ticket_id, reason, status, "
+            "category_label, category_confidence, category_top_k, needs_review, "
+            "classifier_model_id, latency_ms) VALUES (%s, %s, %s, 'created', 'partial', "
+            "'payment_issues', 0.9, '[]'::jsonb, false, %s, 3)",
+            (uuid7(), org.id, mine, model),
+        )
+    path = f"{API}/tickets/{mine}/ai-analysis"
+    before = expect(client.get(path, headers=org.agent.headers), 200)["priority"]
+    assert "duplicate_cluster" not in {r["code"] for r in before["reasons"]}
+    assert any("not embedded" in note for note in before["notes"])
+
+    await embed(database, embedder_dir, org, mine, again, theirs)
+    priority = expect(client.get(path, headers=org.agent.headers), 200)["priority"]
+
+    reasons = {r["code"]: (r["points"], r["detail"]) for r in priority["reasons"]}
+    assert reasons["duplicate_cluster"] == (5, "1")  # only the other customer's ticket
+    assert not any("not embedded" in note for note in priority["notes"])

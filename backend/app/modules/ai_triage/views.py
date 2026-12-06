@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
 from app.core.tenancy import TenantContext
+from app.modules.ai_triage import priority as priority_signals
 from app.modules.ai_triage.models import TicketAiAnalysis
 from app.modules.ai_triage.schemas import (
     AiAnalysis,
@@ -21,6 +22,7 @@ from app.modules.ai_triage.schemas import (
     AnalysisModels,
     CategorySuggestion,
     ModelRef,
+    PriorityRecommendation,
     ScoredCategory,
     SentimentResult,
     TicketAiAnalyses,
@@ -69,6 +71,32 @@ class AnalysisReader:
             state="analysed" if views else "pending",
             latest=views[0] if views else None,
             history=views if history else [],
+            priority=await self.priority(ticket_id, rows[0]) if rows else None,
+        )
+
+    async def priority(
+        self, ticket_id: uuid.UUID, latest: TicketAiAnalysis | None = None
+    ) -> PriorityRecommendation | None:
+        """The recommended priority from the latest analysis and current signals (P6-T4)."""
+        if latest is None:
+            latest = await self._session.scalar(
+                select(TicketAiAnalysis)
+                .where(
+                    TicketAiAnalysis.organization_id == self._org,
+                    TicketAiAnalysis.ticket_id == ticket_id,
+                )
+                .order_by(TicketAiAnalysis.created_at.desc(), TicketAiAnalysis.id.desc())
+                .limit(1)
+            )
+            if latest is None:
+                return None
+        ticket = await self._session.scalar(
+            select(Ticket).where(Ticket.organization_id == self._org, Ticket.id == ticket_id)
+        )
+        if ticket is None:
+            raise NotFoundError()
+        return await priority_signals.recommendation(
+            self._session, self._org, ticket, latest, await self._stored_settings()
         )
 
     async def analysis_category_label(

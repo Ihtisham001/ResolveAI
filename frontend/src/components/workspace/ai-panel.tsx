@@ -7,7 +7,11 @@
  * The category is a *suggestion* (dashed border) until an agent applies it. An agent overrides it
  * simply by choosing another category in the details. Below the organisation's threshold the
  * suggestion is marked "Needs review". Pending and failed analyses say so and offer "Retry
- * analysis". Priority recommendations arrive with the priority scorer (P6-T4).
+ * analysis".
+ *
+ * P6-T4: the recommended priority with every contributing reason and its points. It is never
+ * applied by the AI; an agent applies it (recorded with its reasons) or chooses another priority
+ * in the details. Signals that could not be computed are listed, not guessed.
  */
 
 import { RefreshCw, Sparkles } from "lucide-react";
@@ -16,7 +20,8 @@ import { useEffect, useState } from "react";
 import { ErrorState, FormError } from "@/components/portal/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { AiAnalysis, StaffTicket } from "@/lib/api/types";
+import type { AiAnalysis, PriorityRecommendation, StaffTicket } from "@/lib/api/types";
+import { PRIORITY_LABELS } from "@/lib/inbox/query";
 import {
   AI_WAIT_LIMIT_MS,
   type AiWait,
@@ -24,6 +29,7 @@ import {
   labelText,
   modelsText,
   percent,
+  priorityReasonText,
   SENTIMENT_LABELS,
   signed,
   suggestionState,
@@ -101,6 +107,7 @@ export function AiPanel({
       ) : (
         <Result
           analysis={analysis.data.latest}
+          priority={analysis.data.priority ?? null}
           ticket={ticket}
           mayChange={mayChange}
           rerunQueued={wait.after !== undefined && awaiting}
@@ -147,6 +154,7 @@ function Waiting({
 
 function Result({
   analysis,
+  priority,
   ticket,
   mayChange,
   rerunQueued,
@@ -154,6 +162,7 @@ function Result({
   retrying,
 }: {
   analysis: AiAnalysis;
+  priority: PriorityRecommendation | null;
   ticket: StaffTicket;
   mayChange: boolean;
   rerunQueued: boolean;
@@ -173,6 +182,7 @@ function Result({
           <Sentiment analysis={analysis} />
         </>
       )}
+      {priority && <Priority priority={priority} ticket={ticket} mayChange={mayChange} />}
       {analysis.status === "partial" && (
         <p className="text-xs text-muted-foreground">Part of the analysis is unavailable.</p>
       )}
@@ -277,6 +287,94 @@ function Category({
       </div>
       {action.isError && (
         <FormError error={action.error} fallback="The category could not be applied." />
+      )}
+    </div>
+  );
+}
+
+function Priority({
+  priority,
+  ticket,
+  mayChange,
+}: {
+  priority: PriorityRecommendation;
+  ticket: StaffTicket;
+  mayChange: boolean;
+}) {
+  const action = useTicketAction(ticket);
+  const label = PRIORITY_LABELS[priority.level];
+  const current = ticket.priority === priority.level;
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-2 rounded-lg p-3",
+        current ? "border bg-muted/30" : "border border-dashed",
+      )}
+      data-testid="ai-priority"
+    >
+      <span className="text-xs text-muted-foreground">
+        {current ? "Priority (matches recommendation)" : "Recommended priority"}
+      </span>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="flex items-center gap-1 font-medium">
+          <Sparkles aria-hidden className="size-3 text-primary" />
+          {label}
+        </span>
+        <span className="text-xs text-muted-foreground" title={priority.rules_version}>
+          {priority.score} points
+        </span>
+      </div>
+      {priority.reasons.length > 0 ? (
+        <ul aria-label="Why this priority" className="flex flex-col gap-0.5 text-xs">
+          {priority.reasons.map((reason) => (
+            <li key={reason.code} data-testid="priority-reason">
+              {priorityReasonText(reason)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-muted-foreground">No signal raised the priority.</p>
+      )}
+      {priority.capped_by_sentiment_rule && (
+        <p className="text-xs text-muted-foreground">
+          Kept at Medium: sentiment alone never raises a priority above Medium.
+        </p>
+      )}
+      {priority.notes.length > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="priority-notes">
+          Not counted: {priority.notes.join("; ")}.
+        </p>
+      )}
+      {!current && mayChange && (
+        <div className="flex flex-col gap-1">
+          <Button
+            size="sm"
+            className="w-fit"
+            disabled={action.isPending}
+            onClick={() =>
+              action.mutate({
+                kind: "applyPriority",
+                analysisId: priority.analysis_id,
+                level: priority.level,
+              })
+            }
+          >
+            Set priority to {label}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Or choose another priority in the details.
+          </p>
+        </div>
+      )}
+      <div aria-live="polite">
+        {action.isSuccess && (
+          <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">
+            Priority applied.
+          </p>
+        )}
+      </div>
+      {action.isError && (
+        <FormError error={action.error} fallback="The priority could not be applied." />
       )}
     </div>
   );

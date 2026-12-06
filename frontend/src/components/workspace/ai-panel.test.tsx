@@ -16,7 +16,12 @@ vi.mock("@/lib/auth/session-provider", () => ({ useSessionManager: () => ({}) })
 
 import { DataProvider } from "@/components/data/query-provider";
 import { ApiError, type ApiFetch, type ApiRequestOptions } from "@/lib/api/client";
-import type { AiAnalysis, StaffTicket, TicketAiAnalyses } from "@/lib/api/types";
+import type {
+  AiAnalysis,
+  PriorityRecommendation,
+  StaffTicket,
+  TicketAiAnalyses,
+} from "@/lib/api/types";
 
 import { AiPanel } from "./ai-panel";
 
@@ -83,8 +88,29 @@ function analysis(overrides: Partial<AiAnalysis> = {}): AiAnalysis {
   };
 }
 
-function analysed(latest: AiAnalysis | null): TicketAiAnalyses {
-  return { ticket_id: ID, state: latest ? "analysed" : "pending", latest, history: [] };
+function analysed(
+  latest: AiAnalysis | null,
+  priority: PriorityRecommendation | null = null,
+): TicketAiAnalyses {
+  return { ticket_id: ID, state: latest ? "analysed" : "pending", latest, history: [], priority };
+}
+
+function recommendation(overrides: Partial<PriorityRecommendation> = {}): PriorityRecommendation {
+  return {
+    analysis_id: ANALYSIS,
+    level: "high",
+    score: 62,
+    reasons: [
+      { code: "category", points: 15, detail: "refund_requests" },
+      { code: "urgency", points: 15, detail: "urgent" },
+      { code: "repeat_contacts", points: 24, detail: "3" },
+      { code: "sentiment", points: 8, detail: "-0.80" },
+    ],
+    notes: ["similar-ticket signal unavailable (ticket not embedded yet)"],
+    capped_by_sentiment_rule: false,
+    rules_version: "priority-rules-v1",
+    ...overrides,
+  };
 }
 
 function fakeApi(routes: Record<string, (options: ApiRequestOptions) => unknown>) {
@@ -216,5 +242,43 @@ describe("AiPanel", () => {
     expect((await screen.findByTestId("error-state")).textContent).toContain(
       "Could not load the AI triage",
     );
+  });
+  it("shows the recommended priority with its reasons and applies it (P6-T4)", async () => {
+    const { api, calls } = fakeApi({
+      [GET]: () => analysed(analysis(), recommendation()),
+      [`POST /tickets/${ID}/ai-analysis/apply-priority`]: () =>
+        ticket({ priority: "high", priority_source: "ai", version: 2 }),
+    });
+    renderPanel(api);
+
+    const priority = await screen.findByTestId("ai-priority");
+    expect(priority.textContent).toContain("Recommended priority");
+    expect(priority.textContent).toContain("High");
+    expect(priority.textContent).toContain("62 points");
+    expect(screen.getAllByTestId("priority-reason").map((r) => r.textContent)).toEqual([
+      "+15 category: Refund requests",
+      "+15 urgency term: urgent",
+      "+24 3 other tickets from this customer in 7 days",
+      "+8 negative sentiment (\u22120.80)",
+    ]);
+    expect(screen.getByTestId("priority-notes").textContent).toContain("not embedded yet");
+
+    fireEvent.click(screen.getByRole("button", { name: "Set priority to High" }));
+    expect(await screen.findByText("Priority applied.")).toBeDefined();
+    const apply = calls.find((c) => c.key === `POST /tickets/${ID}/ai-analysis/apply-priority`);
+    expect(apply?.options.body).toEqual({ analysis_id: ANALYSIS, level: "high" });
+    expect(apply?.options.headers).toEqual({ "If-Match": '"1"' });
+  });
+
+  it("offers nothing when the ticket already has the recommended priority", async () => {
+    const { api } = fakeApi({
+      [GET]: () =>
+        analysed(analysis(), recommendation({ level: "medium", capped_by_sentiment_rule: true })),
+    });
+    renderPanel(api);
+    const priority = await screen.findByTestId("ai-priority");
+    expect(priority.textContent).toContain("Priority (matches recommendation)");
+    expect(priority.textContent).toContain("sentiment alone never raises a priority above Medium");
+    expect(screen.queryByRole("button", { name: /Set priority/ })).toBeNull();
   });
 });

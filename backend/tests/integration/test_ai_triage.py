@@ -32,7 +32,7 @@ from ml_runtime import Classifier, artifacts
 from tests.auth_support import auth_settings
 from tests.integration.conftest import StackUrls
 from tests.integration.identity import Org, as_app, as_owner, create_org
-from tests.integration.security.registry import HARNESS_MODEL
+from tests.integration.security.registry import HARNESS_MODEL, harness_model_id
 from tests.integration.security.world import API, build_org, expect
 from tests.integration.tickets import TICKET_CUSTOMER, create_ticket_rows, reference
 
@@ -521,6 +521,7 @@ async def test_api_shows_pending_then_the_stored_analysis_with_the_org_category(
         "state": "pending",
         "latest": None,
         "history": [],
+        "priority": None,
     }
 
     cache = service.ModelCache(models)
@@ -635,3 +636,118 @@ def test_ai_settings_default_change_and_validation(client: TestClient, api_org: 
                 {"auto_apply_ai_category": None}, {"other": 1}):  # fmt: skip
         assert client.patch(path, json=bad, headers=admin).status_code == 422, bad
     assert client.get(path, headers=api_org.agent.headers).status_code == 403
+
+
+# ------------------------------------------------------------------- priority (P6-T4)
+
+HACKED = ("Account hacked", "Someone hacked my account and I cannot access it. Urgent!")
+
+
+def stored_analysis(urls: StackUrls, org: Any, ticket: uuid.UUID, *, category: str,
+                    polarity: float) -> uuid.UUID:  # fmt: skip
+    """An analysis row as the worker stores it (no models needed)."""
+    analysis, model = uuid7(), harness_model_id()
+    with as_app(urls, org.id) as conn:
+        conn.execute(
+            "INSERT INTO ticket_ai_analyses (id, organization_id, ticket_id, reason, status, "
+            "category_label, category_confidence, category_top_k, needs_review, "
+            "classifier_model_id, sentiment_label, sentiment_score, sentiment_confidence, "
+            "sentiment_model_id, latency_ms) VALUES (%s, %s, %s, 'created', 'success', %s, 0.9, "
+            "%s::jsonb, false, %s, 'negative', %s, 0.8, %s, 3)",
+            (analysis, org.id, ticket, category,
+             f'[{{"label": "{category}", "probability": 0.9}}]', model, polarity, model),
+        )  # fmt: skip
+    return analysis
+
+
+def portal_ticket(client: TestClient, org: Any, text: tuple[str, str]) -> uuid.UUID:
+    body = expect(
+        client.post(f"{API}/portal/tickets", json={"subject": text[0], "description": text[1]},
+                    headers=org.customer.headers),
+        201,
+    )  # fmt: skip
+    return _uuid(body["id"])
+
+
+def test_priority_recommendation_lists_every_reason(
+    client: TestClient, api_org: Any, urls: StackUrls
+) -> None:
+    ticket = portal_ticket(client, api_org, HACKED)
+    assert get_analysis(client, api_org, ticket)["priority"] is None  # not analysed yet
+    analysis = stored_analysis(urls, api_org, ticket, category="account_access", polarity=-0.8)
+    with as_app(urls, api_org.id) as conn:
+        row = conn.execute(
+            "SELECT count(*) FROM tickets t, tickets me WHERE me.id = %s AND t.id <> me.id "
+            "AND t.customer_id = me.customer_id AND t.created_at < me.created_at "
+            "AND t.created_at >= me.created_at - interval '7 days'",
+            (ticket,),
+        ).fetchone()
+    assert row is not None
+    repeat = int(row[0])
+
+    priority = get_analysis(client, api_org, ticket)["priority"]
+
+    reasons = {r["code"]: (r["points"], r["detail"]) for r in priority["reasons"]}
+    assert reasons["category"] == (30, "account_access")
+    assert reasons["security"] == (40, "hacked")
+    assert reasons["urgency"] == (15, "urgent, cannot access")
+    assert reasons["sentiment"] == (8, "-0.80")
+    assert reasons.get("repeat_contacts", (0, "0"))[0] == min(24, 8 * repeat)
+    assert priority["score"] == sum(points for points, _ in reasons.values())
+    assert (priority["level"], priority["analysis_id"]) == ("critical", str(analysis))
+    assert priority["rules_version"] == "priority-rules-v1"
+    assert any("not embedded" in note for note in priority["notes"])
+
+
+def test_apply_priority_needs_the_level_the_agent_saw_and_records_the_reasons(
+    client: TestClient, api_org: Any, urls: StackUrls
+) -> None:
+    ticket = portal_ticket(client, api_org, HACKED)
+    path = f"{API}/tickets/{ticket}/ai-analysis/apply-priority"
+    headers = {**api_org.agent.headers, "If-Match": '"1"'}
+    assert (
+        client.post(
+            path, json={"analysis_id": str(uuid7()), "level": "high"}, headers=headers
+        ).status_code
+        == 404
+    )  # fmt: skip  (not analysed)
+    old = stored_analysis(urls, api_org, ticket, category="account_access", polarity=-0.8)
+    analysis = stored_analysis(urls, api_org, ticket, category="general_enquiries", polarity=0.0)
+    level = get_analysis(client, api_org, ticket)["priority"]["level"]
+    other_level = "low" if level != "low" else "high"
+
+    stale_level = client.post(
+        path, json={"analysis_id": str(analysis), "level": other_level}, headers=headers
+    )
+    assert stale_level.status_code == 409
+    stale_analysis = client.post(path, json={"analysis_id": str(old), "level": level},
+                                 headers=headers)  # fmt: skip
+    assert stale_analysis.status_code == 409
+
+    applied = expect(
+        client.post(path, json={"analysis_id": str(analysis), "level": level}, headers=headers), 200
+    )
+    assert (applied["priority"], applied["priority_source"], applied["version"]) == (level, "ai", 2)
+    with as_app(urls, api_org.id) as conn:
+        event = conn.execute(
+            "SELECT actor_user_id, from_value, to_value, metadata FROM ticket_events "
+            "WHERE ticket_id = %s AND event_type = 'priority_changed'",
+            (ticket,),
+        ).fetchone()
+    assert event is not None
+    actor, before, after, metadata = event
+    assert actor == api_org.agent.user_id
+    assert (before, after) == ({"priority": "medium", "source": "default"},
+                               {"priority": level, "source": "ai"})  # fmt: skip
+    assert metadata["accepted_suggestion"] is True
+    assert metadata["analysis_id"] == str(analysis)
+    assert metadata["rules_version"] == "priority-rules-v1"
+    assert {r["code"] for r in metadata["reasons"]} >= {"urgency", "security"}
+    # The version moved on; customers cannot apply anything.
+    assert client.post(path, json={"analysis_id": str(analysis), "level": level},
+                       headers=headers).status_code == 409  # fmt: skip
+    customer = {**api_org.customer.headers, "If-Match": '"2"'}
+    response = client.post(
+        path, json={"analysis_id": str(analysis), "level": level}, headers=customer
+    )
+    assert response.status_code == 403
