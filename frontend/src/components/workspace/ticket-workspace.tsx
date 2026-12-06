@@ -53,6 +53,7 @@ import {
   useTicketAction,
   useTicketEvents,
 } from "./hooks";
+import { SimilarPanel } from "./similar-panel";
 
 /** `/app/tickets/[ticketId]`: the ticket workspace (P4-T2; AI triage panel under the details, P5-T8). */
 export function TicketWorkspacePage({ ticketId }: { ticketId: string }) {
@@ -112,7 +113,10 @@ function Workspace({ ticketId }: { ticketId: string }) {
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
           <Details ticket={data} />
           {me.permissions.includes("ai.view") && (
-            <AiPanel ticket={data} permissions={me.permissions} />
+            <>
+              <AiPanel ticket={data} permissions={me.permissions} />
+              <SimilarPanel ticket={data} permissions={me.permissions} />
+            </>
           )}
         </div>
         <Main ticket={data} />

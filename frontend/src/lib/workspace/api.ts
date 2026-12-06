@@ -7,7 +7,11 @@
 import type { ApiFetch } from "@/lib/api/client";
 import type {
   CustomerProfile,
+  LinkType,
   RerunQueued,
+  SimilarTickets,
+  TicketLink,
+  TicketLinks,
   TicketAiAnalyses,
   StaffMessage,
   StaffStatusTarget,
@@ -20,6 +24,13 @@ import { isUuid } from "@/lib/inbox/query";
 
 const PAGE_SIZE = 100; // the API's maximum
 const MAX_PAGES = 50; // 5,000 entries: far beyond any real ticket
+
+export type LinkDecision = {
+  kind: "confirm" | "reject";
+  target: string;
+  linkType: LinkType;
+  origin: "suggestion" | "manual";
+};
 
 function ticketPath(ticketId: string, suffix = ""): string {
   if (!isUuid(ticketId)) throw new TypeError("not a ticket id");
@@ -123,6 +134,32 @@ export const workspaceApi = {
       method: "POST",
       body: { analysis_id: analysisId },
       headers: ifMatch(ticket.version),
+    });
+  },
+
+  /** P6-T3: the organisation's most similar tickets (default 5), with possible-duplicate hints. */
+  getSimilar: (api: ApiFetch, ticketId: string) =>
+    api<SimilarTickets>(ticketPath(ticketId, "/similar")),
+
+  /** P6-T3: the ticket's confirmed links (either direction). */
+  getLinks: (api: ApiFetch, ticketId: string) => api<TicketLinks>(ticketPath(ticketId, "/links")),
+
+  /**
+   * P6-T3: confirm a link, or record "not linked" (rejects a suggestion / removes a link).
+   * Neither closes, merges or changes a ticket.
+   */
+  decideLink(api: ApiFetch, ticketId: string, decision: LinkDecision): Promise<TicketLink> {
+    if (!isUuid(decision.target)) throw new TypeError("not a ticket id");
+    const confirm = decision.kind === "confirm";
+    return api<TicketLink>(ticketPath(ticketId, confirm ? "/links" : "/links/reject"), {
+      method: "POST",
+      body: confirm
+        ? {
+            target_ticket_id: decision.target,
+            link_type: decision.linkType,
+            origin: decision.origin,
+          }
+        : { target_ticket_id: decision.target, link_type: decision.linkType },
     });
   },
 
