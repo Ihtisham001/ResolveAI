@@ -114,11 +114,23 @@
             "description": "Set the AI's category on uncategorised tickets when confident enough",
             "title": "Auto Apply Ai Category",
             "type": "boolean"
+          },
+          "duplicate_suggestions_enabled": {
+            "description": "Flag similar tickets at or above duplicate_threshold as possible duplicates",
+            "title": "Duplicate Suggestions Enabled",
+            "type": "boolean"
+          },
+          "duplicate_threshold": {
+            "description": "Cosine similarity for a possible-duplicate hint (0.70 to 0.99). The default 0.95 is a starting point, not a validated duplicate-detection threshold",
+            "title": "Duplicate Threshold",
+            "type": "number"
           }
         },
         "required": [
           "auto_apply_ai_category",
-          "ai_confidence_threshold"
+          "ai_confidence_threshold",
+          "duplicate_suggestions_enabled",
+          "duplicate_threshold"
         ],
         "title": "AiSettings",
         "type": "object"
@@ -149,6 +161,30 @@
               }
             ],
             "title": "Auto Apply Ai Category"
+          },
+          "duplicate_suggestions_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Suggestions Enabled"
+          },
+          "duplicate_threshold": {
+            "anyOf": [
+              {
+                "maximum": 0.99,
+                "minimum": 0.7,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Threshold"
           }
         },
         "title": "AiSettingsUpdate",
@@ -426,6 +462,39 @@
           }
         },
         "title": "CategoryUpdate",
+        "type": "object"
+      },
+      "CreateLink": {
+        "additionalProperties": false,
+        "properties": {
+          "link_type": {
+            "default": "duplicate",
+            "enum": [
+              "duplicate",
+              "related"
+            ],
+            "title": "Link Type",
+            "type": "string"
+          },
+          "origin": {
+            "default": "manual",
+            "enum": [
+              "suggestion",
+              "manual"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "target_ticket_id": {
+            "format": "uuid",
+            "title": "Target Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_ticket_id"
+        ],
+        "title": "CreateLink",
         "type": "object"
       },
       "Csat": {
@@ -1214,6 +1283,146 @@
         "title": "InvitationOut",
         "type": "object"
       },
+      "LinkRef": {
+        "properties": {
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link_type": {
+            "enum": [
+              "duplicate",
+              "related"
+            ],
+            "title": "Link Type",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "link_type",
+          "status",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "LinkRef",
+        "type": "object"
+      },
+      "LinkedTicket": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latest_agent_reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start of the latest public agent reply (at most 240 characters), if any",
+            "title": "Latest Agent Reply"
+          },
+          "priority": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "pending",
+              "resolved",
+              "closed",
+              "escalated"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "subject",
+          "status",
+          "priority",
+          "category",
+          "created_at",
+          "resolved_at",
+          "latest_agent_reply"
+        ],
+        "title": "LinkedTicket",
+        "type": "object"
+      },
       "LoginRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1782,6 +1991,30 @@
         "title": "RecentRating",
         "type": "object"
       },
+      "RejectLink": {
+        "additionalProperties": false,
+        "properties": {
+          "link_type": {
+            "default": "duplicate",
+            "enum": [
+              "duplicate",
+              "related"
+            ],
+            "title": "Link Type",
+            "type": "string"
+          },
+          "target_ticket_id": {
+            "format": "uuid",
+            "title": "Target Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_ticket_id"
+        ],
+        "title": "RejectLink",
+        "type": "object"
+      },
       "Reopen": {
         "additionalProperties": false,
         "properties": {
@@ -1905,6 +2138,98 @@
           "confidence"
         ],
         "title": "SentimentResult",
+        "type": "object"
+      },
+      "SimilarTicket": {
+        "properties": {
+          "links": {
+            "description": "Agents' decisions about this pair",
+            "items": {
+              "$ref": "#/components/schemas/LinkRef"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "possible_duplicate": {
+            "description": "At or above the organisation's duplicate threshold, suggestions are on, and no agent has decided about this pair as a duplicate yet",
+            "title": "Possible Duplicate",
+            "type": "boolean"
+          },
+          "similarity": {
+            "description": "Cosine similarity of the two tickets' embeddings",
+            "title": "Similarity",
+            "type": "number"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/LinkedTicket"
+          }
+        },
+        "required": [
+          "ticket",
+          "similarity",
+          "possible_duplicate",
+          "links"
+        ],
+        "title": "SimilarTicket",
+        "type": "object"
+      },
+      "SimilarTickets": {
+        "properties": {
+          "duplicate_threshold": {
+            "title": "Duplicate Threshold",
+            "type": "number"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarTicket"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "description": "ready; pending: this ticket has no embedding from the active model yet; unavailable: no active embedding model",
+            "enum": [
+              "ready",
+              "pending",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggestions_enabled": {
+            "title": "Suggestions Enabled",
+            "type": "boolean"
+          },
+          "ticket_id": {
+            "format": "uuid",
+            "title": "Ticket Id",
+            "type": "string"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "state",
+          "model",
+          "duplicate_threshold",
+          "suggestions_enabled",
+          "window_days",
+          "items"
+        ],
+        "title": "SimilarTickets",
         "type": "object"
       },
       "StaffMessage": {
@@ -2454,6 +2779,104 @@
         "title": "TicketEventOut",
         "type": "object"
       },
+      "TicketLinkOut": {
+        "properties": {
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link_type": {
+            "enum": [
+              "duplicate",
+              "related"
+            ],
+            "title": "Link Type",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "suggestion",
+              "manual"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "similarity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similarity"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/LinkedTicket",
+            "description": "The other ticket of the pair"
+          }
+        },
+        "required": [
+          "id",
+          "ticket",
+          "link_type",
+          "status",
+          "origin",
+          "similarity",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "TicketLinkOut",
+        "type": "object"
+      },
+      "TicketLinks": {
+        "properties": {
+          "items": {
+            "description": "Confirmed links, newest decision first",
+            "items": {
+              "$ref": "#/components/schemas/TicketLinkOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "ticket_id": {
+            "format": "uuid",
+            "title": "Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "items"
+        ],
+        "title": "TicketLinks",
+        "type": "object"
+      },
       "TicketUpdate": {
         "additionalProperties": false,
         "description": "Staff changes. ``category_id: null`` clears the category; omitted fields stay.",
@@ -2802,7 +3225,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Change auto-apply and/or the confidence threshold (0.5 to 0.99)",
+        "summary": "Change auto-apply, the confidence threshold and/or the duplicate settings",
         "tags": [
           "ai"
         ]
@@ -5754,6 +6177,201 @@
         ]
       }
     },
+    "/api/v1/tickets/{ticket_id}/links": {
+      "get": {
+        "operationId": "list_links_api_v1_tickets__ticket_id__links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketLinks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The ticket's confirmed links (duplicate or related), newest first",
+        "tags": [
+          "similarity"
+        ]
+      },
+      "post": {
+        "operationId": "create_link_api_v1_tickets__ticket_id__links_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link two tickets (recorded on both; neither is closed, merged or deleted)",
+        "tags": [
+          "similarity"
+        ]
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/links/reject": {
+      "post": {
+        "operationId": "reject_link_api_v1_tickets__ticket_id__links_reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Not linked: reject a duplicate suggestion, or remove a confirmed link",
+        "tags": [
+          "similarity"
+        ]
+      }
+    },
     "/api/v1/tickets/{ticket_id}/messages": {
       "get": {
         "operationId": "list_messages_api_v1_tickets__ticket_id__messages_get",
@@ -5964,6 +6582,77 @@
         "summary": "Public reply or internal note (needs messages.internal), optionally with attachments",
         "tags": [
           "tickets"
+        ]
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/similar": {
+      "get": {
+        "operationId": "get_similar_api_v1_tickets__ticket_id__similar_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarTickets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The organisation's most similar tickets, with possible-duplicate hints",
+        "tags": [
+          "similarity"
         ]
       }
     },

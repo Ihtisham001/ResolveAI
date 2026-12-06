@@ -102,7 +102,7 @@ async def get_ai_settings(reader: Reader) -> AiSettings:
     "/ai-settings",
     response_model=AiSettings,
     dependencies=[require("settings.manage")],
-    summary="Change auto-apply and/or the confidence threshold (0.5 to 0.99)",
+    summary="Change auto-apply, the confidence threshold and/or the duplicate settings",
 )
 async def update_ai_settings(body: AiSettingsUpdate, reader: Reader) -> AiSettings:
     return await reader.update_settings(body.model_dump(include=body.model_fields_set))

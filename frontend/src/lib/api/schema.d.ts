@@ -18,7 +18,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change auto-apply and/or the confidence threshold (0.5 to 0.99) */
+        /** Change auto-apply, the confidence threshold and/or the duplicate settings */
         patch: operations["update_ai_settings_api_v1_ai_settings_patch"];
         trace?: never;
     };
@@ -588,6 +588,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickets/{ticket_id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The ticket's confirmed links (duplicate or related), newest first */
+        get: operations["list_links_api_v1_tickets__ticket_id__links_get"];
+        put?: never;
+        /** Link two tickets (recorded on both; neither is closed, merged or deleted) */
+        post: operations["create_link_api_v1_tickets__ticket_id__links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{ticket_id}/links/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Not linked: reject a duplicate suggestion, or remove a confirmed link */
+        post: operations["reject_link_api_v1_tickets__ticket_id__links_reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tickets/{ticket_id}/messages": {
         parameters: {
             query?: never;
@@ -600,6 +635,23 @@ export interface paths {
         put?: never;
         /** Public reply or internal note (needs messages.internal), optionally with attachments */
         post: operations["add_message_api_v1_tickets__ticket_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{ticket_id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's most similar tickets, with possible-duplicate hints */
+        get: operations["get_similar_api_v1_tickets__ticket_id__similar_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -747,6 +799,16 @@ export interface components {
              * @description Set the AI's category on uncategorised tickets when confident enough
              */
             auto_apply_ai_category: boolean;
+            /**
+             * Duplicate Suggestions Enabled
+             * @description Flag similar tickets at or above duplicate_threshold as possible duplicates
+             */
+            duplicate_suggestions_enabled: boolean;
+            /**
+             * Duplicate Threshold
+             * @description Cosine similarity for a possible-duplicate hint (0.70 to 0.99). The default 0.95 is a starting point, not a validated duplicate-detection threshold
+             */
+            duplicate_threshold: number;
         };
         /** AiSettingsUpdate */
         AiSettingsUpdate: {
@@ -754,6 +816,10 @@ export interface components {
             ai_confidence_threshold?: number | null;
             /** Auto Apply Ai Category */
             auto_apply_ai_category?: boolean | null;
+            /** Duplicate Suggestions Enabled */
+            duplicate_suggestions_enabled?: boolean | null;
+            /** Duplicate Threshold */
+            duplicate_threshold?: number | null;
         };
         /** AnalysisModels */
         AnalysisModels: {
@@ -855,6 +921,26 @@ export interface components {
             is_active?: boolean | null;
             /** Name */
             name?: string | null;
+        };
+        /** CreateLink */
+        CreateLink: {
+            /**
+             * Link Type
+             * @default duplicate
+             * @enum {string}
+             */
+            link_type: "duplicate" | "related";
+            /**
+             * Origin
+             * @default manual
+             * @enum {string}
+             */
+            origin: "suggestion" | "manual";
+            /**
+             * Target Ticket Id
+             * Format: uuid
+             */
+            target_ticket_id: string;
         };
         /**
          * Csat
@@ -1172,6 +1258,65 @@ export interface components {
              */
             status: "pending" | "expired" | "accepted";
         };
+        /** LinkRef */
+        LinkRef: {
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            decided_by: components["schemas"]["UserRef"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Link Type
+             * @enum {string}
+             */
+            link_type: "duplicate" | "related";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "confirmed" | "rejected";
+        };
+        /** LinkedTicket */
+        LinkedTicket: {
+            category: components["schemas"]["CategoryRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Latest Agent Reply
+             * @description Start of the latest public agent reply (at most 240 characters), if any
+             */
+            latest_agent_reply: string | null;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "critical";
+            /** Reference */
+            reference: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "pending" | "resolved" | "closed" | "escalated";
+            /** Subject */
+            subject: string;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -1373,6 +1518,20 @@ export interface components {
              */
             ticket_id: string;
         };
+        /** RejectLink */
+        RejectLink: {
+            /**
+             * Link Type
+             * @default duplicate
+             * @enum {string}
+             */
+            link_type: "duplicate" | "related";
+            /**
+             * Target Ticket Id
+             * Format: uuid
+             */
+            target_ticket_id: string;
+        };
         /** Reopen */
         Reopen: {
             /** Message */
@@ -1424,6 +1583,48 @@ export interface components {
              * @description Polarity: P(positive) - P(negative), from -1 to 1
              */
             score: number;
+        };
+        /** SimilarTicket */
+        SimilarTicket: {
+            /**
+             * Links
+             * @description Agents' decisions about this pair
+             */
+            links: components["schemas"]["LinkRef"][];
+            /**
+             * Possible Duplicate
+             * @description At or above the organisation's duplicate threshold, suggestions are on, and no agent has decided about this pair as a duplicate yet
+             */
+            possible_duplicate: boolean;
+            /**
+             * Similarity
+             * @description Cosine similarity of the two tickets' embeddings
+             */
+            similarity: number;
+            ticket: components["schemas"]["LinkedTicket"];
+        };
+        /** SimilarTickets */
+        SimilarTickets: {
+            /** Duplicate Threshold */
+            duplicate_threshold: number;
+            /** Items */
+            items: components["schemas"]["SimilarTicket"][];
+            model: components["schemas"]["ModelRef"] | null;
+            /**
+             * State
+             * @description ready; pending: this ticket has no embedding from the active model yet; unavailable: no active embedding model
+             * @enum {string}
+             */
+            state: "ready" | "pending" | "unavailable";
+            /** Suggestions Enabled */
+            suggestions_enabled: boolean;
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
+            /** Window Days */
+            window_days: number;
         };
         /** StaffMessage */
         StaffMessage: {
@@ -1645,6 +1846,52 @@ export interface components {
             to_value: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** TicketLinkOut */
+        TicketLinkOut: {
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            decided_by: components["schemas"]["UserRef"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Link Type
+             * @enum {string}
+             */
+            link_type: "duplicate" | "related";
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "suggestion" | "manual";
+            /** Similarity */
+            similarity: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "confirmed" | "rejected";
+            /** @description The other ticket of the pair */
+            ticket: components["schemas"]["LinkedTicket"];
+        };
+        /** TicketLinks */
+        TicketLinks: {
+            /**
+             * Items
+             * @description Confirmed links, newest decision first
+             */
+            items: components["schemas"]["TicketLinkOut"][];
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
         };
         /**
          * TicketUpdate
@@ -3175,6 +3422,113 @@ export interface operations {
             };
         };
     };
+    list_links_api_v1_tickets__ticket_id__links_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketLinks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_link_api_v1_tickets__ticket_id__links_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_link_api_v1_tickets__ticket_id__links_reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_messages_api_v1_tickets__ticket_id__messages_get: {
         parameters: {
             query?: {
@@ -3256,6 +3610,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_similar_api_v1_tickets__ticket_id__similar_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarTickets"];
                 };
             };
             /** @description Validation Error */

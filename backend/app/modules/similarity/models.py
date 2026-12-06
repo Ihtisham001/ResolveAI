@@ -9,11 +9,11 @@ import uuid
 from datetime import datetime
 
 from pgvector.sqlalchemy import VECTOR
-from sqlalchemy import ForeignKey, ForeignKeyConstraint, Index
+from sqlalchemy import REAL, DateTime, ForeignKey, ForeignKeyConstraint, Index, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.core.models import created_at, updated_at
+from app.core.models import created_at, updated_at, uuid_pk
 
 DIMENSION = 384  # the pinned embedder's output (ml_runtime/models.lock.json)
 
@@ -37,5 +37,57 @@ class TicketEmbedding(Base):
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"))
     model_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ml_models.id"))
     embedding: Mapped[list[float]] = mapped_column(VECTOR(DIMENSION))
+    created_at: Mapped[datetime] = created_at()
+    updated_at: Mapped[datetime] = updated_at()
+
+
+class TicketLink(Base):
+    """``ticket_links`` (P6-T3, migration 0010): an agent's decision about two tickets.
+
+    ``confirmed`` links (``duplicate`` or ``related``) and ``rejected`` duplicate suggestions.
+    One row per unordered pair and type (unique index in the migration); never deleted.
+    """
+
+    __tablename__ = "ticket_links"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organization_id", "source_ticket_id"], ["tickets.organization_id", "tickets.id"]
+        ),
+        ForeignKeyConstraint(
+            ["organization_id", "target_ticket_id"], ["tickets.organization_id", "tickets.id"]
+        ),
+        ForeignKeyConstraint(
+            ["organization_id", "decided_by"], ["users.organization_id", "users.id"]
+        ),
+        Index(
+            "uq_ticket_links_pair",
+            "organization_id",
+            func.least(text("source_ticket_id"), text("target_ticket_id")),
+            func.greatest(text("source_ticket_id"), text("target_ticket_id")),
+            "link_type",
+            unique=True,
+        ),
+        Index(
+            "ix_ticket_links_organization_id_source_ticket_id",
+            "organization_id",
+            "source_ticket_id",
+        ),
+        Index(
+            "ix_ticket_links_organization_id_target_ticket_id",
+            "organization_id",
+            "target_ticket_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"))
+    source_ticket_id: Mapped[uuid.UUID]
+    target_ticket_id: Mapped[uuid.UUID]
+    link_type: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    origin: Mapped[str] = mapped_column(Text)
+    similarity: Mapped[float | None] = mapped_column(REAL)
+    decided_by: Mapped[uuid.UUID]
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at()
     updated_at: Mapped[datetime] = updated_at()
