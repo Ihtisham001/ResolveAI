@@ -69,6 +69,17 @@ export interface EventView {
   detail: string | null;
 }
 
+function linkTarget(event: TicketEvent): string {
+  const reference = event.metadata.other_reference;
+  return typeof reference === "string" ? reference : "another ticket";
+}
+
+function linkKind(event: TicketEvent, article = true): string {
+  const related = event.metadata.link_type === "related";
+  if (!article) return related ? "related" : "duplicate";
+  return related ? "related" : "a duplicate";
+}
+
 /** One history entry in words ("changed the status from Open to In progress"). */
 export function describeEvent(event: TicketEvent, names: NameBook): EventView {
   const actor = !event.actor
@@ -122,6 +133,13 @@ export function describeEvent(event: TicketEvent, names: NameBook): EventView {
       const rating = to?.rating;
       return view(typeof rating === "number" ? `rated the support ${rating}/5` : "left feedback");
     }
+    // P6-T3 ticket links: recorded on both tickets (a rejected suggestion only on this one).
+    case "ticket_linked":
+      return view(`linked this ticket to ${linkTarget(event)} as ${linkKind(event)}`);
+    case "ticket_unlinked":
+      return view(`removed the ${linkKind(event, false)} link to ${linkTarget(event)}`);
+    case "duplicate_suggestion_rejected":
+      return view(`marked ${linkTarget(event)} as not a duplicate`);
     default:
       return view(event.event_type.replaceAll("_", " "));
   }

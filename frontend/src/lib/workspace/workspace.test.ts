@@ -97,6 +97,25 @@ describe("describeEvent", () => {
     ).toBe("You applied the AI's suggested category, from none to Billing");
   });
 
+  it("words ticket links on both tickets and rejected duplicate hints (P6-T3)", () => {
+    const metadata = { other_reference: "ACME-000007", link_type: "duplicate" };
+    expect(line({ event_type: "ticket_linked", metadata })).toBe(
+      "You linked this ticket to ACME-000007 as a duplicate",
+    );
+    expect(
+      line({ event_type: "ticket_linked", metadata: { ...metadata, link_type: "related" } }),
+    ).toBe("You linked this ticket to ACME-000007 as related");
+    expect(line({ event_type: "ticket_unlinked", metadata })).toBe(
+      "You removed the duplicate link to ACME-000007",
+    );
+    expect(line({ event_type: "duplicate_suggestion_rejected", metadata })).toBe(
+      "You marked ACME-000007 as not a duplicate",
+    );
+    expect(line({ event_type: "ticket_linked", metadata: {} })).toBe(
+      "You linked this ticket to another ticket as a duplicate",
+    );
+  });
+
   it("words priority and category changes with names, not ids", () => {
     expect(
       line({

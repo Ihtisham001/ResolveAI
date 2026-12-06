@@ -396,3 +396,80 @@ test("an agent sees the customer's profile, other tickets and past CSAT beside t
     "Parcel marked delivered but missing",
   ]);
 });
+
+test("an agent links a possible duplicate after confirming, and both histories show it", async ({
+  page,
+  request,
+}) => {
+  const tenant = await createTenant(request, "ws-similar");
+  const earlier = await newTicket(request, tenant, "Charged twice for one order");
+  const current = await newTicket(request, tenant, "Double charge on my card");
+
+  // CI's stack runs no worker, so nothing is embedded: the similar list is the one stubbed call.
+  // Links, history and permissions are the real API.
+  await page.route(`**/api/v1/tickets/${current.id}/similar`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ticket_id: current.id,
+        state: "ready",
+        model: { name: "all-minilm-l6-v2-onnx", version: "emb-e2e" },
+        duplicate_threshold: 0.95,
+        suggestions_enabled: true,
+        window_days: 365,
+        items: [
+          {
+            ticket: {
+              id: earlier.id,
+              reference: earlier.reference,
+              subject: earlier.subject,
+              status: "open",
+              priority: "medium",
+              category: null,
+              created_at: new Date().toISOString(),
+              resolved_at: null,
+              latest_agent_reply: null,
+            },
+            similarity: 0.97,
+            possible_duplicate: true,
+            links: [],
+          },
+        ],
+      }),
+    }),
+  );
+
+  await staffLogin(page, tenant.org, tenant.agent);
+  await openWorkspace(page, current);
+  const panel = page.getByTestId("similar-panel");
+  const item = panel.getByTestId("similar-item");
+  await expect(item).toContainText(earlier.reference);
+  await expect(item).toContainText("97%");
+  await expect(item.getByTestId("possible-duplicate")).toBeVisible();
+  await expect(panel.getByTestId("similar-caption")).toContainText("not proof of a duplicate");
+
+  await item.getByRole("button", { name: "Mark as duplicate" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("nothing is closed, merged or deleted");
+  await dialog.getByRole("button", { name: "Link as duplicate" }).click();
+  await expect(dialog).toBeHidden();
+
+  const linked = panel.getByTestId("linked-tickets");
+  await expect(linked).toContainText(earlier.reference);
+  await expect(linked).toContainText("Duplicate, linked by");
+  expect(await historyLines(page)).toContainEqual(
+    expect.stringContaining(`linked this ticket to ${earlier.reference} as a duplicate`),
+  );
+
+  // The other ticket shows the link too, and neither ticket's status changed.
+  await openWorkspace(page, earlier);
+  await expect(page.getByTestId("linked-tickets")).toContainText(current.reference);
+  expect(await historyLines(page)).toContainEqual(
+    expect.stringContaining(`linked this ticket to ${current.reference} as a duplicate`),
+  );
+  const after = await apiRequest(request, "GET", `/tickets/${earlier.id}`, {
+    token: tenant.admin.token,
+  });
+  expect(((await after.json()) as { status: string }).status).toBe("open");
+});

@@ -33,6 +33,13 @@ import type {
 } from "@/lib/api/types";
 
 import { AiSettingsPage } from "./ai-settings-page";
+
+const SAVED_AI = {
+  auto_apply_ai_category: false,
+  ai_confidence_threshold: 0.6,
+  duplicate_suggestions_enabled: true,
+  duplicate_threshold: 0.95,
+};
 import { CategoriesPage } from "./categories-page";
 import { SettingsHome } from "./settings-home";
 import { SettingsLayout } from "./settings-layout";
@@ -526,7 +533,7 @@ describe("AiSettingsPage (P5-T8)", () => {
 
   it("shows the saved settings, checks the threshold and saves both", async () => {
     const { api, calls } = fakeApi({
-      "GET /ai-settings": () => ({ auto_apply_ai_category: false, ai_confidence_threshold: 0.6 }),
+      "GET /ai-settings": () => SAVED_AI,
       "PATCH /ai-settings": (options) => options.body,
     });
     renderWith(api, <AiSettingsPage />);
@@ -548,6 +555,37 @@ describe("AiSettingsPage (P5-T8)", () => {
     expect(patch?.options.body).toEqual({
       auto_apply_ai_category: true,
       ai_confidence_threshold: 0.75,
+      duplicate_suggestions_enabled: true,
+      duplicate_threshold: 0.95,
+    });
+  });
+
+  it("changes the possible-duplicate hints and says the default is not validated", async () => {
+    const { api, calls } = fakeApi({
+      "GET /ai-settings": () => SAVED_AI,
+      "PATCH /ai-settings": (options) => options.body,
+    });
+    renderWith(api, <AiSettingsPage />);
+    const duplicate = await screen.findByLabelText("Possible-duplicate similarity (%)");
+    expect((duplicate as HTMLInputElement).value).toBe("95");
+    expect(screen.getByTestId("duplicate-threshold-help").textContent).toContain(
+      "not a validated value",
+    );
+
+    fireEvent.change(duplicate, { target: { value: "60" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter a whole number from 70 to 99.")).toBeDefined();
+    expect(calls.some((call) => call.key === "PATCH /ai-settings")).toBe(false);
+
+    fireEvent.change(duplicate, { target: { value: "90" } });
+    fireEvent.click(screen.getByLabelText("Show “Possible duplicate” hints"));
+    expect((duplicate as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeDefined();
+    const patch = calls.find((call) => call.key === "PATCH /ai-settings");
+    expect(patch?.options.body).toMatchObject({
+      duplicate_suggestions_enabled: false,
+      duplicate_threshold: 0.9,
     });
   });
 

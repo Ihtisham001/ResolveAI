@@ -10,7 +10,12 @@ import { saveBlob } from "@/components/portal/hooks";
 import { ApiError } from "@/lib/api/client";
 import type { StaffStatusTarget, StaffTicket } from "@/lib/api/types";
 import { multipartBody } from "@/lib/portal/api";
-import { type Assignee, type TicketChanges, workspaceApi } from "@/lib/workspace/api";
+import {
+  type Assignee,
+  type LinkDecision,
+  type TicketChanges,
+  workspaceApi,
+} from "@/lib/workspace/api";
 import { type AiWait, awaitingAnalysis } from "@/lib/workspace/ai";
 import { isConflict } from "@/lib/workspace/format";
 
@@ -23,7 +28,14 @@ export const workspaceKeys = {
   customerTickets: (id: string) => [...inboxKeys.lists(), "customer", id, "tickets"] as const,
   // P5-T8: under the ticket, so any ticket change also refreshes the panel's "applied" state.
   ai: (id: string) => [...inboxKeys.all, "ticket", id, "ai"] as const,
+  // P6-T3: under the ticket as well; a link decision refreshes both tickets' lists and history.
+  similar: (id: string) => [...inboxKeys.all, "ticket", id, "similar"] as const,
+  links: (id: string) => [...inboxKeys.all, "ticket", id, "links"] as const,
 };
+
+/** P6-T3: how often, and for how long, the similar list asks again while not yet embedded. */
+export const SIMILAR_POLL_MS = 3_000;
+export const SIMILAR_WAIT_LIMIT_MS = 60_000;
 
 /** How often the AI panel asks again while an analysis is awaited. */
 export const AI_POLL_MS = 3_000;
@@ -175,4 +187,45 @@ export function useAiAnalysis(ticketId: string, enabled: boolean, wait: AiWait) 
 export function useRerunAnalysis(ticketId: string) {
   const api = useApi();
   return useMutation({ mutationFn: () => workspaceApi.rerunAiAnalysis(api, ticketId) });
+}
+
+/**
+ * P6-T3: the most similar tickets. While the ticket is not embedded yet ("pending") the list asks
+ * again every few seconds, for up to a minute after it was first loaded.
+ */
+export function useSimilarTickets(ticketId: string, enabled: boolean, since: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: workspaceKeys.similar(ticketId),
+    queryFn: () => workspaceApi.getSimilar(api, ticketId),
+    enabled,
+    refetchInterval: (query) =>
+      query.state.data?.state === "pending" && Date.now() - since < SIMILAR_WAIT_LIMIT_MS
+        ? SIMILAR_POLL_MS
+        : false,
+  });
+}
+
+export function useTicketLinks(ticketId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: workspaceKeys.links(ticketId),
+    queryFn: () => workspaceApi.getLinks(api, ticketId),
+  });
+}
+
+/** P6-T3: confirm or reject a link; refreshes both tickets' similar lists, links and history. */
+export function useLinkDecision(ticketId: string) {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (decision: LinkDecision) => workspaceApi.decideLink(api, ticketId, decision),
+    onSettled: (_link, _error, decision) => {
+      for (const id of [ticketId, decision.target]) {
+        void queries.invalidateQueries({ queryKey: workspaceKeys.similar(id) });
+        void queries.invalidateQueries({ queryKey: workspaceKeys.links(id) });
+        void queries.invalidateQueries({ queryKey: workspaceKeys.events(id) });
+      }
+    },
+  });
 }

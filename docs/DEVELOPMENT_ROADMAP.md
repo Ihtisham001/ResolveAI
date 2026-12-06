@@ -83,7 +83,7 @@ DoD: reproducible training run, MODEL_EVALUATION.md section from generated repor
 ## Phase 6 — Duplicate detection & priority
 - ✅ P6-T1 Embedder (pinned model) + ticket_embeddings + HNSW index. Done 2026-12-06 (D-06: ONNX): PR A (`ml_runtime.embed`: all-MiniLM-L6-v2 from the model repository's ONNX export at a pinned revision, onnxruntime + tokenizers, parity with the PyTorch weights 4.1e-07), PR B (migration 0009 `ticket_embeddings` + HNSW + RLS, `embed_ticket` job, sweeper with backfill and model switches).
 - ✅ P6-T2 Labelled pair set + TF-IDF vs embedding evaluation + threshold selection. Done 2026-12-07: no hand-labelled pairs; D7 subflow and BANKING77 intent labels as weak supervision for intent similarity (not duplicate accuracy). TF-IDF vs MiniLM vs bge-small on all pairs; threshold and model chosen on D7 dev only by rules fixed before the run: MiniLM kept, threshold 0.957 ([report](../ml/reports/similarity/SIMILARITY_REPORT.md)).
-- P6-T3 Similar-tickets API + duplicate suggestions + confirm/reject links + UI.
+- ✅ P6-T3 Similar-tickets API + duplicate suggestions + confirm/reject links + UI. Done 2026-12-07: PR A (`GET /tickets/{id}/similar` top-5 by the active embedder, migration 0010 `ticket_links` for agents' decisions, org `duplicate_threshold` default 0.95 as an unvalidated starting point, hints computed on read: D-P6T3-1), PR B (Similar tickets card with confirm/reject/unlink, Linked tickets, history wording, settings).
 - P6-T4 Priority scorer with reasons + evaluation set + UI.
 DoD: evaluation reports; tenant isolation test for similarity; priority unit tests per rule.
 

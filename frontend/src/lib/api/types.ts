@@ -82,3 +82,10 @@ export type SentimentResult = Schemas["SentimentResult"];
 export type RerunQueued = Schemas["RerunQueued"];
 export type AiSettings = Schemas["AiSettings"];
 export type AiSettingsUpdate = Schemas["AiSettingsUpdate"];
+// P6-T3 similar tickets and links
+export type SimilarTickets = Schemas["SimilarTickets"];
+export type SimilarTicket = Schemas["SimilarTicket"];
+export type LinkedTicket = Schemas["LinkedTicket"];
+export type TicketLinks = Schemas["TicketLinks"];
+export type TicketLink = Schemas["TicketLinkOut"];
+export type LinkType = TicketLink["link_type"];
