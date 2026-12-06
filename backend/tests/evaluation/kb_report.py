@@ -130,8 +130,12 @@ def render(result: dict[str, Any]) -> str:
         "## History",
         "",
         *[
-            f"- Run {h['run']}: {h['observed']}. Change: {h['change']} ({h['caveat']}; raw "
-            "output in [retrieval-run1.json](retrieval-run1.json))."
+            f"- Run {h['run']}: {h['observed']}. Change: {h['change']} ({h['caveat']}"
+            + (
+                "; raw output in [retrieval-run1.json](retrieval-run1.json))."
+                if h["run"] == 1
+                else ")."
+            )
             for h in result.get("history", [])
         ],
         "",

@@ -139,7 +139,7 @@ async def hybrid_search(
             hit.keyword_rank = rank
             hit.score += 1.0 / (RRF_K + rank)
 
-    best = sorted(hits.values(), key=lambda h: (-h.score, str(h.chunk_id)))[:limit]
+    best = sorted(hits.values(), key=_order)[:limit]
     if best:
         details = {
             row.id: row
@@ -164,6 +164,18 @@ async def hybrid_search(
                 "content": row.content,
             }
     return ("hybrid" if embedded is not None else "keyword_only"), best
+
+
+def _order(hit: Hit) -> tuple[float, int, int, str]:
+    """Fused score first; equal scores prefer the better meaning rank, then the better keyword
+    rank (ids only as a last resort), so the order does not depend on random ids."""
+    missing = CANDIDATES + 1
+    return (
+        -hit.score,
+        hit.vector_rank or missing,
+        hit.keyword_rank or missing,
+        str(hit.chunk_id),
+    )
 
 
 def best_per_article(hits: list[Hit], limit: int) -> list[Hit]:

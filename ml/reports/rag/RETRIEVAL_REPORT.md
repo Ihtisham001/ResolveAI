@@ -17,7 +17,7 @@ Whether the shipped search finds the right article for a question, on a **synthe
 
 | Split | Mode | Questions | Recall@1 | Recall@3 | Recall@5 | MRR@10 |
 |---|---|---:|---|---|---|---|
-| dev | Hybrid (shipped) | 33 | 0.848 | 0.939 | 0.970 | 0.901 |
+| dev | Hybrid (shipped) | 33 | 0.848 | 0.939 | 0.970 | 0.904 |
 | dev | Meaning only | 33 | 0.909 | 1.000 | 1.000 | 0.949 |
 | dev | Keywords only | 33 | 0.697 | 0.788 | 0.879 | 0.766 |
 | test | Hybrid (shipped) | 33 | 0.818 [0.667–0.939] | 0.939 [0.848–1.000] | 1.000 [1.000–1.000] | 0.877 [0.786–0.960] |
@@ -45,6 +45,7 @@ Few out-of-scope questions (16 in all), so these rates move in large steps; the 
 ## History
 
 - Run 1: keywords only: test recall@5 0.030 (the AND of every word in a question almost never matched); hybrid therefore equal to meaning only (test MRR 0.929). Change: keyword retrieval OR-s the question's words (plainto_tsquery with & -> |) instead of websearch_to_tsquery's AND; nothing else changed (same questions, threshold rule, chunks and model) (made after seeing run 1 on both halves; raw output in [retrieval-run1.json](retrieval-run1.json)).
+- Run 2: a rerun moved one deep dev rank (dev hybrid MRR 0.9008 vs 0.8993): equal fused scores were ordered by randomly generated ids. Change: equal fused scores prefer the better meaning rank, then the better keyword rank; results are now repeatable (made after seeing run 2 on both halves).
 
 ## Limitations
 

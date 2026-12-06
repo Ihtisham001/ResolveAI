@@ -65,7 +65,15 @@ HISTORY = [
         "instead of websearch_to_tsquery's AND; nothing else changed (same questions, threshold "
         "rule, chunks and model)",
         "caveat": "made after seeing run 1 on both halves",
-    }
+    },
+    {
+        "run": 2,
+        "observed": "a rerun moved one deep dev rank (dev hybrid MRR 0.9008 vs 0.8993): equal "
+        "fused scores were ordered by randomly generated ids",
+        "change": "equal fused scores prefer the better meaning rank, then the better keyword "
+        "rank; results are now repeatable",
+        "caveat": "made after seeing run 2 on both halves",
+    },
 ]
 
 
@@ -144,21 +152,17 @@ def abstention(in_scope: list[float], out_scope: list[float], t: float) -> dict[
     }
 
 
-async def _run(urls: StackUrls) -> dict[str, Any]:
-    directory = artifacts.default_models_dir()
-    for spec in artifacts.read_lock():
-        artifacts.check_files(spec, directory)
-    owner = create_async_engine(urls.owner_db)
-    async with AsyncSession(owner) as session, session.begin():
-        await registry.sync(session, directory)
-    await owner.dispose()
+async def setup_demo_kb(
+    urls: StackUrls, database: Database, directory: Path
+) -> tuple[Any, dict[uuid.UUID, str], list[int], list[int]]:
+    """A fresh organisation with the demo articles published and indexed by ``index_article``.
 
-    database = Database(urls.app_db)
+    Returns (organisation, article id -> slug, chunks per article, tokens per chunk). The caller
+    removes the organisation's chunks afterwards (they reference ``ml_models`` rows)."""
     org = create_org(urls, "kbeval")
-    articles, questions = load_articles(), load_questions()
     slugs: dict[uuid.UUID, str] = {}
     with as_app(urls, org.id) as conn:
-        for article in articles:
+        for article in load_articles():
             article_id = uuid.uuid4()
             slugs[article_id] = article["slug"]
             conn.execute(
@@ -168,7 +172,6 @@ async def _run(urls: StackUrls) -> dict[str, Any]:
                 (article_id, org.id, article["title"], article["body"], org.admin_id, org.admin_id),
             )
     cache = EmbedderCache(directory)
-    chunk_counts = []
     for article_id in slugs:
         outcome = await indexing.index_article(database.sessionmaker, cache, org.id, article_id)
         if outcome != "indexed":
@@ -177,6 +180,39 @@ async def _run(urls: StackUrls) -> dict[str, Any]:
         chunk_counts = [r[0] for r in conn.execute(
             "SELECT count(*) FROM knowledge_chunks GROUP BY article_id").fetchall()]  # fmt: skip
         tokens = [r[0] for r in conn.execute("SELECT token_count FROM knowledge_chunks").fetchall()]
+    return org, slugs, chunk_counts, tokens
+
+
+async def sync_models(urls: StackUrls) -> Path:
+    directory = artifacts.default_models_dir()
+    for spec in artifacts.read_lock():
+        artifacts.check_files(spec, directory)
+    owner = create_async_engine(urls.owner_db)
+    async with AsyncSession(owner) as session, session.begin():
+        await registry.sync(session, directory)
+    await owner.dispose()
+    return directory
+
+
+def stack_urls() -> StackUrls | None:
+    names = ("RESOLVEAI_TEST_DATABASE_URL", "RESOLVEAI_TEST_MIGRATION_DATABASE_URL",
+             "RESOLVEAI_TEST_REDIS_URL")  # fmt: skip
+    missing = [n for n in names if not os.environ.get(n)]
+    if missing:
+        print(f"{', '.join(missing)} not set: source infra/scripts/test-env.sh first")
+        return None
+    urls = StackUrls(*(os.environ[n] for n in names))
+    if not urls.app_db.rsplit("/", 1)[-1].split("?")[0].endswith("_test"):
+        print("refusing to run against a non-test database")
+        return None
+    return urls
+
+
+async def _run(urls: StackUrls) -> dict[str, Any]:
+    directory = await sync_models(urls)
+    database = Database(urls.app_db)
+    org, slugs, chunk_counts, tokens = await setup_demo_kb(urls, database, directory)
+    articles, questions = load_articles(), load_questions()
 
     embedder = QueryEmbedder(directory)
     per_question: list[dict[str, Any]] = []
@@ -259,15 +295,8 @@ async def _run(urls: StackUrls) -> dict[str, Any]:
 def main() -> int:
     from tests.evaluation.kb_report import write
 
-    names = ("RESOLVEAI_TEST_DATABASE_URL", "RESOLVEAI_TEST_MIGRATION_DATABASE_URL",
-             "RESOLVEAI_TEST_REDIS_URL")  # fmt: skip
-    missing = [n for n in names if not os.environ.get(n)]
-    if missing:
-        print(f"{', '.join(missing)} not set: source infra/scripts/test-env.sh first")
-        return 2
-    urls = StackUrls(*(os.environ[n] for n in names))
-    if not urls.app_db.rsplit("/", 1)[-1].split("?")[0].endswith("_test"):
-        print("refusing to run against a non-test database")
+    urls = stack_urls()
+    if urls is None:
         return 2
     result = asyncio.run(_run(urls))
     OUT.mkdir(parents=True, exist_ok=True)

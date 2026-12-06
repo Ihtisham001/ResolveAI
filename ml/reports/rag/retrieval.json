@@ -7,6 +7,12 @@
       "change": "keyword retrieval OR-s the question's words (plainto_tsquery with & -> |) instead of websearch_to_tsquery's AND; nothing else changed (same questions, threshold rule, chunks and model)",
       "observed": "keywords only: test recall@5 0.030 (the AND of every word in a question almost never matched); hybrid therefore equal to meaning only (test MRR 0.929)",
       "run": 1
+    },
+    {
+      "caveat": "made after seeing run 2 on both halves",
+      "change": "equal fused scores prefer the better meaning rank, then the better keyword rank; results are now repeatable",
+      "observed": "a rerun moved one deep dev rank (dev hybrid MRR 0.9008 vs 0.8993): equal fused scores were ordered by randomly generated ids",
+      "run": 2
     }
   ],
   "hybrid_misses": [
@@ -54,7 +60,7 @@
     "all": {
       "hybrid": {
         "ci95": {},
-        "mrr@10": 0.889033189033189,
+        "mrr@10": 0.8908008658008658,
         "recall@1": 0.8333333333333334,
         "recall@3": 0.9393939393939394,
         "recall@5": 0.9848484848484849
@@ -78,7 +84,7 @@
     "dev": {
       "hybrid": {
         "ci95": {},
-        "mrr@10": 0.9007936507936507,
+        "mrr@10": 0.9043290043290043,
         "recall@1": 0.8484848484848485,
         "recall@3": 0.9393939393939394,
         "recall@5": 0.9696969696969697
