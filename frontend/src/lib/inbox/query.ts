@@ -38,10 +38,15 @@ export const PRIORITY_LABELS: Record<TicketPriority, string> = {
   low: "Low",
 };
 
-/** Default: highest priority first, until SLA due times exist (D-3.1, Phase 9). */
-export const DEFAULT_SORT: StaffSort = "-priority";
+/**
+ * Default: the next SLA due time first (PRODUCT_REQUIREMENTS US-A1, Phase 9). Tickets without a
+ * pending SLA target follow, oldest first.
+ */
+export const DEFAULT_SORT: StaffSort = "sla_due";
 
 export const SORTS: readonly { value: StaffSort; label: string }[] = [
+  { value: "sla_due", label: "SLA due soonest" },
+  { value: "-sla_due", label: "SLA due latest" },
   { value: "-priority", label: "Highest priority" },
   { value: "priority", label: "Lowest priority" },
   { value: "-updated_at", label: "Recently updated" },
@@ -52,7 +57,8 @@ export const SORTS: readonly { value: StaffSort; label: string }[] = [
 
 const NOT_CLOSED: readonly TicketStatus[] = STATUSES.filter((status) => status !== "closed");
 
-export type InboxView = "mine" | "unassigned" | "escalated" | "all";
+export type InboxView = "mine" | "unassigned" | "at_risk" | "breaching" | "escalated" | "all";
+export type SlaFilter = "at_risk" | "breached";
 
 export interface ViewDefinition {
   id: InboxView;
@@ -63,11 +69,13 @@ export interface ViewDefinition {
   fixedStatuses: readonly TicketStatus[] | null;
   /** Statuses used while the status filter is empty. */
   defaultStatuses: readonly TicketStatus[];
+  /** SLA state fixed by the view (P9-T2). */
+  sla?: SlaFilter;
 }
 
 /**
- * Built-in views (PRODUCT_REQUIREMENTS US-A1, UI spec §2.3). "At risk" / "Breaching" need SLA
- * timers and come with Phase 9.
+ * Built-in views (PRODUCT_REQUIREMENTS US-A1, UI spec §2.3). "At risk": the next SLA target has
+ * used 80 % of its time; "Breaching": it is overdue (P9-T2).
  */
 export const VIEWS: readonly ViewDefinition[] = [
   { id: "mine", label: "Mine", assignee: "me", fixedStatuses: null, defaultStatuses: NOT_CLOSED },
@@ -77,6 +85,22 @@ export const VIEWS: readonly ViewDefinition[] = [
     assignee: "none",
     fixedStatuses: null,
     defaultStatuses: NOT_CLOSED,
+  },
+  {
+    id: "at_risk",
+    label: "At risk",
+    assignee: null,
+    fixedStatuses: null,
+    defaultStatuses: NOT_CLOSED,
+    sla: "at_risk",
+  },
+  {
+    id: "breaching",
+    label: "Breaching",
+    assignee: null,
+    fixedStatuses: null,
+    defaultStatuses: NOT_CLOSED,
+    sla: "breached",
   },
   {
     id: "escalated",
@@ -250,6 +274,7 @@ export interface InboxQuery {
   updatedTo: string;
   q: string;
   sort: StaffSort;
+  sla: SlaFilter | "";
 }
 
 export function inboxQuery(state: InboxState): InboxQuery {
@@ -278,6 +303,7 @@ export function inboxQuery(state: InboxState): InboxQuery {
     updatedTo: updated.to,
     q: searchText(state.q),
     sort: state.sort,
+    sla: view.sla ?? "",
   };
 }
 
@@ -293,6 +319,7 @@ export function inboxListPath(query: InboxQuery, cursor: string | null): string 
   if (query.updatedFrom) params.set("updated_from", query.updatedFrom);
   if (query.updatedTo) params.set("updated_to", query.updatedTo);
   if (query.q) params.set("q", query.q);
+  if (query.sla) params.set("sla", query.sla);
   if (cursor) params.set("cursor", cursor);
   return `/tickets?${params.toString()}`;
 }

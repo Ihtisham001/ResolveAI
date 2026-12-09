@@ -25,6 +25,7 @@ import { DataProvider } from "@/components/data/query-provider";
 import { STAFF_NAV, visibleNav } from "@/components/shell/nav";
 import { ApiError, type ApiFetch, type ApiRequestOptions } from "@/lib/api/client";
 import type {
+  SlaPolicy,
   CategoryOut,
   InvitationCreated,
   InvitationOut,
@@ -43,6 +44,7 @@ const SAVED_AI = {
 import { CategoriesPage } from "./categories-page";
 import { SettingsHome } from "./settings-home";
 import { SettingsLayout } from "./settings-layout";
+import { SlaPage } from "./sla-page";
 import { TeamPage } from "./team-page";
 
 const ME = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a01";
@@ -527,6 +529,7 @@ describe("AiSettingsPage (P5-T8)", () => {
     const tabs = within(screen.getByRole("navigation", { name: "Settings" })).getAllByRole("link");
     expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("aria-current")])).toEqual([
       ["Categories", null],
+      ["SLA policies", null],
       ["AI triage", "page"],
     ]);
   });
@@ -599,5 +602,139 @@ describe("AiSettingsPage (P5-T8)", () => {
     expect((await screen.findByTestId("error-state")).textContent).toContain(
       "Could not load the AI settings",
     );
+  });
+});
+
+describe("SlaPage (P9-T1)", () => {
+  const POLICY = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a31";
+
+  function policies(): SlaPolicy[] {
+    return [
+      {
+        id: POLICY,
+        name: "Standard",
+        priority: "medium",
+        category_id: null,
+        first_response_minutes: 240,
+        resolution_minutes: 2880,
+        is_active: true,
+        created_at: NOW,
+        updated_at: NOW,
+      },
+      {
+        id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a32",
+        name: "Urgent billing",
+        priority: "high",
+        category_id: CAT_BILLING,
+        first_response_minutes: 30,
+        resolution_minutes: 480,
+        is_active: false,
+        created_at: NOW,
+        updated_at: NOW,
+      },
+    ];
+  }
+
+  function routes(state: { policies: SlaPolicy[] }): Record<string, Handler> {
+    return {
+      "GET /sla-policies": () => state.policies,
+      "GET /ticket-categories": () => [
+        { id: CAT_BILLING, key: "billing", name: "Billing", is_active: true },
+      ],
+      [`PATCH /sla-policies/${POLICY}`]: (options) => {
+        state.policies = state.policies.map((p) =>
+          p.id === POLICY ? { ...p, ...(options.body as Partial<SlaPolicy>) } : p,
+        );
+        return state.policies.find((p) => p.id === POLICY);
+      },
+      "POST /sla-policies": (options) => {
+        const created = {
+          ...(options.body as SlaPolicy),
+          id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a33",
+          is_active: true,
+          created_at: NOW,
+          updated_at: NOW,
+        };
+        state.policies = [...state.policies, created];
+        return created;
+      },
+    };
+  }
+
+  it("is a settings tab for settings.manage", () => {
+    identity.permissions = ["settings.manage"];
+    identity.pathname = "/app/settings/sla";
+    renderWith(fakeApi({}).api, <SettingsLayout>content</SettingsLayout>);
+    const tabs = within(screen.getByRole("navigation", { name: "Settings" })).getAllByRole("link");
+    expect(tabs.map((tab) => tab.textContent)).toContain("SLA policies");
+  });
+
+  it("lists policies with their target and readable times", async () => {
+    const { api } = fakeApi(routes({ policies: policies() }));
+    renderWith(api, <SlaPage />);
+    const rows = await screen.findAllByTestId("sla-row");
+    await waitFor(() => expect(rows[1].textContent).toContain("High · Billing"));
+    expect(rows[0].textContent).toMatch(/^StandardMedium · Any category4 h2 d.*Active.*Deactivate/);
+    expect(rows[1].textContent).toMatch(/30 min8 h.*Inactive.*Reactivate/);
+  });
+
+  it("adds a policy after checking the times, and edits and deactivates one", async () => {
+    const state = { policies: policies() };
+    const { api, calls } = fakeApi(routes(state));
+    renderWith(api, <SlaPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "New policy" }));
+    const form = await screen.findByRole("form", { name: "New SLA policy" });
+    fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Critical" } });
+    fireEvent.change(within(form).getByLabelText("Priority"), { target: { value: "critical" } });
+    fireEvent.change(within(form).getByLabelText("First response (minutes)"), {
+      target: { value: "60" },
+    });
+    fireEvent.change(within(form).getByLabelText("Resolution (minutes)"), {
+      target: { value: "60" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Add policy" }));
+    expect(
+      await within(form).findByText("Must be longer than the first response time."),
+    ).toBeTruthy();
+    expect(calls.some((c) => c.key === "POST /sla-policies")).toBe(false);
+    fireEvent.change(within(form).getByLabelText("Resolution (minutes)"), {
+      target: { value: "480" },
+    });
+    expect(within(form).getByText("= 8 h")).toBeTruthy();
+    fireEvent.click(within(form).getByRole("button", { name: "Add policy" }));
+    await waitFor(() => expect(screen.getAllByTestId("sla-row")).toHaveLength(3));
+    expect(calls.find((c) => c.key === "POST /sla-policies")?.options.body).toEqual({
+      name: "Critical",
+      priority: "critical",
+      category_id: null,
+      first_response_minutes: 60,
+      resolution_minutes: 480,
+    });
+    expect(screen.getByRole("status").textContent).toBe("Critical added.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Standard" }));
+    const edit = await screen.findByRole("form", { name: "Edit SLA policy" });
+    expect(within(edit).queryByLabelText("Priority")).toBeNull(); // the target never changes
+    fireEvent.change(within(edit).getByLabelText("First response (minutes)"), {
+      target: { value: "120" },
+    });
+    fireEvent.click(within(edit).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Standard saved."));
+    expect(calls.find((c) => c.key === `PATCH /sla-policies/${POLICY}`)?.options.body).toEqual({
+      name: "Standard",
+      first_response_minutes: 120,
+      resolution_minutes: 2880,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate Standard" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("Standard is inactive."),
+    );
+  });
+
+  it("shows the empty state", async () => {
+    const { api } = fakeApi(routes({ policies: [] }));
+    renderWith(api, <SlaPage />);
+    expect(await screen.findByText("No SLA policies yet")).toBeTruthy();
   });
 });

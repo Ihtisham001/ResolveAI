@@ -172,7 +172,7 @@ def etag(response: Response, ticket: Ticket) -> None:
 
 async def _staff_ticket(service: TicketService, ticket: Ticket, response: Response) -> StaffTicket:
     etag(response, ticket)
-    return views.staff_ticket(ticket, await service.names(tickets=[ticket]))
+    return views.staff_ticket(ticket, await service.names(tickets=[ticket]), service.now)
 
 
 async def _customer_ticket(service: TicketService, ticket: Ticket) -> CustomerTicket:
@@ -463,6 +463,13 @@ async def list_tickets(
     ] = None,
     customer_id: Annotated[uuid.UUID | None, Query()] = None,
     reference: Annotated[Reference | None, Query()] = None,
+    sla: Annotated[
+        Literal["at_risk", "breached"] | None,
+        Query(
+            description="Tickets whose next SLA target is at risk (80 % of its time used) "
+            "or overdue (P9-T2)"
+        ),
+    ] = None,
 ) -> Page[StaffTicketSummary]:
     filters = TicketFilters(
         statuses=tuple(ticket_status or ()),
@@ -474,11 +481,13 @@ async def list_tickets(
         unassigned=assignee_id == "none",
         customer_id=customer_id,
         reference=reference,
+        sla=sla,
+        now=service.now if sla is not None else None,
     )  # fmt: skip
     result = await service.staff_page(filters, params)
     names = await service.names(tickets=result.tickets)
     return Page[StaffTicketSummary](
-        items=[views.staff_summary(ticket, names) for ticket in result.tickets],
+        items=[views.staff_summary(ticket, names, service.now) for ticket in result.tickets],
         next_cursor=result.next_cursor,
     )
 

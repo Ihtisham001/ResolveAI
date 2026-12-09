@@ -206,6 +206,11 @@ Implemented in P8-T2 (`backend/app/modules/analytics/router.py`); figures as PRO
 - `/analytics/summary` returns `current` and `previous` (the equal-length period before) plus `sla: {available: false, reason}` until Phase 9; rates carry numerator and denominator, durations count, mean and median seconds.
 - `/analytics/export?report=summary|agents|trends|distribution&format=csv` (`metric`, `granularity`, `dimension` as the matching routes) writes an `analytics.exported` audit event. **D-P8T2-3** text cells starting with `= + - @`, tab or carriage return get a leading `'` (spreadsheet formula injection).
 
+SLA (P9-T1, P9-T2):
+- `GET /sla-policies` (`tickets.read.all`), `POST /sla-policies` and `PATCH /sla-policies/{id}` (`settings.manage`; name, minutes, `is_active`; priority and category never change). 409 when another active policy has the same priority and category; 422 when resolution is not longer than first response. Every change is audited (`sla_policy_updated`). Changes apply to tickets created or re-prioritised afterwards.
+- Staff ticket summaries and details carry `sla`: `{first_response, resolution}`, each `{due_at, state}` with state `on_track`, `at_risk` (80 % of the time used), `breached` or `met`, or `null` when the ticket was closed before the target was due; `sla` is `null` without a policy. Customers never see SLA data.
+- `GET /tickets?sort=sla_due|-sla_due` orders by the earliest target not met yet; tickets without one sort after every due ticket (**D-P9T2-1**). `?sla=at_risk|breached` filters on that target as of the request.
+
 ### Insights (M9)
 | GET | `/insights?status=new` | Ad |
 |---|---|---|

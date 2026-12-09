@@ -22,7 +22,7 @@ import json
 import unicodedata
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Final, Literal, get_args
 
 from fastapi import Query
@@ -35,13 +35,23 @@ from app.modules.tickets.models import TICKET_PRIORITIES
 MIN_FUZZY_CHARS = 3  # shorter queries match too much and make trigram index scans expensive
 MAX_CURSOR_CHARS = 256
 
+# "sla_due": the earliest SLA target not met yet, soonest first; tickets without one last (P9-T2).
 StaffSort = Literal[
-    "-created_at", "created_at", "-updated_at", "updated_at", "-priority", "priority"
+    "-created_at",
+    "created_at",
+    "-updated_at",
+    "updated_at",
+    "-priority",
+    "priority",
+    "sla_due",
+    "-sla_due",
 ]
 # Priority is internal: customers cannot sort (or infer it) by it.
 CustomerSort = Literal["-created_at", "created_at", "-updated_at", "updated_at"]
 DEFAULT_SORT: Final = "-created_at"
-SORT_FIELDS = ("created_at", "updated_at", "priority")
+SORT_FIELDS = ("created_at", "updated_at", "priority", "sla_due")
+# Tickets with no SLA target pending sort as if due at this instant (after every real one).
+NO_SLA_DUE = datetime(9999, 12, 31, tzinfo=UTC)
 # Lowest to highest; "-priority" lists critical first.
 PRIORITY_RANK: dict[str, int] = {priority: rank for rank, priority in enumerate(TICKET_PRIORITIES)}
 
@@ -165,7 +175,7 @@ def _decode_value(field: str, raw: object) -> datetime | int | None:
         if raw is not None:
             raise ValueError("created_at cursors carry no value")
         return None
-    if field == "updated_at":
+    if field in ("updated_at", "sla_due"):
         if not isinstance(raw, str):
             raise ValueError("bad timestamp")
         moment = datetime.fromisoformat(raw)
@@ -222,6 +232,7 @@ __all__ = [
     "DEFAULT_LIMIT",
     "DEFAULT_SORT",
     "MIN_FUZZY_CHARS",
+    "NO_SLA_DUE",
     "PRIORITY_RANK",
     "CursorParam",
     "CustomerSort",

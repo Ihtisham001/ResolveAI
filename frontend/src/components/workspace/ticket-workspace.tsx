@@ -4,7 +4,8 @@ import { ArrowLeft, Download, Lock } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 
-import { PriorityBadge, TicketStatusBadge } from "@/components/inbox/badges";
+import { PriorityBadge, SlaBadge, TicketStatusBadge } from "@/components/inbox/badges";
+import { SlaTargets } from "./sla-targets";
 import { useStaffCategories } from "@/components/inbox/hooks";
 import {
   EmptyState,
@@ -169,6 +170,17 @@ function Details({ ticket }: { ticket: StaffTicket }) {
         <dt className="text-muted-foreground">Priority</dt>
         <dd>
           <PriorityBadge priority={ticket.priority} />
+        </dd>
+        <dt className="text-muted-foreground">SLA</dt>
+        <dd data-testid="sla">
+          {ticket.sla ? (
+            <div className="flex flex-col items-start gap-1">
+              <SlaBadge sla={ticket.sla} />
+              <SlaTargets sla={ticket.sla} />
+            </div>
+          ) : (
+            <span className="text-muted-foreground">No policy</span>
+          )}
         </dd>
         <dt className="text-muted-foreground">Category</dt>
         <dd>{ticket.category?.name ?? <span className="text-muted-foreground">None</span>}</dd>

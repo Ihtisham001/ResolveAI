@@ -13,6 +13,10 @@ export function notificationLead(notification: Pick<NotificationOut, "type" | "a
       return `${who} replied on`;
     case "ticket_escalated":
       return `${who} escalated`;
+    case "sla_at_risk":
+      return "SLA at risk on";
+    case "sla_breached":
+      return "SLA breached on";
   }
 }
 

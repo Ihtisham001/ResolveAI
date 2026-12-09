@@ -96,7 +96,8 @@ async def get_scope(
     priority: Priority | None = None,
     agent_id: uuid.UUID | None = None,
 ) -> Scope:
-    queries = m.AnalyticsQueries(db, context)  # binds the session to the caller's organisation
+    # Binds the session to the caller's organisation.
+    queries = m.AnalyticsQueries(db, context, now=auth.now())
     timezone = (
         await db.execute(
             select(Organization.timezone).where(Organization.id == context.organization_id)
@@ -133,6 +134,7 @@ async def _summary(scope: Scope) -> SummaryOut:
         current=SummaryMetrics.of(current),
         previous=SummaryMetrics.of(previous),
         sla=SlaOut.of(current.sla),
+        previous_sla=SlaOut.of(previous.sla),
     )
 
 
@@ -214,12 +216,20 @@ async def agents(scope: ScopeDep) -> AgentsOut:
 
 
 @router.get(
-    "/analytics/sla", response_model=SlaReportOut, summary="SLA compliance (Phase 9; unavailable)"
+    "/analytics/sla",
+    response_model=SlaReportOut,
+    summary="SLA compliance: first response and resolution (D-P9T2-2)",
 )
 async def sla(scope: ScopeDep) -> SlaReportOut:
-    return SlaReportOut(
-        timezone=scope.timezone, period=scope.out(), sla=SlaOut.of(m.SLA_NOT_CONFIGURED)
-    )
+    status = await scope.queries.sla(scope.period, scope.filters)
+    return SlaReportOut(timezone=scope.timezone, period=scope.out(), sla=SlaOut.of(status))
+
+
+def _compliance(sla: SlaOut, target: str) -> float | str | None:
+    if not sla.available:
+        return "not configured"
+    rate = sla.first_response if target == "first_response" else sla.resolution
+    return rate.value if rate else None
 
 
 def _cell(value: Any) -> Any:
@@ -251,7 +261,13 @@ def _rows_summary(data: SummaryOut) -> list[list[Any]]:
     current, previous = flat(data.current), flat(data.previous)
     rows: list[list[Any]] = [["metric", "current", "previous"]]
     rows += [[key, current[key], previous[key]] for key in current]
-    rows.append(["sla_compliance", "not configured", "not configured"])
+    previous_sla = data.previous_sla
+    for target in ("first_response", "resolution"):
+        rows.append([
+            f"sla_{target}_compliance",
+            _compliance(data.sla, target),
+            _compliance(previous_sla, target),
+        ])  # fmt: skip
     return rows
 
 
@@ -260,14 +276,16 @@ def _rows_agents(data: AgentsOut) -> list[list[Any]]:
         "user_id", "full_name", "active", "assigned", "resolved",
         "first_response_mean_seconds", "first_response_median_seconds",
         "resolution_mean_seconds", "resolution_median_seconds",
-        "csat_responses", "csat_satisfied_rate", "csat_mean_rating", "sla_compliance",
+        "csat_responses", "csat_satisfied_rate", "csat_mean_rating",
+        "sla_first_response_compliance", "sla_resolution_compliance",
     ]]  # fmt: skip
     for r in data.rows:
         rows.append([
             str(r.user_id), r.full_name, r.active, r.assigned, r.resolved,
             r.first_response_time.mean_seconds, r.first_response_time.median_seconds,
             r.resolution_time.mean_seconds, r.resolution_time.median_seconds,
-            r.csat.responses, r.csat.satisfied_rate, r.csat.mean_rating, "not configured",
+            r.csat.responses, r.csat.satisfied_rate, r.csat.mean_rating,
+            _compliance(r.sla, "first_response"), _compliance(r.sla, "resolution"),
         ])  # fmt: skip
     return rows
 

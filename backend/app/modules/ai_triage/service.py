@@ -36,6 +36,7 @@ from app.modules.ai_triage.models import TicketAiAnalysis
 from app.modules.ml_models import service as registry
 from app.modules.ml_models.models import MlModel
 from app.modules.organizations.models import Organization
+from app.modules.sla.service import sla_columns
 from app.modules.tickets.models import Ticket, TicketCategory, TicketEvent
 from ml_runtime import REVIEW_THRESHOLD, ArtifactError, Classifier, Sentiment
 
@@ -252,7 +253,18 @@ async def _auto_apply(
     await session.execute(
         update(Ticket)
         .where(Ticket.organization_id == ticket.organization_id, Ticket.id == ticket.id)
-        .values(category_id=category.id, category_source="ai")
+        .values(
+            category_id=category.id,
+            category_source="ai",
+            # P9-T1: the category can select a different SLA policy.
+            **await sla_columns(
+                session,
+                ticket.organization_id,
+                priority=ticket.priority,
+                category_id=category.id,
+                created_at=ticket.created_at,
+            ),
+        )
     )
     session.add(
         TicketEvent(

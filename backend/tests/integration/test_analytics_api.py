@@ -72,7 +72,13 @@ def test_summary_counts_only_the_callers_tickets(
     assert body["current"]["resolution_rate"] == {"numerator": 0, "denominator": 2, "value": 0.0}
     assert body["current"]["reopen_rate"]["value"] is None  # nothing resolved: no rate, not 0
     assert body["previous"]["total_tickets"] == 0
-    assert body["sla"]["available"] is False and "Phase 9" in body["sla"]["reason"]
+    # No SLA policy: unavailable, said so, never 0 % or 100 % (D-P8T1-5).
+    assert body["sla"] == {
+        "available": False,
+        "reason": "No SLA policy has been set up for this organisation.",
+        "first_response": None,
+        "resolution": None,
+    }
 
 
 def test_trends_distribution_agents_and_sla(client: TestClient, org: Org) -> None:
@@ -158,7 +164,8 @@ def test_export_is_csv_audited_and_formula_safe(
     )))  # fmt: skip
     assert summary[0] == ["metric", "current", "previous"]
     assert ["total_tickets", "3", "0"] in summary
-    assert ["sla_compliance", "not configured", "not configured"] in summary
+    assert ["sla_first_response_compliance", "not configured", "not configured"] in summary
+    assert ["sla_resolution_compliance", "not configured", "not configured"] in summary
 
     with as_app(urls, org.id) as conn:
         audited = conn.execute(

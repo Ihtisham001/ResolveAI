@@ -80,7 +80,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** SLA compliance (Phase 9; unavailable) */
+        /** SLA compliance: first response and resolution (D-P9T2-2) */
         get: operations["sla_api_v1_analytics_sla_get"];
         put?: never;
         post?: never;
@@ -638,6 +638,41 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sla-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All SLA policies, active first */
+        get: operations["list_policies_api_v1_sla_policies_get"];
+        put?: never;
+        /** Create an SLA policy (409 if an active one covers the same priority and category) */
+        post: operations["create_policy_api_v1_sla_policies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sla-policies/{policy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename, retime, deactivate or reactivate a policy; existing due times keep */
+        patch: operations["update_policy_api_v1_sla_policies__policy_id__patch"];
         trace?: never;
     };
     "/api/v1/ticket-categories": {
@@ -1881,7 +1916,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "ticket_assigned" | "customer_replied" | "ticket_escalated";
+            type: "ticket_assigned" | "customer_replied" | "ticket_escalated" | "sla_at_risk" | "sla_breached";
         };
         /** OrganizationSignupRequest */
         OrganizationSignupRequest: {
@@ -2284,12 +2319,80 @@ export interface components {
             /** Window Days */
             window_days: number;
         };
-        /** SlaOut */
+        /**
+         * SlaOut
+         * @description D-P9T2-2: share of the targets due in the period that were met; null when unavailable.
+         */
         SlaOut: {
             /** Available */
             available: boolean;
+            first_response: components["schemas"]["RateOut"] | null;
             /** Reason */
             reason: string | null;
+            resolution: components["schemas"]["RateOut"] | null;
+        };
+        /** SlaPolicyCreate */
+        SlaPolicyCreate: {
+            /** Category Id */
+            category_id?: string | null;
+            /** First Response Minutes */
+            first_response_minutes: number;
+            /** Name */
+            name: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "critical";
+            /** Resolution Minutes */
+            resolution_minutes: number;
+        };
+        /** SlaPolicyOut */
+        SlaPolicyOut: {
+            /** Category Id */
+            category_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** First Response Minutes */
+            first_response_minutes: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "critical";
+            /** Resolution Minutes */
+            resolution_minutes: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * SlaPolicyUpdate
+         * @description Changes apply to tickets created or re-prioritised afterwards, not to existing due times.
+         */
+        SlaPolicyUpdate: {
+            /** First Response Minutes */
+            first_response_minutes?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Resolution Minutes */
+            resolution_minutes?: number | null;
         };
         /** SlaReportOut */
         SlaReportOut: {
@@ -2297,6 +2400,19 @@ export interface components {
             sla: components["schemas"]["SlaOut"];
             /** Timezone */
             timezone: string;
+        };
+        /** SlaTargetOut */
+        SlaTargetOut: {
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * State
+             * @description None: the ticket was closed before this target was due, without meeting it
+             */
+            state: ("on_track" | "at_risk" | "breached" | "met") | null;
         };
         /** StaffMessage */
         StaffMessage: {
@@ -2381,6 +2497,8 @@ export interface components {
             reopen_count: number;
             /** Resolved At */
             resolved_at: string | null;
+            /** @description None: no SLA policy applies */
+            sla: components["schemas"]["TicketSlaOut"] | null;
             /** Source */
             source: string;
             /**
@@ -2422,6 +2540,8 @@ export interface components {
             priority: "low" | "medium" | "high" | "critical";
             /** Reference */
             reference: string;
+            /** @description None: no SLA policy applies */
+            sla: components["schemas"]["TicketSlaOut"] | null;
             /**
              * Status
              * @enum {string}
@@ -2524,6 +2644,7 @@ export interface components {
             period: components["schemas"]["PeriodOut"];
             previous: components["schemas"]["SummaryMetrics"];
             previous_period: components["schemas"]["PeriodOut"];
+            previous_sla: components["schemas"]["SlaOut"];
             sla: components["schemas"]["SlaOut"];
             /** Timezone */
             timezone: string;
@@ -2647,6 +2768,14 @@ export interface components {
              * Format: uuid
              */
             ticket_id: string;
+        };
+        /**
+         * TicketSlaOut
+         * @description P9-T2: the ticket's SLA targets as of the response (FR-8.2, FR-8.3).
+         */
+        TicketSlaOut: {
+            first_response: components["schemas"]["SlaTargetOut"];
+            resolution: components["schemas"]["SlaTargetOut"];
         };
         /**
          * TicketUpdate
@@ -4351,6 +4480,109 @@ export interface operations {
             };
         };
     };
+    list_policies_api_v1_sla_policies_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicyOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_policy_api_v1_sla_policies_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaPolicyCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_policy_api_v1_sla_policies__policy_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaPolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_categories_api_v1_ticket_categories_get: {
         parameters: {
             query?: never;
@@ -4464,6 +4696,8 @@ export interface operations {
                 assignee_id?: string | ("me" | "none") | null;
                 customer_id?: string | null;
                 reference?: string | null;
+                /** @description Tickets whose next SLA target is at risk (80 % of its time used) or overdue (P9-T2) */
+                sla?: ("at_risk" | "breached") | null;
                 limit?: number;
                 cursor?: string | null;
                 /** @description Words in the subject or description, a fuzzy subject match, or a reference (2-200 characters) */
@@ -4476,7 +4710,7 @@ export interface operations {
                 updated_from?: string | null;
                 /** @description Updated before */
                 updated_to?: string | null;
-                sort?: "-created_at" | "created_at" | "-updated_at" | "updated_at" | "-priority" | "priority";
+                sort?: "-created_at" | "created_at" | "-updated_at" | "updated_at" | "-priority" | "priority" | "sla_due" | "-sla_due";
             };
             header?: {
                 authorization?: string | null;

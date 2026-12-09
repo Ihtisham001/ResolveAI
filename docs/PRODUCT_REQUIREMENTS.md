@@ -274,7 +274,8 @@ Implementation decisions where a definition leaves room (P8-T1, `backend/app/mod
 - **D-P8T1-2** Resolution time is measured on tickets first resolved in the period. First response time is measured on tickets created in the period, counting responses up to now; tickets without a public staff reply are counted separately, not averaged.
 - **D-P8T1-3** Resolution rate counts a ticket created in the period as resolved if it was first resolved, or closed, before `end`.
 - **D-P8T1-4** Reopen rate: tickets first resolved in the period that have been reopened since.
-- **D-P8T1-5** SLA compliance is reported as *not configured* (not 0 % or 100 %) until SLA policies and due times exist (Phase 9).
+- **D-P8T1-5** SLA compliance is reported as *not configured* (not 0 % or 100 %) while the organisation has no SLA policy.
+- **D-P9T2-2** SLA compliance counts the targets whose due time falls in the period and whose outcome is known (met, or due time passed): met on time ÷ those. Targets still running are left out, and so is a first response that no longer applies because the ticket was closed before it was due. Resolution is met by the first resolution or by closing. Due times count calendar time from creation (business hours are FR-8.7, ENH) and do not pause while a ticket is pending.
 - **D-P8T1-6** Agent table: staff are users whose role reads every ticket; a ticket counts for its current assignee.
 - A rate over zero tickets is empty, never 0 %.
 

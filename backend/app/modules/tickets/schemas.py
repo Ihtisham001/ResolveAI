@@ -151,6 +151,23 @@ class CustomerRef(BaseModel):
     email: str | None
 
 
+SlaState = Literal["on_track", "at_risk", "breached", "met"]
+
+
+class SlaTargetOut(BaseModel):
+    due_at: datetime
+    state: SlaState | None = Field(
+        description="None: the ticket was closed before this target was due, without meeting it"
+    )
+
+
+class TicketSlaOut(BaseModel):
+    """P9-T2: the ticket's SLA targets as of the response (FR-8.2, FR-8.3)."""
+
+    first_response: SlaTargetOut
+    resolution: SlaTargetOut
+
+
 class StaffTicketSummary(BaseModel):
     id: uuid.UUID
     reference: str
@@ -164,6 +181,7 @@ class StaffTicketSummary(BaseModel):
     version: int
     created_at: datetime
     updated_at: datetime
+    sla: TicketSlaOut | None = Field(description="None: no SLA policy applies")
 
 
 class StaffTicket(StaffTicketSummary):

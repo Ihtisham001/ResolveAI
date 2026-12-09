@@ -38,9 +38,9 @@ function requestParams(path: string): URLSearchParams {
 }
 
 describe("parseInboxParams", () => {
-  it("defaults to Mine, no filters and highest priority first", () => {
+  it("defaults to Mine, no filters and the next SLA due time first", () => {
     expect(parse("")).toEqual(state({ view: "mine" }));
-    expect(DEFAULT_SORT).toBe("-priority");
+    expect(DEFAULT_SORT).toBe("sla_due");
   });
 
   it("reads every filter", () => {
@@ -68,7 +68,7 @@ describe("parseInboxParams", () => {
   it("drops invalid and unknown values instead of passing them on", () => {
     expect(
       parse(
-        "view=breaching&status=deleted&status=open&status=open&priority=urgent" +
+        "view=overdue&status=deleted&status=open&status=open&priority=urgent" +
           "&category=1%20OR%201=1&assignee=someone&created_from=2026-02-30" +
           "&created_to=yesterday&sort=subject&extra=1",
       ),
@@ -82,10 +82,27 @@ describe("parseInboxParams", () => {
   });
 });
 
+describe("SLA views (P9-T2)", () => {
+  it("send the SLA filter with the open statuses and any assignee", () => {
+    for (const [view, sla] of [
+      ["at_risk", "at_risk"],
+      ["breaching", "breached"],
+    ] as const) {
+      const query = inboxQuery(state({ view }));
+      expect(query.sla).toBe(sla);
+      expect(query.assignee).toBe("");
+      expect(query.statuses).not.toContain("closed");
+      expect(new URLSearchParams(inboxListPath(query, null).split("?")[1]).get("sla")).toBe(sla);
+    }
+    expect(inboxQuery(state({ view: "mine" })).sla).toBe("");
+  });
+});
+
 describe("inboxSearch", () => {
   it("writes only what differs from the defaults", () => {
     expect(inboxSearch(state({ view: "mine" }))).toBe("view=mine");
-    expect(inboxSearch(state({ view: "all", sort: "-priority" }))).toBe("view=all");
+    expect(inboxSearch(state({ view: "all", sort: "sla_due" }))).toBe("view=all");
+    expect(inboxSearch(state({ view: "all", sort: "-priority" }))).toBe("view=all&sort=-priority");
   });
 
   it("round-trips through parseInboxParams", () => {

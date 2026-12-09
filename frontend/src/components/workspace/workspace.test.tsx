@@ -65,6 +65,7 @@ function ticket(overrides: Partial<StaffTicket> = {}): StaffTicket {
     closed_at: null,
     next_statuses: ["pending", "resolved"],
     can_escalate: true,
+    sla: null,
     ...overrides,
   };
 }
@@ -147,6 +148,7 @@ function summary(id: string, reference: string, subject: string): StaffTicketSum
     version: 1,
     created_at: NOW,
     updated_at: NOW,
+    sla: null,
   };
 }
 

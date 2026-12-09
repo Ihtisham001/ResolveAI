@@ -14,6 +14,7 @@ from app.core.ids import uuid7
 from app.core.pagination import InvalidCursorError
 from app.modules.tickets.search import (
     DEFAULT_SORT,
+    NO_SLA_DUE,
     PRIORITY_RANK,
     CustomerSort,
     DateRange,
@@ -87,9 +88,10 @@ def test_build_list_params_checks_both_ranges() -> None:
 
 def test_sort_allowlists() -> None:
     assert set(get_args(StaffSort)) == {
-        "-created_at", "created_at", "-updated_at", "updated_at", "-priority", "priority"
+        "-created_at", "created_at", "-updated_at", "updated_at", "-priority", "priority",
+        "sla_due", "-sla_due",
     }  # fmt: skip
-    # Priority is internal: never a customer sort.
+    # Priority and SLA due times are internal: never a customer sort.
     assert set(get_args(CustomerSort)) == {"-created_at", "created_at", "-updated_at", "updated_at"}
     assert DEFAULT_SORT == "-created_at"
     assert SortOrder.parse("-updated_at") == SortOrder("updated_at", descending=True)
@@ -122,7 +124,8 @@ def test_the_default_cursor_is_still_the_last_id() -> None:
 @pytest.mark.parametrize(
     ("sort", "value"),
     [("created_at", None), ("-updated_at", NOW), ("updated_at", NOW.astimezone(timezone(
-        timedelta(hours=5, minutes=30)))), ("-priority", 3), ("priority", 0)],
+        timedelta(hours=5, minutes=30)))), ("-priority", 3), ("priority", 0),
+     ("sla_due", NOW), ("-sla_due", NO_SLA_DUE)],
 )  # fmt: skip
 def test_other_cursors_round_trip(sort: str, value: Any) -> None:
     order = SortOrder.parse(sort)

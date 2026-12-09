@@ -345,6 +345,49 @@ function tiles(summary: AnalyticsSummary): Tile[] {
   ];
 }
 
+/** D-P9T2-2: the share of SLA targets due in the period that were met, per target. */
+function SlaTile({ sla }: { sla: AnalyticsSummary["sla"] }) {
+  if (!sla.available || !sla.first_response || !sla.resolution) {
+    return (
+      <Card size="sm">
+        <CardContent className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">SLA compliance</span>
+          <span className="text-base font-medium">Not configured</span>
+          <span className="text-xs text-muted-foreground">
+            Measured once SLA policies are set up.
+          </span>
+        </CardContent>
+      </Card>
+    );
+  }
+  const rows = [
+    ["First response", sla.first_response],
+    ["Resolution", sla.resolution],
+  ] as const;
+  return (
+    <Card size="sm">
+      <CardContent className="flex flex-col gap-1">
+        <span className="text-xs text-muted-foreground">SLA compliance</span>
+        {rows.map(([name, rate]) => (
+          <span key={name} className="flex items-baseline justify-between gap-2 text-sm">
+            <span>{name}</span>
+            <span className="font-semibold tabular-nums">{formatRate(rate)}</span>
+          </span>
+        ))}
+        <span className="text-xs text-muted-foreground">
+          met of {sla.first_response.denominator} / {sla.resolution.denominator} due
+        </span>
+      </CardContent>
+    </Card>
+  );
+}
+
+function slaCell(sla: AnalyticsSummary["sla"]): string {
+  if (!sla.available || !sla.first_response || !sla.resolution) return "Not set up";
+  if (sla.first_response.denominator === 0 && sla.resolution.denominator === 0) return "–";
+  return `${formatRate(sla.first_response)} / ${formatRate(sla.resolution)}`;
+}
+
 function Kpis({ scope }: { scope: AnalyticsScope }) {
   const summary = useSummary(scope, true);
   if (summary.isError) return <LoadError what="the figures" />;
@@ -365,15 +408,7 @@ function Kpis({ scope }: { scope: AnalyticsScope }) {
               <span className="text-xs text-muted-foreground">all open tickets, any date</span>
             </CardContent>
           </Card>
-          <Card size="sm">
-            <CardContent className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">SLA compliance</span>
-              <span className="text-base font-medium">Not configured</span>
-              <span className="text-xs text-muted-foreground">
-                Measured once SLA policies are set up.
-              </span>
-            </CardContent>
-          </Card>
+          <SlaTile sla={data.sla} />
         </>
       ) : (
         Array.from({ length: 10 }, (_, i) => (
@@ -708,7 +743,9 @@ function AgentsCard({ scope }: { scope: AnalyticsScope }) {
                 <TableHead className="text-right">First response (median)</TableHead>
                 <TableHead className="text-right">Resolution (median)</TableHead>
                 <TableHead className="text-right">CSAT</TableHead>
-                <TableHead className="text-right">SLA</TableHead>
+                <TableHead className="text-right">
+                  SLA met <span className="font-normal">(response / resolution)</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -731,7 +768,7 @@ function AgentsCard({ scope }: { scope: AnalyticsScope }) {
                       ? "–"
                       : `${formatRate({ value: row.csat.satisfied_rate })} (${row.csat.responses})`}
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground">Not set up</TableCell>
+                  <TableCell className="text-right tabular-nums">{slaCell(row.sla)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

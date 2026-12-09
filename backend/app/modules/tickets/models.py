@@ -45,7 +45,13 @@ MESSAGE_VISIBILITIES = ("public", "internal")
 EVENT_ACTOR_TYPES = ("user", "ai", "system")
 ATTACHMENT_CONTENT_TYPES = ("image/png", "image/jpeg", "application/pdf", "text/plain")
 MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024  # FR-2.7 default; the service may enforce less
-NOTIFICATION_TYPES = ("ticket_assigned", "customer_replied", "ticket_escalated")
+NOTIFICATION_TYPES = (
+    "ticket_assigned",
+    "customer_replied",
+    "ticket_escalated",
+    "sla_at_risk",  # P9-T2 (migration 0014)
+    "sla_breached",
+)
 SHA256_BYTES = 32
 MAX_BODY_CHARS = 10_000
 # CSAT counts ratings of 4 or 5 as satisfied (PRODUCT_REQUIREMENTS.md §6).
@@ -183,6 +189,16 @@ class Ticket(Base):
             "created_at",
         ),
         Index("ix_tickets_search_vector", "search_vector", postgresql_using="gin"),
+        # P9 (migration 0014): SLA due times; the policy is the organisation's own.
+        _org_fk(["sla_policy_id"], "sla_policies"),
+        CheckConstraint(
+            "(sla_policy_id IS NULL) = (first_response_due_at IS NULL) "
+            "AND (sla_policy_id IS NULL) = (resolution_due_at IS NULL)",
+            name="sla_due_times_together",
+        ),
+        Index(
+            "ix_tickets_organization_id_sla_next_due_at", "organization_id", "sla_next_due_at", "id"
+        ),
         Index(
             "ix_tickets_subject_trgm",
             "subject",
@@ -212,6 +228,19 @@ class Ticket(Base):
     source: Mapped[str] = mapped_column(Text, server_default=text("'portal'"))
     external_ref: Mapped[str | None] = mapped_column(Text)
     content_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    sla_policy_id: Mapped[uuid.UUID | None]
+    first_response_due_at: Mapped[datetime | None]
+    resolution_due_at: Mapped[datetime | None]
+    # The earliest SLA target not met yet (NULL: none, or closed); maintained by PostgreSQL.
+    sla_next_due_at: Mapped[datetime | None] = mapped_column(
+        Computed(
+            "CASE WHEN status = 'closed'::text THEN NULL::timestamp with time zone "
+            "ELSE LEAST(CASE WHEN first_response_at IS NULL THEN first_response_due_at "
+            "ELSE NULL::timestamp with time zone END, CASE WHEN first_resolved_at IS NULL "
+            "THEN resolution_due_at ELSE NULL::timestamp with time zone END) END",
+            persisted=True,
+        )
+    )
     # Optimistic locking (D-P3T2-2): the bump_ticket_version trigger adds 1 on every UPDATE.
     version: Mapped[int] = mapped_column(
         Integer, server_default=text("1"), server_onupdate=FetchedValue()

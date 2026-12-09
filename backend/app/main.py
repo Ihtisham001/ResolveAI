@@ -32,6 +32,7 @@ from app.modules.knowledge.router import router as knowledge_router
 from app.modules.knowledge.search import QueryEmbedder
 from app.modules.notifications.router import router as notifications_router
 from app.modules.similarity.router import router as similarity_router
+from app.modules.sla.router import router as sla_router
 from app.modules.tickets.router import portal_router as tickets_portal_router
 from app.modules.tickets.router import router as tickets_router
 from app.modules.users.router import router as users_router
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(knowledge_router, prefix=settings.api_v1_prefix)
     app.include_router(assistant_router, prefix=settings.api_v1_prefix)
     app.include_router(analytics_router, prefix=settings.api_v1_prefix)
+    app.include_router(sla_router, prefix=settings.api_v1_prefix)
 
     return app
 

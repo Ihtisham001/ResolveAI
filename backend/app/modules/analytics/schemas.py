@@ -56,12 +56,21 @@ class CsatOut(BaseModel):
 
 
 class SlaOut(BaseModel):
+    """D-P9T2-2: share of the targets due in the period that were met; null when unavailable."""
+
     available: bool
     reason: str | None
+    first_response: RateOut | None
+    resolution: RateOut | None
 
     @classmethod
     def of(cls, sla: m.SlaStatus) -> "SlaOut":
-        return cls(available=sla.available, reason=sla.reason)
+        return cls(
+            available=sla.available,
+            reason=sla.reason,
+            first_response=RateOut.of(sla.first_response) if sla.first_response else None,
+            resolution=RateOut.of(sla.resolution) if sla.resolution else None,
+        )
 
 
 class SummaryMetrics(BaseModel):
@@ -99,6 +108,7 @@ class SummaryOut(BaseModel):
     current: SummaryMetrics
     previous: SummaryMetrics
     sla: SlaOut
+    previous_sla: SlaOut
 
 
 class TrendPointOut(BaseModel):
