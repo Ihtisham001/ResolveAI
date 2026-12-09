@@ -229,6 +229,47 @@ def ticket_with_analysis(ctx: Ctx) -> uuid.UUID:
     return ticket_id
 
 
+_NEWEST_PUBLISHED: dict[uuid.UUID, uuid.UUID] = {}  # organisation -> its newest published article
+
+
+def new_article(ctx: Ctx, *, publish: bool = False) -> uuid.UUID:
+    """A draft article of ctx.org (P7-T1), published when asked (agents can then read it)."""
+    response = ctx.client.post(
+        f"{API}/kb/articles",
+        json={"title": "Refund policy", "body_markdown": "## Refunds\nWithin 30 days."},
+        headers=ctx.org.admin.headers,
+    )
+    assert response.status_code == 201, response.text
+    article_id = uuid.UUID(response.json()["id"])
+    ctx.org.known_ids.add(article_id)
+    if publish:
+        published = ctx.client.post(
+            f"{API}/kb/articles/{article_id}/publish",
+            headers={**ctx.org.admin.headers, "If-Match": '"1"'},
+        )
+        assert published.status_code == 200, published.text
+        _NEWEST_PUBLISHED[ctx.org.id] = article_id
+    return article_id
+
+
+def published_article(ctx: Ctx) -> uuid.UUID:
+    return new_article(ctx, publish=True)
+
+
+def article_snapshot(ctx: Ctx, article_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(f"{API}/kb/articles/{article_id}", headers=ctx.org.admin.headers)
+    if response.status_code == 404:
+        return None
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def _list_articles(ctx: Ctx) -> "Call":
+    published_article(ctx)  # newest first: the positive control is on the first page
+    return Call("GET", f"{API}/kb/articles")
+
+
 _PRIORITY_OF: dict[uuid.UUID, str] = {}  # ticket id -> recommended level (apply-priority route)
 
 
@@ -373,6 +414,8 @@ UPDATE = frozenset({"tickets.update"})
 SETTINGS = frozenset({"settings.manage"})
 AI_READ = frozenset({"ai.view", "tickets.read.all"})
 AI_CHANGE = frozenset({"ai.view", "tickets.read.all", "tickets.update"})
+KB_READ = frozenset({"kb.read"})
+KB_MANAGE = frozenset({"kb.manage"})
 
 
 # P3-T5 attachments ------------------------------------------------------------------------
@@ -884,6 +927,80 @@ ROUTES: tuple[Route, ...] = (
             create=ticket_with_priority, call=_apply_priority_call, snapshot=ticket_snapshot
         ),
     ),
+    # P7-T1 knowledge base articles (FR-6.1) ----------------------------------------------------
+    Route(
+        "GET",
+        f"{API}/kb/articles",
+        Access.PROTECTED,
+        KB_READ,
+        prepare=_list_articles,
+        own_ids=lambda org, role: {_NEWEST_PUBLISHED[org.id]},
+        paginated=True,
+    ),
+    Route(
+        "GET",
+        f"{API}/kb/article-counts",
+        Access.PROTECTED,
+        KB_MANAGE,
+        prepare=lambda ctx: Call("GET", f"{API}/kb/article-counts"),
+        no_tenant_data=True,
+    ),
+    Route(
+        "POST",
+        f"{API}/kb/articles",
+        Access.PROTECTED,
+        KB_MANAGE,
+        success=201,
+        prepare=lambda ctx: Call("POST", f"{API}/kb/articles", {"title": "Probe article"}),
+    ),
+    Route(
+        "GET",
+        f"{API}/kb/articles/{{article_id}}",
+        Access.PROTECTED,
+        KB_READ,
+        resource=Resource(
+            create=published_article,
+            call=lambda aid: Call("GET", f"{API}/kb/articles/{aid}"),
+            snapshot=article_snapshot,
+        ),
+    ),
+    Route(
+        "PATCH",
+        f"{API}/kb/articles/{{article_id}}",
+        Access.PROTECTED,
+        KB_MANAGE,
+        resource=Resource(
+            create=new_article,
+            call=lambda aid: Call(
+                "PATCH", f"{API}/kb/articles/{aid}", {"title": "Hacked"}, {"If-Match": '"1"'}
+            ),
+            snapshot=article_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/kb/articles/{{article_id}}/publish",
+        Access.PROTECTED,
+        KB_MANAGE,
+        resource=Resource(
+            create=new_article,
+            call=lambda aid: Call(
+                "POST", f"{API}/kb/articles/{aid}/publish", None, {"If-Match": '"1"'}
+            ),
+            snapshot=article_snapshot,
+        ),
+    ),
+    Route(
+        "DELETE",
+        f"{API}/kb/articles/{{article_id}}",
+        Access.PROTECTED,
+        KB_MANAGE,
+        resource=Resource(
+            create=new_article,
+            call=lambda aid: Call("DELETE", f"{API}/kb/articles/{aid}", None, {"If-Match": '"1"'}),
+            snapshot=article_snapshot,
+        ),
+    ),
     Route(
         "GET",
         f"{API}/ai-settings",
@@ -1104,6 +1221,9 @@ TABLES: tuple[Table, ...] = (
           update_set="updated_at = now()", app_may_delete=False),
     # P6-T3 (migration 0010): agents' link decisions; a decision changes, a row is never deleted.
     Table("ticket_links", TableKind.TENANT, update_set="status = 'rejected'",
+          app_may_delete=False),
+    # P7-T1 (migration 0011): archived, never deleted.
+    Table("knowledge_articles", TableKind.TENANT, update_set="title = 'Hacked'",
           app_may_delete=False),
 )  # fmt: skip
 

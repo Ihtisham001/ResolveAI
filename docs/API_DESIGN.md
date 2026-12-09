@@ -168,9 +168,13 @@ constraint, migration 0006). Whoever may see the message may download its files,
 ### Knowledge base & RAG (M6)
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| GET/POST | `/kb/articles` | Ag (read published), Ad | List / create |
-| GET/PATCH/DELETE | `/kb/articles/{id}` | Ad | Manage (delete = archive) |
-| POST | `/kb/articles/{id}/publish` | Ad | Publish + enqueue indexing |
+| GET | `/kb/articles?status=&q=&limit=&cursor=` | `kb.read` | Newest first; `kb.read` alone sees **published** articles only, `kb.manage` every state (`status` filter). `q`: title contains (wildcards literal) *(P7-T1)* |
+| POST | `/kb/articles` | `kb.manage` | `{title (1–200), body_markdown (≤ 100,000), category_id?}` → `201` draft *(P7-T1)* |
+| GET | `/kb/articles/{id}` | `kb.read` | The article (ETag: version); an unpublished article is `404` without `kb.manage` *(P7-T1)* |
+| PATCH | `/kb/articles/{id}` | `kb.manage` | If-Match; title, body and/or category; a published article stays published *(P7-T1)* |
+| DELETE | `/kb/articles/{id}` | `kb.manage` | If-Match; **archives** (nothing is deleted); audit `kb.article_archived` *(P7-T1)* |
+| POST | `/kb/articles/{id}/publish` | `kb.manage` | If-Match; draft or archived → published (`409` with an empty body); audit `kb.article_published`. Indexing comes with P7-T2 |
+| GET | `/kb/article-counts` | `kb.manage` | `{draft, published, archived}` *(P7-T1)* |
 | POST | `/kb/articles/{id}/reindex` | Ad | Re-index |
 | GET | `/kb/search?q=` | Ag, Ad | Hybrid search (chunks + article refs) |
 | GET | `/tickets/{id}/kb-suggestions` | Ag, Ad | Relevant articles for a ticket |
