@@ -262,6 +262,17 @@ def insert_for(
                 "VALUES (%s, %s, %s, %s, 'Probe', 'llm_unavailable', 'none', 'reply-v1', 1)",
                 (new, org, rows["tickets"], admin),
             )
+        case "agent_profiles":
+            return (
+                "INSERT INTO agent_profiles (user_id, organization_id) VALUES (%s, %s)",
+                (admin, org),
+            )
+        case "agent_skills":
+            return (
+                "INSERT INTO agent_skills (user_id, category_id, organization_id) "
+                "VALUES (%s, %s, %s)",
+                (admin, rows["ticket_categories"], org),
+            )
         case "sla_policies":
             return (
                 "INSERT INTO sla_policies (id, organization_id, name, priority, "

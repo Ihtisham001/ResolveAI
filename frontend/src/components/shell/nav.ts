@@ -3,7 +3,15 @@
  * are listed (D-7.6-2): each later page adds its item here with the permissions it needs.
  */
 
-import { BookOpen, ChartColumn, House, Inbox, type LucideIcon, Settings } from "lucide-react";
+import {
+  BookOpen,
+  ChartColumn,
+  House,
+  Inbox,
+  type LucideIcon,
+  Settings,
+  UsersRound,
+} from "lucide-react";
 
 import type { MeResponse } from "@/lib/api/types";
 import { hasPermissions } from "@/lib/auth/route-guard";
@@ -34,6 +42,12 @@ export const STAFF_NAV: readonly NavItem[] = [
   { href: "/app", label: "Home", icon: House },
   { href: "/app/inbox", label: "Inbox", icon: Inbox, permissions: ["tickets.read.all"] },
   { href: "/app/kb", label: "Knowledge base", icon: BookOpen, permissions: ["kb.read"] },
+  {
+    href: "/app/workload",
+    label: "Workload",
+    icon: UsersRound,
+    permissions: ["tickets.assign.any"],
+  },
   {
     href: "/app/analytics",
     label: "Analytics",

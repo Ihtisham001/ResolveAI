@@ -8,7 +8,8 @@ export function notificationLead(notification: Pick<NotificationOut, "type" | "a
   const who = notification.actor?.full_name ?? "Someone";
   switch (notification.type) {
     case "ticket_assigned":
-      return `${who} assigned you`;
+      // No actor: auto-assignment (P9-T3).
+      return notification.actor ? `${who} assigned you` : "You were assigned";
     case "customer_replied":
       return `${who} replied on`;
     case "ticket_escalated":

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/agents/{user_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a staff member's capacity, availability and skills (audit-logged) */
+        put: operations["update_profile_api_v1_agents__user_id__profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai-settings": {
         parameters: {
             query?: never;
@@ -122,6 +139,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assignment-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether new tickets are assigned automatically */
+        get: operations["get_settings_api_v1_assignment_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Turn auto-assignment on or off (off by default) */
+        patch: operations["update_settings_api_v1_assignment_settings_patch"];
         trace?: never;
     };
     "/api/v1/attachments/{attachment_id}/download": {
@@ -1019,6 +1054,23 @@ export interface paths {
         patch: operations["update_user_api_v1_users__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/workload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open tickets, SLA risk and capacity per active staff member */
+        get: operations["workload_api_v1_workload_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1066,6 +1118,21 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * AgentProfileUpdate
+         * @description Replaces the whole profile: capacity, availability and the full set of skills.
+         */
+        AgentProfileUpdate: {
+            /** Is Available */
+            is_available: boolean;
+            /** Max Open Tickets */
+            max_open_tickets: number;
+            /**
+             * Skills
+             * @default []
+             */
+            skills: components["schemas"]["SkillIn"][];
         };
         /** AgentRowOut */
         AgentRowOut: {
@@ -1274,6 +1341,16 @@ export interface components {
         Assignment: {
             /** Assignee Id */
             assignee_id: string | "me" | null;
+        };
+        /** AssignmentSettings */
+        AssignmentSettings: {
+            /** Auto Assign Enabled */
+            auto_assign_enabled: boolean;
+        };
+        /** AssignmentSettingsUpdate */
+        AssignmentSettingsUpdate: {
+            /** Auto Assign Enabled */
+            auto_assign_enabled: boolean;
         };
         /**
          * AttachmentOut
@@ -2319,6 +2396,29 @@ export interface components {
             /** Window Days */
             window_days: number;
         };
+        /** SkillIn */
+        SkillIn: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Proficiency
+             * @default 3
+             */
+            proficiency: number;
+        };
+        /** SkillOut */
+        SkillOut: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Proficiency */
+            proficiency: number;
+        };
         /**
          * SlaOut
          * @description D-P9T2-2: share of the targets due in the period that were met; null when unavailable.
@@ -2905,6 +3005,41 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WorkloadRow */
+        WorkloadRow: {
+            /**
+             * At Risk
+             * @description Open tickets whose next SLA target is at risk
+             */
+            at_risk: number;
+            /**
+             * Breached
+             * @description Open tickets whose next SLA target is overdue
+             */
+            breached: number;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Has Profile
+             * @description False: the defaults apply (agents available, admins not)
+             */
+            has_profile: boolean;
+            /** Is Available */
+            is_available: boolean;
+            /** Max Open Tickets */
+            max_open_tickets: number;
+            /** Open Tickets */
+            open_tickets: number;
+            /** Role */
+            role: string;
+            /** Skills */
+            skills: components["schemas"]["SkillOut"][];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2914,6 +3049,43 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    update_profile_api_v1_agents__user_id__profile_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkloadRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_ai_settings_api_v1_ai_settings_get: {
         parameters: {
             query?: never;
@@ -3209,6 +3381,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrendOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_v1_assignment_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_settings_api_v1_assignment_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentSettings"];
                 };
             };
             /** @description Validation Error */
@@ -5469,6 +5707,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workload_api_v1_workload_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkloadRow"][];
                 };
             };
             /** @description Validation Error */

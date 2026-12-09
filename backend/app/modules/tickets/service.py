@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ConflictError, NotFoundError
 from app.core.ids import uuid7
 from app.core.tenancy import TenantContext
+from app.modules.assignment.service import auto_assignee
 from app.modules.auth.errors import PermissionDeniedError
 from app.modules.customers.models import Customer
 from app.modules.customers.repository import CustomerRepository
@@ -360,9 +361,41 @@ class TicketService:
             },
             source="portal",
         )
+        await self._auto_assign(ticket)
         await self._session.flush()
         await self._session.refresh(ticket)
         return ticket
+
+    async def _auto_assign(self, ticket: Ticket) -> None:
+        """P9-T3 (FR-8.5): give a new ticket to the chosen agent when the organisation turned
+        auto-assignment on. The event is the system's, and the notification names no actor."""
+        assignee = await auto_assignee(
+            self._session,
+            self._context.organization_id,
+            category_id=ticket.category_id,
+            now=self.now,
+        )
+        if assignee is None:
+            return
+        await self._tickets.apply(ticket, {"assignee_id": assignee})
+        self._events.add(
+            TicketEvent(
+                id=uuid7(),
+                ticket_id=ticket.id,
+                actor_user_id=None,
+                actor_type="system",
+                event_type="assigned",
+                from_value={"assignee_id": None},
+                to_value={"assignee_id": str(assignee)},
+                metadata_={"auto": True},
+                created_at=self.now,
+            )
+        )
+        self._notifications.notify(
+            [assignee],
+            "ticket_assigned",
+            {"ticket_id": str(ticket.id), "reference": ticket.reference},
+        )
 
     async def _list(
         self, filters: TicketFilters, params: ListParams, *, customer_id: uuid.UUID | None

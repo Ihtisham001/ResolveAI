@@ -11,9 +11,12 @@ import type {
   CategoryCreate,
   CategoryOut,
   CategoryUpdate,
+  AgentProfileUpdate,
+  AssignmentSettings,
   SlaPolicy,
   SlaPolicyCreate,
   SlaPolicyUpdate,
+  WorkloadRow,
   InvitationCreated,
   InvitationOut,
   RoleOut,
@@ -77,6 +80,17 @@ export const settingsApi = {
 
   updateCategory: (api: ApiFetch, categoryId: string, changes: CategoryUpdate) =>
     api<CategoryOut>(idPath("/ticket-categories", categoryId), { method: "PATCH", body: changes }),
+
+  /** Workload and auto-assignment (P9-T3). */
+  workload: (api: ApiFetch) => api<WorkloadRow[]>("/workload"),
+
+  updateProfile: (api: ApiFetch, userId: string, profile: AgentProfileUpdate) =>
+    api<WorkloadRow>(`${idPath("/agents", userId)}/profile`, { method: "PUT", body: profile }),
+
+  assignmentSettings: (api: ApiFetch) => api<AssignmentSettings>("/assignment-settings"),
+
+  updateAssignmentSettings: (api: ApiFetch, settings: AssignmentSettings) =>
+    api<AssignmentSettings>("/assignment-settings", { method: "PATCH", body: settings }),
 
   /** SLA policies (P9-T1), active first. */
   slaPolicies: (api: ApiFetch) => api<SlaPolicy[]>("/sla-policies"),

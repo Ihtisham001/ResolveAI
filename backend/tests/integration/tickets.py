@@ -125,6 +125,16 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
             "VALUES (%s, %s, %s, %s, 'Export?', 'llm_unavailable', 'none', 'reply-v1', 1)",
             (suggestion, org.id, ticket, org.admin_id),
         )
+        # P9-T3: a profile and a skill (the customer user: the admin stays free for INSERT probes).
+        conn.execute(
+            "INSERT INTO agent_profiles (user_id, organization_id, is_available) "
+            "VALUES (%s, %s, false)",
+            (org.customer_user_id, org.id),
+        )
+        conn.execute(
+            "INSERT INTO agent_skills (user_id, category_id, organization_id) VALUES (%s, %s, %s)",
+            (org.customer_user_id, category, org.id),
+        )
         # P9-T1: an inactive SLA policy (affects no ticket).
         conn.execute(
             "INSERT INTO sla_policies (id, organization_id, name, priority, "
@@ -153,6 +163,8 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
         "knowledge_chunks": chunk,
         "ai_response_suggestions": suggestion,
         "sla_policies": sla_policy,
+        "agent_profiles": org.customer_user_id,  # keyed by its user
+        "agent_skills": org.customer_user_id,  # one skill: keyed by its user
         SPARE_TICKET: spare,
         TICKET_CUSTOMER: customer,
     }

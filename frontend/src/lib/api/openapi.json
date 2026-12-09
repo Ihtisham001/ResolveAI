@@ -20,6 +20,37 @@
         "title": "ActorRef",
         "type": "object"
       },
+      "AgentProfileUpdate": {
+        "additionalProperties": false,
+        "description": "Replaces the whole profile: capacity, availability and the full set of skills.",
+        "properties": {
+          "is_available": {
+            "title": "Is Available",
+            "type": "boolean"
+          },
+          "max_open_tickets": {
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Max Open Tickets",
+            "type": "integer"
+          },
+          "skills": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkillIn"
+            },
+            "maxItems": 100,
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "max_open_tickets",
+          "is_available"
+        ],
+        "title": "AgentProfileUpdate",
+        "type": "object"
+      },
       "AgentRowOut": {
         "properties": {
           "active": {
@@ -595,6 +626,33 @@
           "assignee_id"
         ],
         "title": "Assignment",
+        "type": "object"
+      },
+      "AssignmentSettings": {
+        "properties": {
+          "auto_assign_enabled": {
+            "title": "Auto Assign Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto_assign_enabled"
+        ],
+        "title": "AssignmentSettings",
+        "type": "object"
+      },
+      "AssignmentSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_assign_enabled": {
+            "title": "Auto Assign Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto_assign_enabled"
+        ],
+        "title": "AssignmentSettingsUpdate",
         "type": "object"
       },
       "AttachmentOut": {
@@ -3187,6 +3245,47 @@
         "title": "SimilarTickets",
         "type": "object"
       },
+      "SkillIn": {
+        "additionalProperties": false,
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "proficiency": {
+            "default": 3,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Proficiency",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category_id"
+        ],
+        "title": "SkillIn",
+        "type": "object"
+      },
+      "SkillOut": {
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "proficiency": {
+            "title": "Proficiency",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category_id",
+          "proficiency"
+        ],
+        "title": "SkillOut",
+        "type": "object"
+      },
       "SlaOut": {
         "description": "D-P9T2-2: share of the targets due in the period that were met; null when unavailable.",
         "properties": {
@@ -4711,6 +4810,71 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WorkloadRow": {
+        "properties": {
+          "at_risk": {
+            "description": "Open tickets whose next SLA target is at risk",
+            "title": "At Risk",
+            "type": "integer"
+          },
+          "breached": {
+            "description": "Open tickets whose next SLA target is overdue",
+            "title": "Breached",
+            "type": "integer"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "has_profile": {
+            "description": "False: the defaults apply (agents available, admins not)",
+            "title": "Has Profile",
+            "type": "boolean"
+          },
+          "is_available": {
+            "title": "Is Available",
+            "type": "boolean"
+          },
+          "max_open_tickets": {
+            "title": "Max Open Tickets",
+            "type": "integer"
+          },
+          "open_tickets": {
+            "title": "Open Tickets",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillOut"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "full_name",
+          "role",
+          "has_profile",
+          "is_available",
+          "max_open_tickets",
+          "open_tickets",
+          "at_risk",
+          "breached",
+          "skills"
+        ],
+        "title": "WorkloadRow",
+        "type": "object"
       }
     }
   },
@@ -4720,6 +4884,75 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/agents/{user_id}/profile": {
+      "put": {
+        "operationId": "update_profile_api_v1_agents__user_id__profile_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkloadRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set a staff member's capacity, availability and skills (audit-logged)",
+        "tags": [
+          "assignment"
+        ]
+      }
+    },
     "/api/v1/ai-settings": {
       "get": {
         "operationId": "get_ai_settings_api_v1_ai_settings_get",
@@ -5792,6 +6025,112 @@
         "summary": "Tickets per day or month",
         "tags": [
           "analytics"
+        ]
+      }
+    },
+    "/api/v1/assignment-settings": {
+      "get": {
+        "operationId": "get_settings_api_v1_assignment_settings_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whether new tickets are assigned automatically",
+        "tags": [
+          "assignment"
+        ]
+      },
+      "patch": {
+        "operationId": "update_settings_api_v1_assignment_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn auto-assignment on or off (off by default)",
+        "tags": [
+          "assignment"
         ]
       }
     },
@@ -10625,6 +10964,59 @@
         "summary": "Change a staff member's role or status (FR-1.6)",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/workload": {
+      "get": {
+        "operationId": "workload_api_v1_workload_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkloadRow"
+                  },
+                  "title": "Response Workload Api V1 Workload Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open tickets, SLA risk and capacity per active staff member",
+        "tags": [
+          "assignment"
         ]
       }
     },

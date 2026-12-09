@@ -10,6 +10,7 @@ import type {
   AiSettingsUpdate,
   CategoryCreate,
   CategoryUpdate,
+  AgentProfileUpdate,
   SlaPolicyCreate,
   SlaPolicyUpdate,
   StaffRole,
@@ -25,6 +26,8 @@ export const settingsKeys = {
   invitations: () => [...inboxKeys.all, "invitations"] as const,
   ai: () => [...inboxKeys.all, "ai-settings"] as const,
   sla: () => [...inboxKeys.all, "sla-policies"] as const,
+  workload: () => [...inboxKeys.all, "workload"] as const,
+  assignment: () => [...inboxKeys.all, "assignment-settings"] as const,
 };
 
 export function useStaff() {
@@ -142,5 +145,39 @@ export function useUpdateSlaPolicy() {
     mutationFn: ({ policyId, changes }: { policyId: string; changes: SlaPolicyUpdate }) =>
       settingsApi.updateSlaPolicy(api, policyId, changes),
     onSettled: () => queries.invalidateQueries({ queryKey: settingsKeys.sla() }),
+  });
+}
+
+export function useWorkload() {
+  const api = useApi();
+  return useQuery({ queryKey: settingsKeys.workload(), queryFn: () => settingsApi.workload(api) });
+}
+
+export function useUpdateProfile() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, profile }: { userId: string; profile: AgentProfileUpdate }) =>
+      settingsApi.updateProfile(api, userId, profile),
+    onSettled: () => queries.invalidateQueries({ queryKey: settingsKeys.workload() }),
+  });
+}
+
+export function useAssignmentSettings(enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: settingsKeys.assignment(),
+    queryFn: () => settingsApi.assignmentSettings(api),
+    enabled,
+  });
+}
+
+export function useUpdateAssignmentSettings() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      settingsApi.updateAssignmentSettings(api, { auto_assign_enabled: enabled }),
+    onSuccess: (saved) => queries.setQueryData(settingsKeys.assignment(), saved),
   });
 }

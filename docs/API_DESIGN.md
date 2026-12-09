@@ -211,6 +211,10 @@ SLA (P9-T1, P9-T2):
 - Staff ticket summaries and details carry `sla`: `{first_response, resolution}`, each `{due_at, state}` with state `on_track`, `at_risk` (80 % of the time used), `breached` or `met`, or `null` when the ticket was closed before the target was due; `sla` is `null` without a policy. Customers never see SLA data.
 - `GET /tickets?sort=sla_due|-sla_due` orders by the earliest target not met yet; tickets without one sort after every due ticket (**D-P9T2-1**). `?sla=at_risk|breached` filters on that target as of the request.
 
+Workload and assignment (P9-T3):
+- `GET /workload` (`tickets.assign.any`): per active staff member: availability, capacity, open tickets, at-risk and breaching counts, skills. `PUT /agents/{user_id}/profile` (`users.manage`) replaces capacity (1–500), availability and skills (proficiency 1–5); 404 for anyone not active staff; audited as `agent_profile_updated`.
+- `GET`/`PATCH /assignment-settings` (`settings.manage`): `auto_assign_enabled`, off by default. When on, a new ticket is assigned in the same transaction (**D-P9T3-1**: available and under capacity; category skill first, falling back to anyone with room; least loaded; longest since last assignment; else unassigned). The `assigned` event has actor `system`; the assignee's notification has no actor.
+
 ### Insights (M9)
 | GET | `/insights?status=new` | Ad |
 |---|---|---|

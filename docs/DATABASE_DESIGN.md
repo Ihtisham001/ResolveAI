@@ -110,6 +110,8 @@ customer attributes (external CRM ref, phone) are not login attributes.
 **agent_profiles**: `user_id` PK/FK · `organization_id` · `max_open_tickets int` (CK > 0) · `is_available bool`
 **agent_skills**: `(user_id, category_id)` PK · `organization_id` · `proficiency smallint`
 
+Built in migration 0015 (P9-T3): forced RLS, composite FKs; profiles are never deleted, a person's skills are replaced as a set. Staff without a profile use defaults (agents available, admins not; capacity 10). `organizations.settings.auto_assign_enabled` turns auto-assignment on.
+
 ### 3.2 Tickets
 
 **ticket_categories**
@@ -394,8 +396,7 @@ marked *(approved 2026-12-02)* were confirmed by the project owner before implem
 - **`updated_at`** is maintained by a `set_updated_at` trigger on organizations, roles, users,
   customers.
 - **IDs:** UUIDv7 from `app/core/ids.py` (Python 3.12 has no `uuid.uuid7`).
-- **Not built yet:** `agent_profiles` / `agent_skills` (Phase 4 assignment work) and the other
-  §3.2–3.5 tables arrive with their roadmap tasks.
+- **Not built yet:** the other §3.2–3.5 tables arrive with their roadmap tasks.
 
 ## 4. Relationship notes (why it is shaped this way)
 

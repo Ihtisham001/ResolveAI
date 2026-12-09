@@ -39,6 +39,10 @@ export type SlaTarget = Schemas["SlaTargetOut"];
 export type SlaPolicy = Schemas["SlaPolicyOut"];
 export type SlaPolicyCreate = Schemas["SlaPolicyCreate"];
 export type SlaPolicyUpdate = Schemas["SlaPolicyUpdate"];
+// Workload and auto-assignment (P9-T3).
+export type WorkloadRow = Schemas["WorkloadRow"];
+export type AgentProfileUpdate = Schemas["AgentProfileUpdate"];
+export type AssignmentSettings = Schemas["AssignmentSettings"];
 export type StaffTicketPage = Schemas["Page_StaffTicketSummary_"];
 export type TicketStatus = StaffTicketSummary["status"];
 export type TicketPriority = StaffTicketSummary["priority"];
