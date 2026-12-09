@@ -526,6 +526,48 @@ def _profile_snapshot(ctx: Ctx, user_id: uuid.UUID) -> dict[str, Any] | None:
 PROFILE_BODY = {"max_open_tickets": 7, "is_available": True, "skills": []}
 
 
+_INSIGHTS: dict[uuid.UUID, set[uuid.UUID]] = {}
+_INSIGHT_DAYS = iter(range(10_000))
+
+
+def new_insight(ctx: Ctx) -> uuid.UUID:
+    """P10-T3: insights come only from the detectors, so the harness inserts one directly (as
+    the owner, scoped to the organisation), each with its own current period."""
+    insight, offset = uuid.uuid4(), next(_INSIGHT_DAYS)
+    with psycopg.connect(libpq_dsn(os.environ["RESOLVEAI_TEST_MIGRATION_DATABASE_URL"])) as conn:
+        conn.execute("SELECT set_config('app.org_id', %s, true)", (str(ctx.org.id),))
+        conn.execute(
+            "INSERT INTO business_insights (id, organization_id, insight_type, metric, scope_key, "
+            "current_start, current_end, baseline_start, baseline_end, current_value, "
+            "baseline_value, score, evidence, narrative, detector_version) VALUES (%s, %s, "
+            "'volume_spike', 'tickets_created', 'all', "
+            "date '2020-03-01' + %s, date '2020-03-07' + %s, date '2020-02-01' + %s, "
+            "date '2020-02-28' + %s, 40, 10, 5, '{}'::jsonb, 'Tickets rose.', 'harness')",
+            (insight, ctx.org.id, offset, offset, offset, offset),
+        )
+    ctx.org.known_ids.add(insight)
+    _INSIGHTS.setdefault(ctx.org.id, set()).add(insight)
+    return insight
+
+
+def insight_snapshot(ctx: Ctx, insight_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(f"{API}/insights/{insight_id}", headers=ctx.org.admin.headers)
+    if response.status_code == 404:
+        return None
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def _list_insights(ctx: Ctx) -> "Call":
+    new_insight(ctx)
+    return Call("GET", f"{API}/insights")
+
+
+def _insight_ids(org: Org, role: str) -> set[uuid.UUID]:
+    return set(_INSIGHTS.get(org.id, set()))
+
+
 def fresh_category_key() -> str:
     return f"harness_{uuid.uuid4().hex[:12]}"
 
@@ -1310,6 +1352,44 @@ ROUTES: tuple[Route, ...] = (
             call=lambda cid: Call("PATCH", f"{API}/ticket-categories/{cid}", {"name": "Renamed"}),
             snapshot=category_snapshot,
         ),
+    ),
+    # P10-T3: insights (admins, analytics.view).
+    Route(
+        "GET",
+        f"{API}/insights",
+        Access.PROTECTED,
+        ANALYTICS,
+        prepare=_list_insights,
+        own_ids=_insight_ids,
+    ),
+    Route(
+        "GET",
+        f"{API}/insights/{{insight_id}}",
+        Access.PROTECTED,
+        ANALYTICS,
+        resource=Resource(
+            create=new_insight,
+            call=lambda iid: Call("GET", f"{API}/insights/{iid}"),
+            snapshot=insight_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/insights/{{insight_id}}/status",
+        Access.PROTECTED,
+        ANALYTICS,
+        resource=Resource(
+            create=new_insight,
+            call=lambda iid: Call("POST", f"{API}/insights/{iid}/status", {"status": "dismissed"}),
+            snapshot=insight_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/insights/run",
+        Access.PROTECTED,
+        ANALYTICS,
+        prepare=lambda ctx: Call("POST", f"{API}/insights/run"),
     ),
     # P9-T3: workload, agent profiles and the auto-assignment switch.
     Route(

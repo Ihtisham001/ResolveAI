@@ -29,6 +29,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import AuthService
 from app.modules.customers.router import router as customers_router
 from app.modules.health.router import router as health_router
+from app.modules.insights.router import router as insights_router
 from app.modules.knowledge.router import router as knowledge_router
 from app.modules.knowledge.search import QueryEmbedder
 from app.modules.notifications.router import router as notifications_router
@@ -105,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analytics_router, prefix=settings.api_v1_prefix)
     app.include_router(sla_router, prefix=settings.api_v1_prefix)
     app.include_router(assignment_router, prefix=settings.api_v1_prefix)
+    app.include_router(insights_router, prefix=settings.api_v1_prefix)
 
     return app
 
