@@ -48,7 +48,7 @@ class InsightService:
                 TicketCategory.organization_id == self._org
             )
         )
-        return dict(rows.tuples().all())
+        return dict(rows.all())
 
     async def list(self, status: str | None) -> list[BusinessInsight]:
         query = select(BusinessInsight).where(BusinessInsight.organization_id == self._org)
