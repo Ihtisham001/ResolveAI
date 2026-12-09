@@ -1,0 +1,205 @@
+{
+  "embedder": "emb-all-minilm-l6-v2-1110a24",
+  "generated": "2026-12-06",
+  "history": [
+    {
+      "caveat": "made after seeing run 1 on both halves",
+      "change": "keyword retrieval OR-s the question's words (plainto_tsquery with & -> |) instead of websearch_to_tsquery's AND; nothing else changed (same questions, threshold rule, chunks and model)",
+      "observed": "keywords only: test recall@5 0.030 (the AND of every word in a question almost never matched); hybrid therefore equal to meaning only (test MRR 0.929)",
+      "run": 1
+    },
+    {
+      "caveat": "made after seeing run 2 on both halves",
+      "change": "equal fused scores prefer the better meaning rank, then the better keyword rank; results are now repeatable",
+      "observed": "a rerun moved one deep dev rank (dev hybrid MRR 0.9008 vs 0.8993): equal fused scores were ordered by randomly generated ids",
+      "run": 2
+    }
+  ],
+  "hybrid_misses": [
+    {
+      "expected": [
+        "01-returns-policy"
+      ],
+      "hybrid_rank": 7,
+      "id": "q001",
+      "split": "dev"
+    }
+  ],
+  "kb": {
+    "articles": 25,
+    "chunk_tokens": {
+      "max": 72,
+      "median": 43.0
+    },
+    "chunks": 78,
+    "chunks_per_article": {
+      "max": 4,
+      "min": 2
+    }
+  },
+  "protocol": {
+    "bootstrap": 1000,
+    "depth": 10,
+    "ks": [
+      1,
+      3,
+      5
+    ],
+    "seed": 42
+  },
+  "questions": {
+    "by_split": {
+      "dev": 39,
+      "test": 43
+    },
+    "in_scope": 66,
+    "multi_answer": 3,
+    "out_of_scope": 16
+  },
+  "results": {
+    "all": {
+      "hybrid": {
+        "ci95": {},
+        "mrr@10": 0.8908008658008658,
+        "recall@1": 0.8333333333333334,
+        "recall@3": 0.9393939393939394,
+        "recall@5": 0.9848484848484849
+      },
+      "keywords_only": {
+        "ci95": {},
+        "mrr@10": 0.7468013468013468,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 0.7878787878787878,
+        "recall@5": 0.8636363636363636
+      },
+      "meaning_only": {
+        "ci95": {},
+        "mrr@10": 0.9393939393939394,
+        "recall@1": 0.8939393939393939,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "questions": 66
+    },
+    "dev": {
+      "hybrid": {
+        "ci95": {},
+        "mrr@10": 0.9043290043290043,
+        "recall@1": 0.8484848484848485,
+        "recall@3": 0.9393939393939394,
+        "recall@5": 0.9696969696969697
+      },
+      "keywords_only": {
+        "ci95": {},
+        "mrr@10": 0.7657407407407408,
+        "recall@1": 0.696969696969697,
+        "recall@3": 0.7878787878787878,
+        "recall@5": 0.8787878787878788
+      },
+      "meaning_only": {
+        "ci95": {},
+        "mrr@10": 0.9494949494949495,
+        "recall@1": 0.9090909090909091,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "questions": 33
+    },
+    "test": {
+      "hybrid": {
+        "ci95": {
+          "mrr@10": [
+            0.7863257575757576,
+            0.9595959595959597
+          ],
+          "recall@1": [
+            0.6666666666666666,
+            0.9393939393939394
+          ],
+          "recall@3": [
+            0.8484848484848485,
+            1.0
+          ],
+          "recall@5": [
+            1.0,
+            1.0
+          ]
+        },
+        "mrr@10": 0.8772727272727272,
+        "recall@1": 0.8181818181818182,
+        "recall@3": 0.9393939393939394,
+        "recall@5": 1.0
+      },
+      "keywords_only": {
+        "ci95": {
+          "mrr@10": [
+            0.5916666666666668,
+            0.8493308080808081
+          ],
+          "recall@1": [
+            0.45454545454545453,
+            0.7878787878787878
+          ],
+          "recall@3": [
+            0.6363636363636364,
+            0.9090909090909091
+          ],
+          "recall@5": [
+            0.696969696969697,
+            0.9696969696969697
+          ]
+        },
+        "mrr@10": 0.7278619528619529,
+        "recall@1": 0.6363636363636364,
+        "recall@3": 0.7878787878787878,
+        "recall@5": 0.8484848484848485
+      },
+      "meaning_only": {
+        "ci95": {
+          "mrr@10": [
+            0.8534090909090909,
+            0.9848484848484849
+          ],
+          "recall@1": [
+            0.7575757575757576,
+            0.9696969696969697
+          ],
+          "recall@3": [
+            1.0,
+            1.0
+          ],
+          "recall@5": [
+            1.0,
+            1.0
+          ]
+        },
+        "mrr@10": 0.9292929292929292,
+        "recall@1": 0.8787878787878788,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "questions": 33
+    }
+  },
+  "sufficiency": {
+    "balanced_accuracy": 0.9090909090909092,
+    "chosen_on": "dev",
+    "dev": {
+      "decline_precision": 0.5,
+      "in_scope": 33,
+      "in_scope_answered": 0.8181818181818182,
+      "out_of_scope": 6,
+      "out_of_scope_declined": 1.0
+    },
+    "rule": "highest balanced accuracy on dev (ties: lower threshold)",
+    "test": {
+      "decline_precision": 0.6428571428571429,
+      "in_scope": 33,
+      "in_scope_answered": 0.8484848484848485,
+      "out_of_scope": 10,
+      "out_of_scope_declined": 0.9
+    },
+    "threshold": 0.4271
+  },
+  "task": "P7-T3"
+}

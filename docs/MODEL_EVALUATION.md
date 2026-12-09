@@ -113,3 +113,26 @@ accuracy. [Report](../ml/reports/priority/PRIORITY_REPORT.md).
   tickets is not measured; unit tests check each rule as specified (FR-4.2 to FR-4.4).
 - The recommendation is advisory: it is shown with every reason and applied only by an agent.
 
+## Knowledge base retrieval (P7-T3)
+
+**What is measured:** whether the shipped search (`hybrid_search`, as the API runs it) finds the
+article that answers a question, on a **synthetic, self-authored** demo KB (25 articles for the
+fictional Northwind Goods; 66 in-scope + 16 out-of-scope questions written before the first
+run). The same author wrote articles and questions, so this is an upper-bound sanity check, not
+performance on a real company's KB. [Report](../ml/reports/rag/RETRIEVAL_REPORT.md).
+
+| Test half (33 questions) | Recall@1 | Recall@5 | MRR@10 [95% CI] |
+|---|---|---|---|
+| **Hybrid (shipped)** | 0.818 | 1.000 | 0.877 [0.786–0.960] |
+| Meaning only | 0.879 | 1.000 | 0.929 [0.853–0.985] |
+| Keywords only | 0.636 | 0.848 | 0.728 [0.592–0.849] |
+
+- The first run exposed a bug: keyword retrieval AND-ed every word of a question, so it found
+  the right article for 3% of questions and hybrid equalled meaning only. Keywords are now OR-ed;
+  this change was made after seeing that run on both halves (recorded in the report's History).
+- On these paraphrased questions hybrid ranks slightly below meaning only (intervals overlap).
+  No mode was chosen on these numbers; hybrid stays as designed for exact terms.
+- **Sufficiency threshold** for the reply assistant, chosen on dev only: top passage similarity
+  below **0.427** → "not enough information". Test: 85% of in-scope questions answered, 90% of
+  out-of-scope questions declined (10 out-of-scope test questions: a coarse estimate).
+

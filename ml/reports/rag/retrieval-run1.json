@@ -1,0 +1,182 @@
+{
+  "embedder": "emb-all-minilm-l6-v2-1110a24",
+  "generated": "2026-12-06",
+  "hybrid_misses": [],
+  "kb": {
+    "articles": 25,
+    "chunk_tokens": {
+      "max": 72,
+      "median": 43.0
+    },
+    "chunks": 78,
+    "chunks_per_article": {
+      "max": 4,
+      "min": 2
+    }
+  },
+  "protocol": {
+    "bootstrap": 1000,
+    "depth": 10,
+    "ks": [
+      1,
+      3,
+      5
+    ],
+    "seed": 42
+  },
+  "questions": {
+    "by_split": {
+      "dev": 39,
+      "test": 43
+    },
+    "in_scope": 66,
+    "multi_answer": 3,
+    "out_of_scope": 16
+  },
+  "results": {
+    "all": {
+      "hybrid": {
+        "ci95": {},
+        "mrr@10": 0.9393939393939394,
+        "recall@1": 0.8939393939393939,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "keywords_only": {
+        "ci95": {},
+        "mrr@10": 0.030303030303030304,
+        "recall@1": 0.030303030303030304,
+        "recall@3": 0.030303030303030304,
+        "recall@5": 0.030303030303030304
+      },
+      "meaning_only": {
+        "ci95": {},
+        "mrr@10": 0.9393939393939394,
+        "recall@1": 0.8939393939393939,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "questions": 66
+    },
+    "dev": {
+      "hybrid": {
+        "ci95": {},
+        "mrr@10": 0.9494949494949495,
+        "recall@1": 0.9090909090909091,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "keywords_only": {
+        "ci95": {},
+        "mrr@10": 0.030303030303030304,
+        "recall@1": 0.030303030303030304,
+        "recall@3": 0.030303030303030304,
+        "recall@5": 0.030303030303030304
+      },
+      "meaning_only": {
+        "ci95": {},
+        "mrr@10": 0.9494949494949495,
+        "recall@1": 0.9090909090909091,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "questions": 33
+    },
+    "test": {
+      "hybrid": {
+        "ci95": {
+          "mrr@10": [
+            0.8534090909090909,
+            0.9848484848484849
+          ],
+          "recall@1": [
+            0.7575757575757576,
+            0.9696969696969697
+          ],
+          "recall@3": [
+            1.0,
+            1.0
+          ],
+          "recall@5": [
+            1.0,
+            1.0
+          ]
+        },
+        "mrr@10": 0.9292929292929292,
+        "recall@1": 0.8787878787878788,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "keywords_only": {
+        "ci95": {
+          "mrr@10": [
+            0.0,
+            0.09090909090909091
+          ],
+          "recall@1": [
+            0.0,
+            0.09090909090909091
+          ],
+          "recall@3": [
+            0.0,
+            0.09090909090909091
+          ],
+          "recall@5": [
+            0.0,
+            0.09090909090909091
+          ]
+        },
+        "mrr@10": 0.030303030303030304,
+        "recall@1": 0.030303030303030304,
+        "recall@3": 0.030303030303030304,
+        "recall@5": 0.030303030303030304
+      },
+      "meaning_only": {
+        "ci95": {
+          "mrr@10": [
+            0.8534090909090909,
+            0.9848484848484849
+          ],
+          "recall@1": [
+            0.7575757575757576,
+            0.9696969696969697
+          ],
+          "recall@3": [
+            1.0,
+            1.0
+          ],
+          "recall@5": [
+            1.0,
+            1.0
+          ]
+        },
+        "mrr@10": 0.9292929292929292,
+        "recall@1": 0.8787878787878788,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+      },
+      "questions": 33
+    }
+  },
+  "sufficiency": {
+    "balanced_accuracy": 0.9090909090909092,
+    "chosen_on": "dev",
+    "dev": {
+      "decline_precision": 0.5,
+      "in_scope": 33,
+      "in_scope_answered": 0.8181818181818182,
+      "out_of_scope": 6,
+      "out_of_scope_declined": 1.0
+    },
+    "rule": "highest balanced accuracy on dev (ties: lower threshold)",
+    "test": {
+      "decline_precision": 0.6428571428571429,
+      "in_scope": 33,
+      "in_scope_answered": 0.8484848484848485,
+      "out_of_scope": 10,
+      "out_of_scope_declined": 0.9
+    },
+    "threshold": 0.4271
+  },
+  "task": "P7-T3"
+}

@@ -1,0 +1,82 @@
+{"id": "q001", "question": "I bought a jumper three weeks ago and don't like it, can I still send it back?", "expected": ["01-returns-policy"], "in_scope": true}
+{"id": "q002", "question": "do I have to pay postage to return something", "expected": ["01-returns-policy"], "in_scope": true}
+{"id": "q003", "question": "Can I swap my trainers for a bigger size instead of getting my money back?", "expected": ["01-returns-policy", "21-sizing"], "in_scope": true}
+{"id": "q004", "question": "Are swimsuits returnable if I tried them on?", "expected": ["01-returns-policy"], "in_scope": true}
+{"id": "q005", "question": "You received my parcel back last week but I still haven't seen the money on my card", "expected": ["02-refund-timing"], "in_scope": true}
+{"id": "q006", "question": "how many days does it take for the refund to show on my bank account", "expected": ["02-refund-timing"], "in_scope": true}
+{"id": "q007", "question": "Why did I only get part of my money back for the coat I returned?", "expected": ["02-refund-timing"], "in_scope": true}
+{"id": "q008", "question": "I paid with a gift card, how will I be refunded?", "expected": ["02-refund-timing"], "in_scope": true}
+{"id": "q009", "question": "The vase arrived smashed into pieces", "expected": ["03-damaged-or-wrong-item"], "in_scope": true}
+{"id": "q010", "question": "You sent me a blue lamp but I ordered a green one", "expected": ["03-damaged-or-wrong-item"], "in_scope": true}
+{"id": "q011", "question": "Do I need to post back the broken mug before you replace it?", "expected": ["03-damaged-or-wrong-item"], "in_scope": true}
+{"id": "q012", "question": "how much is delivery and when is it free?", "expected": ["04-shipping-options"], "in_scope": true}
+{"id": "q013", "question": "If I order at 3pm today will it come tomorrow?", "expected": ["04-shipping-options"], "in_scope": true}
+{"id": "q014", "question": "Can I pick up my order from a local shop instead?", "expected": ["04-shipping-options"], "in_scope": true}
+{"id": "q015", "question": "I live on the Isle of Skye, why is my order taking longer?", "expected": ["04-shipping-options"], "in_scope": true}
+{"id": "q016", "question": "Where can I see where my package is?", "expected": ["05-tracking-a-parcel"], "in_scope": true}
+{"id": "q017", "question": "Tracking hasn't moved in a week", "expected": ["05-tracking-a-parcel"], "in_scope": true}
+{"id": "q018", "question": "It says delivered but there's nothing at my door", "expected": ["05-tracking-a-parcel"], "in_scope": true}
+{"id": "q019", "question": "Do you deliver to Germany and will I pay customs?", "expected": ["06-international-shipping"], "in_scope": true}
+{"id": "q020", "question": "I'm in New York - will I have to pay import tax when it arrives?", "expected": ["06-international-shipping"], "in_scope": true}
+{"id": "q021", "question": "Can you ship to Brazil?", "expected": ["06-international-shipping"], "in_scope": true}
+{"id": "q022", "question": "I ordered the wrong thing ten minutes ago, can I stop the order?", "expected": ["07-change-or-cancel-order"], "in_scope": true}
+{"id": "q023", "question": "Please change the delivery address on my order", "expected": ["07-change-or-cancel-order"], "in_scope": true}
+{"id": "q024", "question": "Can I add another item to the order I placed this morning?", "expected": ["07-change-or-cancel-order"], "in_scope": true}
+{"id": "q025", "question": "Do you take Amex?", "expected": ["08-payment-methods"], "in_scope": true}
+{"id": "q026", "question": "Can I pay in three parts?", "expected": ["08-payment-methods"], "in_scope": true}
+{"id": "q027", "question": "Can I pay with bitcoin?", "expected": ["08-payment-methods"], "in_scope": true}
+{"id": "q028", "question": "My card keeps getting rejected at checkout", "expected": ["09-payment-declined"], "in_scope": true}
+{"id": "q029", "question": "Payment failed but my banking app shows the money is held", "expected": ["09-payment-declined", "10-double-charge"], "in_scope": true}
+{"id": "q030", "question": "I was billed twice for one order", "expected": ["10-double-charge"], "in_scope": true}
+{"id": "q031", "question": "Why is the amount on my statement different from my order total?", "expected": ["10-double-charge"], "in_scope": true}
+{"id": "q032", "question": "I need a receipt with VAT for my company", "expected": ["11-invoices-and-vat"], "in_scope": true}
+{"id": "q033", "question": "The invoice has my old company name on it, can you fix it?", "expected": ["11-invoices-and-vat"], "in_scope": true}
+{"id": "q034", "question": "How much does the Plus membership cost and what do I get?", "expected": ["12-northwind-plus"], "in_scope": true}
+{"id": "q035", "question": "Is there a free trial of Northwind Plus?", "expected": ["12-northwind-plus"], "in_scope": true}
+{"id": "q036", "question": "My membership renewed without asking me", "expected": ["12-northwind-plus", "13-cancel-membership"], "in_scope": true}
+{"id": "q037", "question": "How do I stop my Plus subscription?", "expected": ["13-cancel-membership"], "in_scope": true}
+{"id": "q038", "question": "I was charged £49 for the yearly renewal but haven't used it, can I get it back?", "expected": ["13-cancel-membership"], "in_scope": true}
+{"id": "q039", "question": "I forgot my password and the reset email never came", "expected": ["14-account-login"], "in_scope": true}
+{"id": "q040", "question": "It says my account is locked", "expected": ["14-account-login"], "in_scope": true}
+{"id": "q041", "question": "I don't have access to my old email anymore, how do I log in?", "expected": ["14-account-login"], "in_scope": true}
+{"id": "q042", "question": "Someone placed orders on my account that I didn't make", "expected": ["15-account-security"], "in_scope": true}
+{"id": "q043", "question": "I got a text asking for my card details claiming to be Northwind, is it real?", "expected": ["15-account-security"], "in_scope": true}
+{"id": "q044", "question": "I think my account has been hacked", "expected": ["15-account-security"], "in_scope": true}
+{"id": "q045", "question": "How do I set up an authenticator app for login?", "expected": ["16-two-factor"], "in_scope": true}
+{"id": "q046", "question": "I lost my phone and can't get the verification code", "expected": ["16-two-factor"], "in_scope": true}
+{"id": "q047", "question": "Please delete all my personal information", "expected": ["17-delete-account-and-data"], "in_scope": true}
+{"id": "q048", "question": "Can I get a copy of the data you hold about me?", "expected": ["17-delete-account-and-data"], "in_scope": true}
+{"id": "q049", "question": "Does a gift voucher expire?", "expected": ["18-gift-cards"], "in_scope": true}
+{"id": "q050", "question": "Can I get cash back for an unused gift card?", "expected": ["18-gift-cards"], "in_scope": true}
+{"id": "q051", "question": "Can I use two discount codes together?", "expected": ["19-promo-codes"], "in_scope": true}
+{"id": "q052", "question": "My discount code says it's invalid", "expected": ["19-promo-codes"], "in_scope": true}
+{"id": "q053", "question": "The price dropped the day after I bought it, can I get the difference?", "expected": ["19-promo-codes"], "in_scope": true}
+{"id": "q054", "question": "How many points do I get per pound?", "expected": ["20-loyalty-points"], "in_scope": true}
+{"id": "q055", "question": "My reward points disappeared", "expected": ["20-loyalty-points"], "in_scope": true}
+{"id": "q056", "question": "I'm between a medium and a large, which should I pick?", "expected": ["21-sizing"], "in_scope": true}
+{"id": "q057", "question": "Where are the measurements for the jeans?", "expected": ["21-sizing"], "in_scope": true}
+{"id": "q058", "question": "My kettle stopped working after 14 months", "expected": ["22-product-care-and-warranty"], "in_scope": true}
+{"id": "q059", "question": "Is the sofa covered by a guarantee?", "expected": ["22-product-care-and-warranty"], "in_scope": true}
+{"id": "q060", "question": "I heard the heater I bought is being recalled", "expected": ["23-product-recall"], "in_scope": true}
+{"id": "q061", "question": "The phone charger got really hot and started smoking", "expected": ["23-product-recall"], "in_scope": true}
+{"id": "q062", "question": "The app crashes when I try to pay", "expected": ["24-website-and-app-problems"], "in_scope": true}
+{"id": "q063", "question": "The checkout page is just blank", "expected": ["24-website-and-app-problems"], "in_scope": true}
+{"id": "q064", "question": "What time does customer service open on Sunday?", "expected": ["25-contact-and-opening-hours"], "in_scope": true}
+{"id": "q065", "question": "Can I call you on the phone?", "expected": ["25-contact-and-opening-hours"], "in_scope": true}
+{"id": "q066", "question": "I'm unhappy with how my complaint was handled and want to escalate", "expected": ["25-contact-and-opening-hours"], "in_scope": true}
+{"id": "o001", "question": "Do you sell car tyres?", "expected": [], "in_scope": false}
+{"id": "o002", "question": "What is the salary of your CEO?", "expected": [], "in_scope": false}
+{"id": "o003", "question": "Can you recommend a good restaurant in Leeds?", "expected": [], "in_scope": false}
+{"id": "o004", "question": "Are you hiring warehouse staff?", "expected": [], "in_scope": false}
+{"id": "o005", "question": "What's the weather going to be like tomorrow?", "expected": [], "in_scope": false}
+{"id": "o006", "question": "Do you offer a student discount?", "expected": [], "in_scope": false}
+{"id": "o007", "question": "Can I visit your physical store in Manchester?", "expected": [], "in_scope": false}
+{"id": "o008", "question": "Do you price match other retailers?", "expected": [], "in_scope": false}
+{"id": "o009", "question": "Is your packaging plastic free?", "expected": [], "in_scope": false}
+{"id": "o010", "question": "Do you offer gift wrapping?", "expected": [], "in_scope": false}
+{"id": "o011", "question": "Can I order by post with a paper catalogue?", "expected": [], "in_scope": false}
+{"id": "o012", "question": "What are your company's carbon emissions targets?", "expected": [], "in_scope": false}
+{"id": "o013", "question": "Can I become an affiliate and earn commission?", "expected": [], "in_scope": false}
+{"id": "o014", "question": "Do you buy back used furniture?", "expected": [], "in_scope": false}
+{"id": "o015", "question": "Can I schedule a delivery for a specific hour?", "expected": [], "in_scope": false}
+{"id": "o016", "question": "How do I reset my router?", "expected": [], "in_scope": false}
