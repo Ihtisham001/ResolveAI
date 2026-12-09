@@ -14,6 +14,9 @@ Jobs:
   in ``ticket_embeddings`` (app/modules/similarity).
 * ``sweep_unembedded`` (cron, every minute at :30): queue tickets with no embedding from the active
   embedder: lost enqueues, older tickets (backfill) and a newly activated model.
+* ``index_article`` (P7-T2): chunk, embed and store a published article for search, or remove the
+  chunks of an unpublished one (app/modules/knowledge).
+* ``sweep_unindexed`` (cron, every minute at :45): queue articles whose index is out of date.
 
 The worker connects as the app role (RLS applies), like the API.
 """
@@ -28,6 +31,7 @@ from app.core.database import Database
 from app.core.logging import configure_logging, get_logger
 from app.modules.ai_triage.jobs import analyse_ticket, sweep_unanalysed
 from app.modules.ai_triage.service import ModelCache
+from app.modules.knowledge.jobs import index_article, sweep_unindexed
 from app.modules.similarity.jobs import embed_ticket, sweep_unembedded
 from app.modules.similarity.service import EmbedderCache
 
@@ -66,10 +70,12 @@ class WorkerSettings:
         # No kept result: the job id (one per ticket) can be queued again as soon as it finishes.
         func(analyse_ticket, keep_result=0, timeout=60),
         func(embed_ticket, keep_result=0, timeout=60),
+        func(index_article, keep_result=0, timeout=120),
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(sweep_unanalysed, second=0, run_at_startup=False, unique=True, timeout=60),
         cron(sweep_unembedded, second=30, run_at_startup=False, unique=True, timeout=60),
+        cron(sweep_unindexed, second=45, run_at_startup=False, unique=True, timeout=60),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

@@ -16,7 +16,29 @@ export const kbKeys = {
     [...kbKeys.lists(), status ?? "visible", q] as const,
   counts: () => [...kbKeys.all, "counts"] as const,
   article: (id: string) => [...kbKeys.all, "article", id] as const,
+  search: (q: string) => [...kbKeys.all, "search", q] as const,
+  suggestions: (ticketId: string) => [...kbKeys.all, "suggestions", ticketId] as const,
 };
+
+/** P7-T2: while an article is being indexed, ask again every few seconds. */
+export const INDEX_POLL_MS = 3_000;
+
+export function useKbSearch(q: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: kbKeys.search(q),
+    queryFn: () => kbApi.search(api, q),
+    enabled: q.length >= 2,
+  });
+}
+
+export function useKbSuggestions(ticketId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: kbKeys.suggestions(ticketId),
+    queryFn: () => kbApi.suggestions(api, ticketId),
+  });
+}
 
 export function useArticles(status: KbArticleStatus | undefined, q: string) {
   const api = useApi();
@@ -38,6 +60,8 @@ export function useArticle(articleId: string) {
   return useQuery({
     queryKey: kbKeys.article(articleId),
     queryFn: () => kbApi.get(api, articleId),
+    refetchInterval: (query) =>
+      query.state.data?.index_status === "queued" ? INDEX_POLL_MS : false,
   });
 }
 

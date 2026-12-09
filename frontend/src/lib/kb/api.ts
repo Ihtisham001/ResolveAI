@@ -5,7 +5,15 @@
  */
 
 import type { ApiFetch } from "@/lib/api/client";
-import type { KbArticle, KbArticleCounts, KbArticlePage, KbArticleStatus } from "@/lib/api/types";
+import type {
+  KbArticle,
+  KbArticleCounts,
+  KbArticlePage,
+  KbArticleStatus,
+  KbIndexStatus,
+  KbSearchResults,
+  KbSuggestions,
+} from "@/lib/api/types";
 import { isUuid } from "@/lib/inbox/query";
 
 export const KB_PAGE_SIZE = 25;
@@ -53,6 +61,14 @@ export const kbApi = {
       method: "POST",
       headers: ifMatch(article.version),
     }),
+  /** P7-T2: hybrid search of published articles (passages, best first). */
+  search: (api: ApiFetch, q: string) =>
+    api<KbSearchResults>(`/kb/search?${new URLSearchParams({ q, limit: "8" }).toString()}`),
+  /** P7-T2: published articles relevant to a ticket (best passage of each). */
+  suggestions: (api: ApiFetch, ticketId: string) => {
+    if (!isUuid(ticketId)) throw new TypeError("not a ticket id");
+    return api<KbSuggestions>(`/tickets/${ticketId}/kb-suggestions`);
+  },
   archive: (api: ApiFetch, article: KbArticle) =>
     api<KbArticle>(articlePath(article.id), {
       method: "DELETE",
@@ -85,3 +101,17 @@ export function titleProblem(title: string): string | null {
   if (trimmed.length > TITLE_MAX) return `Use at most ${TITLE_MAX} characters.`;
   return null;
 }
+
+export const INDEX_TEXT: Record<KbIndexStatus, string> = {
+  not_indexed: "Not in search",
+  queued: "Indexing…",
+  indexed: "In search",
+  failed: "Indexing failed",
+};
+
+export const MATCH_TEXT: Record<"meaning" | "keywords", string> = {
+  meaning: "similar meaning",
+  keywords: "same words",
+};
+
+export const SEARCH_MIN = 2;

@@ -272,6 +272,18 @@ score = base[category]                                  # e.g. Account Access 30
 | Post-validation | Reject/flag drafts whose citations reference non-existent sources, or that contain sentences with policy-like content (numbers, durations, money) without a citation | Cheap hallucination guard |
 | Human approval | Draft → composer → explicit Send | Requirement |
 
+**P7-T2 as built:** chunks are at most **200 tokens** of the embedder's own tokenizer with 40 tokens of
+overlap (not ~400/60): the shipped MiniLM reads only 256 tokens and cuts the rest, and the text
+embedded is "article title > heading path" plus the chunk. Retrieval: pgvector top 20 (HNSW,
+iterative scan) + `websearch_to_tsquery` full text top 20 → RRF (k = 60); only published
+articles at their current version; keyword-only when no embedder is available. Indexing runs in
+the worker (`index_article`, sweeper every minute); the API embeds queries itself (models mounted
+read-only). Recall@5/MRR are measured on the demo KB in P7-T3.
+
+**Local LLM decided (2026-12-07):** `qwen2.5:7b` via Ollama (Apache-2.0; M2 Pro, 16 GB). Generation
+is judged by automatic checks only (citation validity, uncited policy claims, abstention on
+out-of-scope questions); no faithfulness score is claimed.
+
 **Candidate local LLMs (decide by hardware, D-05):** `llama3.2:3b` (Llama 3.2 Community licence),
 `qwen2.5:3b`/`qwen2.5:7b` (verify licence per size), `phi3.5` (MIT), `mistral:7b` (Apache-2.0).
 3–4B models need ~4 GB RAM (4-bit); 7B needs ~8 GB.

@@ -15,11 +15,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { KbArticleStatus, KbArticleSummary } from "@/lib/api/types";
-import { STATUS_TEXT } from "@/lib/kb/api";
+import { SEARCH_MIN, STATUS_TEXT } from "@/lib/kb/api";
 import { formatDate } from "@/lib/portal/format";
 import { cn } from "@/lib/utils";
 
-import { useArticleCounts, useArticles } from "./hooks";
+import { useArticleCounts, useArticles, useKbSearch } from "./hooks";
+import { IndexBadge, Passages } from "./passages";
 
 const FILTERS: { value: KbArticleStatus | undefined; label: string }[] = [
   { value: undefined, label: "All" },
@@ -44,8 +45,9 @@ export function KbListPage() {
   const [query, setQuery] = useState("");
   const [applied, setApplied] = useState("");
   const searchId = useId();
-  const articles = useArticles(manages ? status : undefined, applied);
+  const articles = useArticles(manages ? status : undefined, "");
   const counts = useArticleCounts(manages);
+  const search = useKbSearch(applied);
   const items = articles.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
@@ -93,17 +95,17 @@ export function KbListPage() {
           className="ml-auto flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            setApplied(query.trim());
+            setApplied(query.trim().length >= SEARCH_MIN ? query.trim() : "");
           }}
         >
           <label htmlFor={searchId} className="sr-only">
-            Search titles
+            Search published articles
           </label>
           <Input
             id={searchId}
             type="search"
-            placeholder="Search titles"
-            className="w-48"
+            placeholder="Search published articles"
+            className="w-56"
             maxLength={200}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -113,6 +115,50 @@ export function KbListPage() {
           </Button>
         </form>
       </div>
+
+      {applied.length >= SEARCH_MIN && (
+        <section aria-label="Search results" className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Results for &ldquo;{applied}&rdquo;</h2>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setApplied("");
+                setQuery("");
+              }}
+            >
+              Clear search
+            </Button>
+          </div>
+          {search.isPending ? (
+            <div
+              aria-busy
+              aria-label="Searching"
+              className="h-20 animate-pulse rounded-lg bg-muted/50"
+            />
+          ) : search.isError ? (
+            <ErrorState
+              error={search.error}
+              title="Search failed"
+              onRetry={() => void search.refetch()}
+            />
+          ) : search.data.results.length === 0 ? (
+            <EmptyState title="Nothing found">
+              Only published articles are searched. Try other words.
+            </EmptyState>
+          ) : (
+            <>
+              <Passages hits={search.data.results} label="Matching passages" />
+              {search.data.mode === "keyword_only" && (
+                <p className="text-xs text-muted-foreground" data-testid="keyword-only">
+                  Matching words only: the text-similarity model is not available right now.
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       {articles.isPending ? (
         <div aria-busy aria-label="Loading articles" className="flex flex-col gap-2">
@@ -126,12 +172,10 @@ export function KbListPage() {
           onRetry={() => void articles.refetch()}
         />
       ) : items.length === 0 ? (
-        <EmptyState title={applied ? "No matching articles" : "No articles yet"}>
-          {applied
-            ? "Try other words."
-            : manages
-              ? "Write the first article: a policy or how-to your customers ask about."
-              : "Your admins have not published any articles yet."}
+        <EmptyState title="No articles yet">
+          {manages
+            ? "Write the first article: a policy or how-to your customers ask about."
+            : "Your admins have not published any articles yet."}
         </EmptyState>
       ) : (
         <ul aria-label="Articles" className="flex flex-col divide-y rounded-xl border">
@@ -166,6 +210,7 @@ function ArticleRow({ article, manages }: { article: KbArticleSummary; manages: 
           {article.title}
         </Link>
         {manages && <StatusBadge status={article.status} />}
+        {manages && article.status === "published" && <IndexBadge status={article.index_status} />}
       </div>
       <span className={cn("text-xs text-muted-foreground")}>
         {article.category?.name ?? "No category"} · updated {formatDate(article.updated_at)}

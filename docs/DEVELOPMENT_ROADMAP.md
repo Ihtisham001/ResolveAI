@@ -89,7 +89,7 @@ DoD: evaluation reports; tenant isolation test for similarity; priority unit tes
 
 ## Phase 7 — Knowledge base & RAG
 - ✅ P7-T1 KB schema + CRUD + Markdown editor + publish workflow. Done 2026-12-07 (Phase 7 PR A): migration 0011 `knowledge_articles`, `/kb/articles` API (published-only for `kb.read`, If-Match, archive instead of delete, audit), KB pages with a safe Markdown preview.
-- P7-T2 Chunking + indexing job + hybrid retrieval + KB search UI.
+- ✅ P7-T2 Chunking + indexing job + hybrid retrieval + KB search UI. Done 2026-12-07 (Phase 7 PR B): migration 0012 `knowledge_chunks` (+ version bump only on content changes), heading-aware 200-token chunks, `index_article` job + sweeper, hybrid pgvector + full text with RRF, `/kb/search`, `/tickets/{id}/kb-suggestions`, KB search UI, workspace Knowledge card.
 - P7-T3 Demo KB authoring (25 articles) + RAG eval set.
 - P7-T4 LLM provider abstraction (Ollama / OpenAI-compatible / none) + grounded prompt + sufficiency gate + citation validator.
 - P7-T5 Reply-suggestion API + composer integration + audit.

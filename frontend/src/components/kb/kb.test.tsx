@@ -24,6 +24,9 @@ import { ApiError, type ApiFetch, type ApiRequestOptions } from "@/lib/api/clien
 import type { KbArticle } from "@/lib/api/types";
 import { articleChanges, titleProblem } from "@/lib/kb/api";
 
+import { KnowledgePanel } from "@/components/workspace/knowledge-panel";
+import type { KbSearchHit, StaffTicket } from "@/lib/api/types";
+
 import { ArticlePage } from "./article-page";
 import { KbListPage } from "./kb-list";
 import { Markdown } from "./markdown";
@@ -225,5 +228,99 @@ describe("kb helpers", () => {
     expect(titleProblem("  ")).toBe("Enter a title.");
     expect(titleProblem("x".repeat(201))).toBe("Use at most 200 characters.");
     expect(titleProblem("ok")).toBeNull();
+  });
+});
+
+function hit(overrides: Partial<KbSearchHit> = {}): KbSearchHit {
+  return {
+    article: { id: ID, title: "Refund policy", category: null },
+    chunk_id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a99",
+    heading_path: "Refunds",
+    snippet: "We refund within 30 days.",
+    score: 0.03,
+    matched_by: ["meaning", "keywords"],
+    similarity: 0.71,
+    ...overrides,
+  };
+}
+
+describe("KB search (P7-T2)", () => {
+  it("searches published articles and shows passages with how they matched", async () => {
+    const { api, calls } = fakeApi({
+      "GET /kb/articles": () => ({ items: [], next_cursor: null }),
+      "GET /kb/article-counts": () => ({ draft: 0, published: 1, archived: 0 }),
+      "GET /kb/search": () => ({ query: "refund", mode: "hybrid", results: [hit()] }),
+    });
+    renderWith(api, <KbListPage />);
+    fireEvent.change(await screen.findByLabelText("Search published articles"), {
+      target: { value: "refund" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const passage = await screen.findByTestId("kb-passage");
+    expect(passage.textContent).toContain("Refund policy");
+    expect(passage.textContent).toContain("Refunds");
+    expect(passage.textContent).toContain("Matched by similar meaning and same words");
+    expect(calls.some((c) => c.key === "GET /kb/search?q=refund&limit=8")).toBe(true);
+  });
+
+  it("says when search could only match words", async () => {
+    const { api } = fakeApi({
+      "GET /kb/articles": () => ({ items: [], next_cursor: null }),
+      "GET /kb/article-counts": () => ({ draft: 0, published: 0, archived: 0 }),
+      "GET /kb/search": () => ({
+        query: "refund",
+        mode: "keyword_only",
+        results: [hit({ matched_by: ["keywords"], similarity: null })],
+      }),
+    });
+    renderWith(api, <KbListPage />);
+    fireEvent.change(await screen.findByLabelText("Search published articles"), {
+      target: { value: "refund" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByTestId("keyword-only")).toBeDefined();
+  });
+
+  it("shows the index state of published articles to managers", async () => {
+    const { api } = fakeApi({
+      "GET /kb/articles": () => ({
+        items: [article({ status: "published", published_at: NOW, index_status: "queued" })],
+        next_cursor: null,
+      }),
+      "GET /kb/article-counts": () => ({ draft: 0, published: 1, archived: 0 }),
+    });
+    renderWith(api, <KbListPage />);
+    expect((await screen.findByTestId("kb-article-row")).textContent).toContain("Indexing…");
+  });
+});
+
+describe("KnowledgePanel", () => {
+  const TICKET = { id: ID, subject: "Where is my refund?" } as StaffTicket;
+
+  it("lists the suggested articles for the ticket", async () => {
+    const { api } = fakeApi({
+      [`GET /tickets/${ID}/kb-suggestions`]: () => ({
+        ticket_id: ID,
+        query: "Where is my refund?",
+        mode: "hybrid",
+        results: [hit()],
+      }),
+    });
+    renderWith(api, <KnowledgePanel ticket={TICKET} />);
+    const passage = await screen.findByTestId("kb-passage");
+    expect(passage.querySelector("a")?.getAttribute("href")).toBe(`/app/kb/${ID}`);
+  });
+
+  it("says when nothing matches", async () => {
+    const { api } = fakeApi({
+      [`GET /tickets/${ID}/kb-suggestions`]: () => ({
+        ticket_id: ID,
+        query: "x",
+        mode: "hybrid",
+        results: [],
+      }),
+    });
+    renderWith(api, <KnowledgePanel ticket={TICKET} />);
+    expect(await screen.findByTestId("knowledge-empty")).toBeDefined();
   });
 });

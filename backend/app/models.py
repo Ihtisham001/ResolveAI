@@ -8,7 +8,7 @@ from app.modules.ai_triage.models import TicketAiAnalysis
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthSession, Invitation
 from app.modules.customers.models import Customer
-from app.modules.knowledge.models import KnowledgeArticle
+from app.modules.knowledge.models import KnowledgeArticle, KnowledgeChunk
 from app.modules.ml_models.models import MlModel
 from app.modules.notifications.models import Notification
 from app.modules.organizations.models import Organization
@@ -33,6 +33,7 @@ __all__ = [
     "CustomerFeedback",
     "Invitation",
     "KnowledgeArticle",
+    "KnowledgeChunk",
     "MlModel",
     "Notification",
     "Organization",

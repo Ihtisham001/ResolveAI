@@ -173,11 +173,10 @@ constraint, migration 0006). Whoever may see the message may download its files,
 | GET | `/kb/articles/{id}` | `kb.read` | The article (ETag: version); an unpublished article is `404` without `kb.manage` *(P7-T1)* |
 | PATCH | `/kb/articles/{id}` | `kb.manage` | If-Match; title, body and/or category; a published article stays published *(P7-T1)* |
 | DELETE | `/kb/articles/{id}` | `kb.manage` | If-Match; **archives** (nothing is deleted); audit `kb.article_archived` *(P7-T1)* |
-| POST | `/kb/articles/{id}/publish` | `kb.manage` | If-Match; draft or archived → published (`409` with an empty body); audit `kb.article_published`. Indexing comes with P7-T2 |
+| POST | `/kb/articles/{id}/publish` | `kb.manage` | If-Match; draft or archived → published (`409` with an empty body); audit `kb.article_published`; `index_status = queued` and an `index_article` job after the commit (P7-T2). Editing a published article and archiving one queue it too (no separate re-index route: the sweeper retries) |
 | GET | `/kb/article-counts` | `kb.manage` | `{draft, published, archived}` *(P7-T1)* |
-| POST | `/kb/articles/{id}/reindex` | Ad | Re-index |
-| GET | `/kb/search?q=` | Ag, Ad | Hybrid search (chunks + article refs) |
-| GET | `/tickets/{id}/kb-suggestions` | Ag, Ad | Relevant articles for a ticket |
+| GET | `/kb/search?q=&limit=5` | `kb.read` | Hybrid search of **published** articles: pgvector top 20 + full text top 20, Reciprocal Rank Fusion → `{query, mode: hybrid\|keyword_only, results}`; each result: article (id, title, category), chunk id, heading path, snippet (≤ 400 chars), RRF score, `matched_by` (meaning, keywords), similarity. `q` 2–200 chars, `limit` 1–10. `keyword_only` when no embedder is available *(P7-T2)* |
+| GET | `/tickets/{id}/kb-suggestions?limit=3` | `kb.read` + `tickets.read.all` | The same search with the ticket's subject + description; the best passage of each article (1–5) *(P7-T2)* |
 | POST | `/tickets/{id}/reply-suggestions` | Ag, Ad | Generate a RAG draft → `{id, outcome, draft, sources[]}` (sync locally with a 60 s timeout; job + poll on slow hosts) |
 | GET | `/reply-suggestions/{id}` | Ag, Ad | Poll status / fetch |
 | POST | `/reply-suggestions/{id}/discard` | Ag, Ad | Mark discarded |

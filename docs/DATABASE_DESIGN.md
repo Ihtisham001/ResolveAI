@@ -305,6 +305,14 @@ this size.
 **knowledge_chunks** *(the brief's `knowledge_embeddings`)*
 - `id` PK · `organization_id` · `article_id` FK ON DELETE CASCADE · `article_version` · `chunk_index` · `heading_path` · `content` · `token_count` · `embedding vector(384)` · `model_id` · `content_tsv tsvector` (generated, GIN)
 - **UQ** `(article_id, article_version, chunk_index)` · HNSW on `embedding`
+- *Built in P7-T2 (migration 0012):* composite FK to the organisation's article (no cascade:
+  articles are never deleted); GIN on the generated `content_tsv` (heading path + content);
+  index on `(organization_id, article_id)`; forced RLS; the app role may DELETE (chunks are
+  derived and replaced wholesale). Migration 0012 also restricts the article `version` bump to
+  content changes (title, body, category, status), so recording `index_status` never invalidates
+  an editor's If-Match. SECURITY DEFINER `kb_articles_to_index(limit)` returns only (organisation,
+  article) ids of published articles without chunks for their current version from the active
+  embedder, and of unpublished articles that still have chunks; owner-only SELECT policies back it.
 
 **ai_response_suggestions**: audit of every RAG draft (FR-6.6)
 - `id` PK · `organization_id` · `ticket_id` · `requested_by` · `query_text` · `retrieved jsonb` (chunk ids + scores) · `llm_model` · `prompt_version` · `draft` · `outcome` (answered, insufficient_context, llm_unavailable) · `status` (generated, used, discarded) · `latency_ms` · `created_at`

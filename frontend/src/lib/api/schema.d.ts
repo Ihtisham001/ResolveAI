@@ -281,6 +281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/kb/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hybrid search of published articles (meaning + keywords) */
+        get: operations["search_kb_api_v1_kb_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -668,6 +685,23 @@ export interface paths {
         };
         /** The ticket's history, oldest first (FR-2.6) */
         get: operations["list_events_api_v1_tickets__ticket_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{ticket_id}/kb-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published articles relevant to the ticket (best passage of each) */
+        get: operations["kb_suggestions_api_v1_tickets__ticket_id__kb_suggestions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1453,6 +1487,24 @@ export interface components {
              */
             status: "pending" | "expired" | "accepted";
         };
+        /** KbSuggestions */
+        KbSuggestions: {
+            /**
+             * Mode
+             * @description keyword_only: no text-similarity model is available
+             * @enum {string}
+             */
+            mode: "hybrid" | "keyword_only";
+            /** Query */
+            query: string;
+            /** Results */
+            results: components["schemas"]["SearchHit"][];
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
+        };
         /** LinkRef */
         LinkRef: {
             /**
@@ -1818,6 +1870,61 @@ export interface components {
             label: string;
             /** Probability */
             probability: number;
+        };
+        /** SearchArticleRef */
+        SearchArticleRef: {
+            category: components["schemas"]["CategoryRef"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** SearchHit */
+        SearchHit: {
+            article: components["schemas"]["SearchArticleRef"];
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /**
+             * Heading Path
+             * @description Headings the passage sits under
+             */
+            heading_path: string;
+            /** Matched By */
+            matched_by: ("meaning" | "keywords")[];
+            /**
+             * Score
+             * @description Reciprocal Rank Fusion score
+             */
+            score: number;
+            /**
+             * Similarity
+             * @description Cosine similarity, when matched by meaning
+             */
+            similarity: number | null;
+            /**
+             * Snippet
+             * @description The passage, at most 400 characters
+             */
+            snippet: string;
+        };
+        /** SearchResults */
+        SearchResults: {
+            /**
+             * Mode
+             * @description keyword_only: no text-similarity model is available
+             * @enum {string}
+             */
+            mode: "hybrid" | "keyword_only";
+            /** Query */
+            query: string;
+            /** Results */
+            results: components["schemas"]["SearchHit"][];
         };
         /** SentimentResult */
         SentimentResult: {
@@ -2959,6 +3066,40 @@ export interface operations {
             };
         };
     };
+    search_kb_api_v1_kb_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_notifications_api_v1_notifications_get: {
         parameters: {
             query?: {
@@ -3949,6 +4090,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_TicketEventOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    kb_suggestions_api_v1_tickets__ticket_id__kb_suggestions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSuggestions"];
                 };
             };
             /** @description Validation Error */
