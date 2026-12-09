@@ -82,6 +82,9 @@ export type SentimentResult = Schemas["SentimentResult"];
 export type RerunQueued = Schemas["RerunQueued"];
 export type AiSettings = Schemas["AiSettings"];
 export type AiSettingsUpdate = Schemas["AiSettingsUpdate"];
+// P7-T5 reply assistant
+export type ReplySuggestion = Schemas["ReplySuggestion"];
+export type SuggestionSource = Schemas["SuggestionSource"];
 // P7-T1 knowledge base
 export type KbArticle = Schemas["Article"];
 export type KbArticleSummary = Schemas["ArticleSummary"];

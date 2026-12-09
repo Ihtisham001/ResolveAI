@@ -91,8 +91,8 @@ DoD: evaluation reports; tenant isolation test for similarity; priority unit tes
 - ✅ P7-T1 KB schema + CRUD + Markdown editor + publish workflow. Done 2026-12-07 (Phase 7 PR A): migration 0011 `knowledge_articles`, `/kb/articles` API (published-only for `kb.read`, If-Match, archive instead of delete, audit), KB pages with a safe Markdown preview.
 - ✅ P7-T2 Chunking + indexing job + hybrid retrieval + KB search UI. Done 2026-12-07 (Phase 7 PR B): migration 0012 `knowledge_chunks` (+ version bump only on content changes), heading-aware 200-token chunks, `index_article` job + sweeper, hybrid pgvector + full text with RRF, `/kb/search`, `/tickets/{id}/kb-suggestions`, KB search UI, workspace Knowledge card.
 - ✅ P7-T3 Demo KB authoring (25 articles) + RAG eval set. Done 2026-12-07 (Phase 7 PR C): Northwind Goods demo KB + 82 questions (`ml/demo_kb`), retrieval evaluation of the shipped search (`infra/scripts/kb-eval.sh`): test recall@5 1.000, MRR 0.877 (hybrid), sufficiency τ 0.427 chosen on dev; keyword retrieval fixed to OR the words.
-- P7-T4 LLM provider abstraction (Ollama / OpenAI-compatible / none) + grounded prompt + sufficiency gate + citation validator.
-- P7-T5 Reply-suggestion API + composer integration + audit.
+- ✅ P7-T4 LLM provider abstraction (Ollama / OpenAI-compatible / none) + grounded prompt + sufficiency gate + citation validator. Done 2026-12-07 (Phase 7 PR D): `none` default, `qwen2.5:7b` locally, prompt `reply-v1`, gate 0.427, validator; generation evaluated by automatic checks only ([report](../ml/reports/rag/GENERATION_REPORT.md)).
+- ✅ P7-T5 Reply-suggestion API + composer integration + audit. Done 2026-12-07 (Phase 7 PR D): migration 0013 `ai_response_suggestions`, `POST /tickets/{id}/reply-suggestions`, decision (used with the sent reply / discarded), Suggest reply in the composer (draft, sources, flags, Use draft, Discard); never sends.
 DoD: retrieval recall@5/MRR report, abstention tests, "never sends without approval" E2E, LLM-down fallback test, cross-tenant retrieval test.
 
 ## Phase 8 — Analytics

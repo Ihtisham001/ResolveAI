@@ -36,7 +36,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
     """One row per ticket table (plus a spare ticket); returns table -> row key."""
     category, ticket, spare, message = uuid7(), uuid7(), uuid7(), uuid7()
     attachment, event, feedback, notification = uuid7(), uuid7(), uuid7(), uuid7()
-    analysis, link, article, chunk = uuid7(), uuid7(), uuid7(), uuid7()
+    analysis, link, article, chunk, suggestion = uuid7(), uuid7(), uuid7(), uuid7(), uuid7()
     # The tickets' own customer, so the organisation's fixture customer stays unreferenced
     # (deletable: the harness's DELETE positive control).
     customer = uuid7()
@@ -117,6 +117,13 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
             "array_fill(0.05::real, ARRAY[384])::vector, %s)",
             (chunk, org.id, article, harness_model_id()),
         )
+        # P7-T5: one reply suggestion (no model run).
+        conn.execute(
+            "INSERT INTO ai_response_suggestions (id, organization_id, ticket_id, requested_by, "
+            "query_text, outcome, llm_model, prompt_version, latency_ms) "
+            "VALUES (%s, %s, %s, %s, 'Export?', 'llm_unavailable', 'none', 'reply-v1', 1)",
+            (suggestion, org.id, ticket, org.admin_id),
+        )
         conn.execute(
             "INSERT INTO notifications (id, organization_id, user_id, type, payload) "
             "VALUES (%s, %s, %s, 'ticket_assigned', '{}')",
@@ -136,6 +143,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
         "ticket_links": link,
         "knowledge_articles": article,
         "knowledge_chunks": chunk,
+        "ai_response_suggestions": suggestion,
         SPARE_TICKET: spare,
         TICKET_CUSTOMER: customer,
     }

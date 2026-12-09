@@ -27,6 +27,7 @@ import type {
   TicketPriority,
 } from "@/lib/api/types";
 import { isUuid, PRIORITIES, PRIORITY_LABELS, STATUS_LABELS } from "@/lib/inbox/query";
+import { insertDraft } from "@/lib/workspace/assistant";
 import { checkFiles, formatBytes } from "@/lib/portal/files";
 import { describeError, formatDateTime } from "@/lib/portal/format";
 import { fieldErrors, MAX_BODY, replySchema } from "@/lib/portal/forms";
@@ -47,6 +48,7 @@ import { EscalateDialog } from "./escalate-dialog";
 import {
   type TicketAction,
   useAddMessage,
+  useDecideSuggestion,
   useStaffDownload,
   useStaffMessages,
   useStaffTicket,
@@ -54,6 +56,7 @@ import {
   useTicketEvents,
 } from "./hooks";
 import { KnowledgePanel } from "./knowledge-panel";
+import { SuggestReply } from "./reply-assistant";
 import { SimilarPanel } from "./similar-panel";
 
 /** `/app/tickets/[ticketId]`: the ticket workspace (P4-T2; AI triage panel under the details, P5-T8). */
@@ -487,7 +490,11 @@ function Composer({ ticket }: { ticket: StaffTicket }) {
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState<"public" | "internal" | null>(null);
+  // P7-T5: the draft the reply was built from, recorded as used once the reply is sent.
+  const [fromSuggestion, setFromSuggestion] = useState<string | null>(null);
+  const decide = useDecideSuggestion();
   const id = useId();
+  const mayAssist = ["ai.suggest_reply", "kb.read"].every((p) => me.permissions.includes(p));
 
   if (!me.permissions.includes("tickets.update") || (!mayReply && !mayNote)) return null;
 
@@ -500,10 +507,17 @@ function Composer({ ticket }: { ticket: StaffTicket }) {
     add.mutate(
       { body: body.trim(), visibility, files },
       {
-        onSuccess: () => {
+        onSuccess: (message) => {
           setBody("");
           setFiles([]);
           setSent(visibility);
+          if (fromSuggestion && visibility === "public") {
+            decide.mutate({
+              suggestionId: fromSuggestion,
+              decision: { status: "used", message_id: message.id },
+            });
+          }
+          setFromSuggestion(null);
         },
       },
     );
@@ -539,6 +553,16 @@ function Composer({ ticket }: { ticket: StaffTicket }) {
           The ticket is closed: the customer can no longer be replied to.
         </p>
       )}
+      {!note && mayAssist && (
+        <SuggestReply
+          ticketId={ticket.id}
+          disabled={add.isPending}
+          onUse={(suggestion) => {
+            setBody((current) => insertDraft(current, suggestion.draft ?? ""));
+            setFromSuggestion(suggestion.id);
+          }}
+        />
+      )}
       <Label htmlFor={id}>
         {note ? "Note for the team (not visible to the customer)" : "Reply to the customer"}
       </Label>
@@ -561,6 +585,7 @@ function Composer({ ticket }: { ticket: StaffTicket }) {
         </Button>
         <span aria-live="polite" className="text-sm text-muted-foreground">
           {sent === "public" && "Reply sent."}
+          {fromSuggestion && !sent && "Draft from the assistant: review it before sending."}
           {sent === "internal" && "Note added."}
         </span>
       </div>

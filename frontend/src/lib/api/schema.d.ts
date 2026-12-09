@@ -487,6 +487,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reply-suggestions/{suggestion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A stored reply suggestion */
+        get: operations["get_suggestion_api_v1_reply_suggestions__suggestion_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reply-suggestions/{suggestion_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record what the agent did with the draft: used (with the sent reply) or discarded */
+        post: operations["decide_suggestion_api_v1_reply_suggestions__suggestion_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -757,6 +791,23 @@ export interface paths {
         put?: never;
         /** Public reply or internal note (needs messages.internal), optionally with attachments */
         post: operations["add_message_api_v1_tickets__ticket_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{ticket_id}/reply-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft a reply from the knowledge base (never sent; stored for audit) */
+        post: operations["suggest_reply_api_v1_tickets__ticket_id__reply_suggestions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1839,6 +1890,55 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** ReplySuggestion */
+        ReplySuggestion: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Draft
+             * @description Never sent by the system; the agent decides
+             */
+            draft: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latency Ms */
+            latency_ms: number;
+            /**
+             * Message
+             * @description What to tell the agent about this outcome
+             */
+            message: string;
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "answered" | "insufficient_context" | "llm_unavailable";
+            /** Prompt Version */
+            prompt_version: string;
+            /** Sent Message Id */
+            sent_message_id: string | null;
+            /** Sources */
+            sources: components["schemas"]["SuggestionSource"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "generated" | "used" | "discarded";
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
+            validation: components["schemas"]["SuggestionValidation"] | null;
+        };
         /** RerunQueued */
         RerunQueued: {
             /**
@@ -2131,6 +2231,60 @@ export interface components {
              * @enum {string}
              */
             status: "in_progress" | "pending" | "resolved" | "closed";
+        };
+        /** SuggestionDecision */
+        SuggestionDecision: {
+            /**
+             * Message Id
+             * @description The reply the agent sent from this draft (required for used)
+             */
+            message_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "used" | "discarded";
+        };
+        /** SuggestionSource */
+        SuggestionSource: {
+            /**
+             * Article Id
+             * Format: uuid
+             */
+            article_id: string;
+            /** Heading Path */
+            heading_path: string;
+            /**
+             * Number
+             * @description The [n] the draft cites
+             */
+            number: number;
+            /** Similarity */
+            similarity: number | null;
+            /** Snippet */
+            snippet: string;
+            /** Title */
+            title: string;
+        };
+        /** SuggestionValidation */
+        SuggestionValidation: {
+            /** Cited */
+            cited: number[];
+            /**
+             * Invalid Citations
+             * @description Cited numbers with no such source
+             */
+            invalid_citations: number[];
+            /**
+             * Ok
+             * @description No invalid citation and no uncited policy-like sentence
+             */
+            ok: boolean;
+            /**
+             * Uncited Claims
+             * @description Sentences with numbers, money or durations that cite no source
+             */
+            uncited_claims: string[];
         };
         /**
          * TicketAiAnalyses
@@ -3590,6 +3744,76 @@ export interface operations {
             };
         };
     };
+    get_suggestion_api_v1_reply_suggestions__suggestion_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplySuggestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_suggestion_api_v1_reply_suggestions__suggestion_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplySuggestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_roles_api_v1_roles_get: {
         parameters: {
             query?: never;
@@ -4326,6 +4550,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_reply_api_v1_tickets__ticket_id__reply_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplySuggestion"];
                 };
             };
             /** @description Validation Error */

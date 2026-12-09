@@ -291,14 +291,46 @@ def _search_kb(ctx: Ctx) -> "Call":
 
 
 def ticket_with_kb_article(ctx: Ctx) -> uuid.UUID:
-    """A ticket ("Payment fails at checkout") and an indexed article that matches it."""
+    """A ticket ("Payment fails at checkout") and an indexed article that matches it (the
+    organisation's first ticket: see ``stored_suggestion``)."""
     indexed_article(ctx)
-    return new_ticket(ctx)
+    return ctx.org.ticket_ids[0]
 
 
 def _list_articles(ctx: Ctx) -> "Call":
     published_article(ctx)  # newest first: the positive control is on the first page
     return Call("GET", f"{API}/kb/articles")
+
+
+def stored_suggestion(ctx: Ctx) -> uuid.UUID:
+    """A reply suggestion of ctx.org's agent (P7-T5), stored directly (no model needed).
+
+    On the organisation's first ticket: new tickets would push the customer's own tickets off the
+    first page of the portal list."""
+    ticket_id = ctx.org.ticket_ids[0]
+    suggestion = uuid.uuid4()
+    with psycopg.connect(libpq_dsn(os.environ["RESOLVEAI_TEST_DATABASE_URL"])) as conn:
+        conn.execute("SELECT set_config('app.org_id', %s, true)", (str(ctx.org.id),))
+        conn.execute(
+            "INSERT INTO ai_response_suggestions (id, organization_id, ticket_id, requested_by, "
+            "query_text, outcome, llm_model, prompt_version, latency_ms) "
+            "VALUES (%s, %s, %s, %s, 'Payment fails', 'insufficient_context', 'none', "
+            "'reply-v1', 5)",
+            (suggestion, ctx.org.id, ticket_id, ctx.org.agent.user_id),
+        )
+    ctx.org.known_ids.add(suggestion)
+    return suggestion
+
+
+def suggestion_snapshot(ctx: Ctx, suggestion_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(
+        f"{API}/reply-suggestions/{suggestion_id}", headers=ctx.org.agent.headers
+    )
+    if response.status_code == 404:
+        return None
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
 
 
 _PRIORITY_OF: dict[uuid.UUID, str] = {}  # ticket id -> recommended level (apply-priority route)
@@ -447,6 +479,7 @@ AI_READ = frozenset({"ai.view", "tickets.read.all"})
 AI_CHANGE = frozenset({"ai.view", "tickets.read.all", "tickets.update"})
 KB_READ = frozenset({"kb.read"})
 KB_MANAGE = frozenset({"kb.manage"})
+ASSIST = frozenset({"ai.suggest_reply", "tickets.read.all", "kb.read"})
 
 
 # P3-T5 attachments ------------------------------------------------------------------------
@@ -988,6 +1021,43 @@ ROUTES: tuple[Route, ...] = (
             snapshot=ticket_snapshot,
         ),
     ),
+    # P7-T5 reply suggestions (FR-6.4 to FR-6.7) -------------------------------------------------
+    Route(
+        "POST",
+        f"{API}/tickets/{{ticket_id}}/reply-suggestions",
+        Access.PROTECTED,
+        ASSIST,
+        success=201,
+        resource=Resource(
+            create=lambda ctx: ctx.org.ticket_ids[0],
+            call=lambda tid: Call("POST", f"{API}/tickets/{tid}/reply-suggestions"),
+            snapshot=ticket_snapshot,
+        ),
+    ),
+    Route(
+        "GET",
+        f"{API}/reply-suggestions/{{suggestion_id}}",
+        Access.PROTECTED,
+        ASSIST,
+        resource=Resource(
+            create=stored_suggestion,
+            call=lambda sid: Call("GET", f"{API}/reply-suggestions/{sid}"),
+            snapshot=suggestion_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/reply-suggestions/{{suggestion_id}}/decision",
+        Access.PROTECTED,
+        ASSIST,
+        resource=Resource(
+            create=stored_suggestion,
+            call=lambda sid: Call(
+                "POST", f"{API}/reply-suggestions/{sid}/decision", {"status": "discarded"}
+            ),
+            snapshot=suggestion_snapshot,
+        ),
+    ),
     Route(
         "GET",
         f"{API}/kb/article-counts",
@@ -1278,6 +1348,9 @@ TABLES: tuple[Table, ...] = (
           app_may_delete=False),
     # P7-T2 (migration 0012): derived search chunks, replaced wholesale by the indexing job.
     Table("knowledge_chunks", TableKind.TENANT, update_set="content = 'Hacked'"),
+    # P7-T5 (migration 0013): the audit of reply drafts; the decision changes, never deleted.
+    Table("ai_response_suggestions", TableKind.TENANT, update_set="status = 'discarded'",
+          app_may_delete=False),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}

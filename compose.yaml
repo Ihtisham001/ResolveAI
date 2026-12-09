@@ -114,11 +114,19 @@ services:
       RESOLVEAI_ATTACHMENTS_ENABLED: ${RESOLVEAI_ATTACHMENTS_ENABLED:-true}
       # Knowledge base search (P7-T2) embeds the query with the registry's active embedder.
       RESOLVEAI_MODELS_DIR: /models
+      # Reply assistant (P7-T4): none by default; set these in .env to use Ollama on the host.
+      RESOLVEAI_LLM_PROVIDER: ${RESOLVEAI_LLM_PROVIDER:-none}
+      RESOLVEAI_LLM_BASE_URL: ${RESOLVEAI_LLM_BASE_URL:-http://host.docker.internal:11434}
+      RESOLVEAI_LLM_MODEL: ${RESOLVEAI_LLM_MODEL:-qwen2.5:7b}
+      RESOLVEAI_LLM_TIMEOUT_SECONDS: ${RESOLVEAI_LLM_TIMEOUT_SECONDS:-60}
     volumes:
       - ./backend/app:/app/app
       - ./backend/migrations:/app/migrations
       - attachments_data:/data/attachments
       - ./models:/models:ro
+    # Lets the API reach Ollama on the host on Linux too (Docker Desktop provides it already).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${RESOLVEAI_API_PORT:-8000}:8000"
     healthcheck:

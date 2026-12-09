@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Reply assistant (P7-T4, P7-T5, Phase 7 PR D). LLM providers `none` (default, passages only), `ollama` and `openai_compatible` (`RESOLVEAI_LLM_*`); versioned grounded prompt `reply-v1`; sufficiency gate (0.427, from the P7-T3 dev half); citation validator (missing sources, uncited numbers/money/durations). Migration 0013 `ai_response_suggestions` audits every draft (retrieved ids and scores, model, prompt version, outcome, flags, latency) and the agent's decision (used with the sent reply, or discarded). `POST /tickets/{id}/reply-suggestions`, `GET /reply-suggestions/{id}`, `POST /reply-suggestions/{id}/decision`. Composer: Suggest reply with sources, flagged sentences, Use draft (markers removed) and Discard; nothing is sent by the assistant. Evaluation by automatic checks with `qwen2.5:7b` (`infra/scripts/rag-eval.sh`): out-of-scope declined 16/16, valid citations 100%, every policy-like sentence cited in 55% of drafts.
 - Demo knowledge base and retrieval evaluation (P7-T3, Phase 7 PR C). `ml/demo_kb`: 25 synthetic Northwind Goods articles and 82 questions (66 in scope, 16 out of scope), written before any run. `infra/scripts/kb-eval.sh` indexes them with the worker's job in the test database and queries the API's `hybrid_search` in three modes: test recall@5 1.000 / MRR 0.877 hybrid, 0.929 meaning only, 0.728 keywords only; sufficiency threshold 0.427 chosen on dev for the reply assistant.
 
 ### Fixed
