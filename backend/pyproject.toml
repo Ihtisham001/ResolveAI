@@ -69,7 +69,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "joblib.*", "onnxruntime.*", "pgvector.*"]  # no type information published
+module = ["sklearn.*", "joblib.*", "onnxruntime.*", "pgvector.*", "scipy.*"]  # no type information published
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

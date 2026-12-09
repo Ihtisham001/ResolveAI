@@ -19,6 +19,8 @@ Jobs:
 * ``sweep_unindexed`` (cron, every minute at :45): queue articles whose index is out of date.
 * ``sweep_sla`` (cron, every minute at :15): record SLA at-risk and breach alerts (events and
   notifications) that are due (app/modules/sla, P9-T2).
+* ``run_insights`` (cron, nightly at 02:30 UTC): rebuild each organisation's daily ticket metrics
+  and store the insights the statistical detectors find (app/modules/insights, P10).
 
 The worker connects as the app role (RLS applies), like the API.
 """
@@ -33,6 +35,7 @@ from app.core.database import Database
 from app.core.logging import configure_logging, get_logger
 from app.modules.ai_triage.jobs import analyse_ticket, sweep_unanalysed
 from app.modules.ai_triage.service import ModelCache
+from app.modules.insights.pipeline import run_insights
 from app.modules.knowledge.jobs import index_article, sweep_unindexed
 from app.modules.similarity.jobs import embed_ticket, sweep_unembedded
 from app.modules.similarity.service import EmbedderCache
@@ -80,6 +83,15 @@ class WorkerSettings:
         cron(sweep_unembedded, second=30, run_at_startup=False, unique=True, timeout=60),
         cron(sweep_unindexed, second=45, run_at_startup=False, unique=True, timeout=60),
         cron(sweep_sla, second=15, run_at_startup=False, unique=True, timeout=60),
+        cron(
+            run_insights,
+            hour=2,
+            minute=30,
+            second=0,
+            run_at_startup=False,
+            unique=True,
+            timeout=900,
+        ),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

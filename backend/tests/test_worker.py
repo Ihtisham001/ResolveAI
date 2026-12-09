@@ -28,6 +28,7 @@ def test_worker_registers_its_jobs_and_health_check() -> None:
         "cron:sweep_unembedded",
         "cron:sweep_unindexed",
         "cron:sweep_sla",
+        "cron:run_insights",
     ]
     assert worker_settings.WorkerSettings.health_check_interval > 0
 

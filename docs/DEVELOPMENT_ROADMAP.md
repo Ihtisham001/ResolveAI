@@ -110,9 +110,9 @@ DoD: **SQL metric tests against hand-computed fixtures** (exact expected values)
 DoD: time-frozen unit tests (`time-machine`) for SLA math, assignment fairness tests.
 
 ## Phase 10 — AI business intelligence
-- P10-T1 Daily aggregation job (idempotent).
-- P10-T2 Z-score/rolling and trend detectors + injected-anomaly evaluation.
-- P10-T3 Insight storage, template narratives, insights UI with evidence links.
+- ✅ P10-T1 Daily aggregation job (idempotent). Done 2026-12-10 (Phase 10 PR A): migration 0016 `daily_ticket_metrics` (per organisation, local day and scope: all or one category); nightly `run_insights` cron (02:30 UTC) rebuilds the recent window in one transaction per organisation, so re-runs are idempotent and late resolutions/sentiment are picked up.
+- ✅ P10-T2 Z-score/rolling and trend detectors + injected-anomaly evaluation. Done 2026-12-10 (Phase 10 PR A): volume spike (weekly z-score with Poisson noise floor and absolute/relative minimums), sentiment shift (two-proportion z-test, D-P10T2-2), resolution-time increase (one-sided Mann-Whitney U on daily medians); thresholds fixed before evaluation (D-P10T2-1); findings stored in `business_insights` with evidence, inbox filter link and template narrative, one per episode (D-P10T2-3). Seeded synthetic planted-anomaly evaluation in MODEL_EVALUATION.md.
+- P10-T3 Insight storage, template narratives, insights UI with evidence links. Storage and template narratives done in PR A; the API (list, detail, acknowledge/dismiss, rate-limited run) and the insights page are PR B.
 - P10-T4 🟣 Isolation Forest detector.
 - P10-T5 🟣 LLM narrative rephrase + number validator.
 DoD: detector precision/recall on injected anomalies; narrative-number validator tests.

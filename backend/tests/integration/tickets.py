@@ -38,6 +38,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
     attachment, event, feedback, notification = uuid7(), uuid7(), uuid7(), uuid7()
     analysis, link, article, chunk, suggestion = uuid7(), uuid7(), uuid7(), uuid7(), uuid7()
     sla_policy = uuid7()
+    insight = uuid7()
     # The tickets' own customer, so the organisation's fixture customer stays unreferenced
     # (deletable: the harness's DELETE positive control).
     customer = uuid7()
@@ -135,6 +136,21 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
             "INSERT INTO agent_skills (user_id, category_id, organization_id) VALUES (%s, %s, %s)",
             (org.customer_user_id, category, org.id),
         )
+        # P10: a day's metrics for the category (its scope key is unique to this organisation)
+        # and an insight.
+        conn.execute(
+            "INSERT INTO daily_ticket_metrics (organization_id, metric_date, scope_key, "
+            "category_id, tickets_created) VALUES (%s, '2026-12-01', %s, %s, 3)",
+            (org.id, str(category), category),
+        )
+        conn.execute(
+            "INSERT INTO business_insights (id, organization_id, insight_type, metric, scope_key, "
+            "current_start, current_end, baseline_start, baseline_end, current_value, "
+            "baseline_value, score, evidence, narrative, detector_version) VALUES (%s, %s, "
+            "'volume_spike', 'tickets_created', 'all', '2026-11-25', '2026-12-01', '2026-10-28', "
+            "'2026-11-24', 40, 10, 5, '{}'::jsonb, 'Tickets rose.', 'harness')",
+            (insight, org.id),
+        )
         # P9-T1: an inactive SLA policy (affects no ticket).
         conn.execute(
             "INSERT INTO sla_policies (id, organization_id, name, priority, "
@@ -163,6 +179,8 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
         "knowledge_chunks": chunk,
         "ai_response_suggestions": suggestion,
         "sla_policies": sla_policy,
+        "daily_ticket_metrics": category,  # keyed by its category (unique to this organisation)
+        "business_insights": insight,
         "agent_profiles": org.customer_user_id,  # keyed by its user
         "agent_skills": org.customer_user_id,  # one skill: keyed by its user
         SPARE_TICKET: spare,

@@ -10,6 +10,7 @@ from app.modules.assistant.models import ResponseSuggestion
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthSession, Invitation
 from app.modules.customers.models import Customer
+from app.modules.insights.models import BusinessInsight, DailyTicketMetric
 from app.modules.knowledge.models import KnowledgeArticle, KnowledgeChunk
 from app.modules.ml_models.models import MlModel
 from app.modules.notifications.models import Notification
@@ -34,8 +35,10 @@ __all__ = [
     "AuditLog",
     "AuthSession",
     "Base",
+    "BusinessInsight",
     "Customer",
     "CustomerFeedback",
+    "DailyTicketMetric",
     "Invitation",
     "KnowledgeArticle",
     "KnowledgeChunk",
