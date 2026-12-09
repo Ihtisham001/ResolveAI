@@ -27,6 +27,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import REGCONFIG
 
 from app.core.repository import TenantRepository
+from app.modules.sla.rules import AT_RISK_SHARE
 from app.modules.tickets.models import (
     SATISFIED_RATING,
     Attachment,
@@ -39,6 +40,7 @@ from app.modules.tickets.models import (
 )
 from app.modules.tickets.search import (
     MIN_FUZZY_CHARS,
+    NO_SLA_DUE,
     PRIORITY_RANK,
     DateRange,
     Keyset,
@@ -58,6 +60,10 @@ class TicketFilters:
     category_id: uuid.UUID | None = None
     assignee_id: uuid.UUID | None = None
     unassigned: bool = False
+    # P9-T2: "at_risk" (80 % of the next target's time used) or "breached" (next target overdue),
+    # as of ``now``.
+    sla: str | None = None
+    now: datetime | None = None
     customer_id: uuid.UUID | None = None
     reference: str | None = None
     q: str | None = None
@@ -76,7 +82,13 @@ def sort_value(ticket: Ticket, order: SortOrder) -> datetime | int | None:
         return ticket.updated_at
     if order.field == "priority":
         return PRIORITY_RANK[ticket.priority]
+    if order.field == "sla_due":
+        return ticket.sla_next_due_at or NO_SLA_DUE
     return None
+
+
+def sla_due_key() -> ColumnElement[datetime]:
+    return func.coalesce(Ticket.sla_next_due_at, literal(NO_SLA_DUE))
 
 
 def _search(q: str) -> ColumnElement[bool]:
@@ -172,6 +184,14 @@ class TicketRepository(TenantRepository[Ticket]):
             statement = statement.where(Ticket.reference == filters.reference)
         if filters.q is not None:
             statement = statement.where(_search(filters.q))
+        if filters.sla is not None and filters.now is not None:
+            due = Ticket.sla_next_due_at
+            if filters.sla == "breached":
+                statement = statement.where(due <= filters.now)
+            else:  # at_risk: same 80 % rule as app.modules.sla.rules
+                used = func.extract("epoch", literal(filters.now) - Ticket.created_at)
+                allowed = func.extract("epoch", due - Ticket.created_at)
+                statement = statement.where(due > filters.now, used >= allowed * AT_RISK_SHARE)
         statement = statement.where(
             *_in_range(Ticket.created_at, filters.created),
             *_in_range(Ticket.updated_at, filters.updated),
@@ -188,6 +208,8 @@ class TicketRepository(TenantRepository[Ticket]):
             key = Ticket.updated_at
         elif order.field == "priority":
             key = priority_rank()
+        elif order.field == "sla_due":
+            key = sla_due_key()
         else:  # created_at: the time-ordered UUIDv7 id
             key = None
         columns = [Ticket.id] if key is None else [key, Ticket.id]

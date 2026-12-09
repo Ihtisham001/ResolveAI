@@ -6,7 +6,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-NotificationType = Literal["ticket_assigned", "customer_replied", "ticket_escalated"]
+NotificationType = Literal[
+    "ticket_assigned", "customer_replied", "ticket_escalated", "sla_at_risk", "sla_breached"
+]
 MAX_READ_IDS = 100
 
 

@@ -59,6 +59,9 @@ async def test_seed_is_deterministic_marked_and_consistent(
     assert summaries[0] == summaries[1]
     assert summaries[0].total_tickets == TICKETS
     assert summaries[0].resolved_tickets > 0 and summaries[0].csat.responses > 0
+    # P9-T1: every ticket got due times from its priority's demo policy.
+    sla = summaries[0].sla
+    assert sla.available and sla.first_response and sla.first_response.denominator > 0
 
     org = world_a.org_id
     with as_app(urls, org) as conn:
@@ -77,6 +80,14 @@ async def test_seed_is_deterministic_marked_and_consistent(
             (period.start, period.end, period.end),
         ).fetchone()
         assert bad == (0,)
+        wrong_due = conn.execute(
+            "SELECT count(*) FROM tickets t JOIN sla_policies p ON p.id = t.sla_policy_id "
+            "WHERE t.priority <> p.priority OR t.first_response_due_at <> t.created_at "
+            "+ make_interval(mins => p.first_response_minutes) OR t.resolution_due_at <> "
+            "t.created_at + make_interval(mins => p.resolution_minutes)"
+        ).fetchone()
+        unmatched = conn.execute("SELECT count(*) FROM tickets WHERE sla_policy_id IS NULL")
+        assert wrong_due == (0,) and unmatched.fetchone() == (0,)
         out_of_order = conn.execute(
             "SELECT count(*) FROM ticket_events e JOIN tickets t ON t.id = e.ticket_id "
             "WHERE e.created_at < t.created_at OR e.created_at >= %s",

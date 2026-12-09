@@ -10,6 +10,8 @@ import type {
   AiSettingsUpdate,
   CategoryCreate,
   CategoryUpdate,
+  SlaPolicyCreate,
+  SlaPolicyUpdate,
   StaffRole,
   UserUpdate,
 } from "@/lib/api/types";
@@ -22,6 +24,7 @@ export const settingsKeys = {
   roles: () => [...inboxKeys.all, "roles"] as const,
   invitations: () => [...inboxKeys.all, "invitations"] as const,
   ai: () => [...inboxKeys.all, "ai-settings"] as const,
+  sla: () => [...inboxKeys.all, "sla-policies"] as const,
 };
 
 export function useStaff() {
@@ -115,5 +118,29 @@ export function useUpdateAiSettings() {
   return useMutation({
     mutationFn: (changes: AiSettingsUpdate) => settingsApi.updateAiSettings(api, changes),
     onSuccess: (saved) => queries.setQueryData(settingsKeys.ai(), saved),
+  });
+}
+
+export function useSlaPolicies() {
+  const api = useApi();
+  return useQuery({ queryKey: settingsKeys.sla(), queryFn: () => settingsApi.slaPolicies(api) });
+}
+
+export function useCreateSlaPolicy() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (policy: SlaPolicyCreate) => settingsApi.createSlaPolicy(api, policy),
+    onSuccess: () => queries.invalidateQueries({ queryKey: settingsKeys.sla() }),
+  });
+}
+
+export function useUpdateSlaPolicy() {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ policyId, changes }: { policyId: string; changes: SlaPolicyUpdate }) =>
+      settingsApi.updateSlaPolicy(api, policyId, changes),
+    onSettled: () => queries.invalidateQueries({ queryKey: settingsKeys.sla() }),
   });
 }

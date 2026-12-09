@@ -262,6 +262,13 @@ def insert_for(
                 "VALUES (%s, %s, %s, %s, 'Probe', 'llm_unavailable', 'none', 'reply-v1', 1)",
                 (new, org, rows["tickets"], admin),
             )
+        case "sla_policies":
+            return (
+                "INSERT INTO sla_policies (id, organization_id, name, priority, "
+                "first_response_minutes, resolution_minutes, is_active) "
+                "VALUES (%s, %s, 'Probe', 'low', 60, 480, false)",
+                (new, org),
+            )
     raise AssertionError(f"no INSERT probe for {table.name}: add one when declaring the table")
 
 

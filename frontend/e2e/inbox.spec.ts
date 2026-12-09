@@ -108,7 +108,8 @@ test("filters, search and sorting live in the URL", async ({ page, request }) =>
   await page.goto("/app/inbox?view=all");
   await expectExactly(page, [t.mine, t.mineClosed, t.unassigned, t.escalated, t.admins]);
 
-  // Highest priority first by default: the only critical ticket leads.
+  // Next SLA due time first by default (P9-T2). This tenant has no SLA policy, so no ticket has
+  // a due time and they come oldest first: the first one seeded leads.
   expect((await shownReferences(page))[0]).toBe(t.mine.reference);
 
   // A priority filter is part of the URL: it survives a reload and the back button undoes it.

@@ -56,6 +56,7 @@ function ticket(overrides: Partial<StaffTicket> = {}): StaffTicket {
     closed_at: null,
     next_statuses: ["in_progress"],
     can_escalate: true,
+    sla: null,
     ...overrides,
   };
 }

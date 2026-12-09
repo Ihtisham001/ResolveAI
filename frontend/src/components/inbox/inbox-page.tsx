@@ -42,7 +42,7 @@ import {
 import { formatDateTime } from "@/lib/portal/format";
 import { cn } from "@/lib/utils";
 
-import { PriorityBadge, TicketStatusBadge } from "./badges";
+import { PriorityBadge, SlaBadge, TicketStatusBadge } from "./badges";
 import { useActiveStaff, useInboxList, useStaffCategories } from "./hooks";
 
 /** `/app/inbox`: the organisation's tickets in built-in views with filters (P4-T1, US-A1). */
@@ -143,6 +143,8 @@ function viewState(view: InboxView): InboxState {
 const EMPTY_TITLES: Record<InboxView, string> = {
   mine: "Nothing assigned to you",
   unassigned: "No unassigned tickets",
+  at_risk: "No tickets at risk",
+  breaching: "No tickets breaching their SLA",
   escalated: "No escalated tickets",
   all: "No tickets yet",
 };
@@ -150,6 +152,8 @@ const EMPTY_TITLES: Record<InboxView, string> = {
 const EMPTY_HINTS: Record<InboxView, ReactNode> = {
   mine: "Tickets assigned to you that are not closed appear here.",
   unassigned: "New tickets without an assignee appear here.",
+  at_risk: "Open tickets that have used 80% of the time for their next SLA target appear here.",
+  breaching: "Open tickets past the due time of their next SLA target appear here.",
   escalated: "Tickets escalated for attention appear here.",
   all: "Tickets your customers create appear here.",
 };
@@ -427,6 +431,7 @@ function TicketTable({ tickets, busy }: { tickets: StaffTicketSummary[]; busy: b
             <TableHead className="hidden sm:table-cell">Customer</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Priority</TableHead>
+            <TableHead>SLA</TableHead>
             <TableHead className="hidden lg:table-cell">Category</TableHead>
             <TableHead className="hidden md:table-cell">Assignee</TableHead>
             <TableHead className="hidden md:table-cell">Updated</TableHead>
@@ -457,6 +462,9 @@ function TicketTable({ tickets, busy }: { tickets: StaffTicketSummary[]; busy: b
               </TableCell>
               <TableCell>
                 <PriorityBadge priority={ticket.priority} />
+              </TableCell>
+              <TableCell className="whitespace-nowrap">
+                <SlaBadge sla={ticket.sla} />
               </TableCell>
               <TableCell className="hidden lg:table-cell">
                 {ticket.category?.name ?? <span className="text-muted-foreground">None</span>}

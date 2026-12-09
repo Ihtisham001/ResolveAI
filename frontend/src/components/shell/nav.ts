@@ -26,6 +26,7 @@ export const SETTINGS_PAGES: readonly {
 }[] = [
   { href: "/app/settings/team", label: "Team & invitations", permissions: ["users.manage"] },
   { href: "/app/settings/categories", label: "Categories", permissions: ["settings.manage"] },
+  { href: "/app/settings/sla", label: "SLA policies", permissions: ["settings.manage"] },
   { href: "/app/settings/ai", label: "AI triage", permissions: ["settings.manage"] },
 ];
 

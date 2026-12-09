@@ -37,6 +37,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
     category, ticket, spare, message = uuid7(), uuid7(), uuid7(), uuid7()
     attachment, event, feedback, notification = uuid7(), uuid7(), uuid7(), uuid7()
     analysis, link, article, chunk, suggestion = uuid7(), uuid7(), uuid7(), uuid7(), uuid7()
+    sla_policy = uuid7()
     # The tickets' own customer, so the organisation's fixture customer stays unreferenced
     # (deletable: the harness's DELETE positive control).
     customer = uuid7()
@@ -124,6 +125,13 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
             "VALUES (%s, %s, %s, %s, 'Export?', 'llm_unavailable', 'none', 'reply-v1', 1)",
             (suggestion, org.id, ticket, org.admin_id),
         )
+        # P9-T1: an inactive SLA policy (affects no ticket).
+        conn.execute(
+            "INSERT INTO sla_policies (id, organization_id, name, priority, "
+            "first_response_minutes, resolution_minutes, is_active) "
+            "VALUES (%s, %s, 'Standard', 'medium', 60, 480, false)",
+            (sla_policy, org.id),
+        )
         conn.execute(
             "INSERT INTO notifications (id, organization_id, user_id, type, payload) "
             "VALUES (%s, %s, %s, 'ticket_assigned', '{}')",
@@ -144,6 +152,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
         "knowledge_articles": article,
         "knowledge_chunks": chunk,
         "ai_response_suggestions": suggestion,
+        "sla_policies": sla_policy,
         SPARE_TICKET: spare,
         TICKET_CUSTOMER: customer,
     }

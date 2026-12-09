@@ -34,6 +34,11 @@ export type CustomerSort = NonNullable<
 
 // Staff app (P4-T1 agent inbox).
 export type StaffTicketSummary = Schemas["StaffTicketSummary"];
+export type TicketSla = Schemas["TicketSlaOut"];
+export type SlaTarget = Schemas["SlaTargetOut"];
+export type SlaPolicy = Schemas["SlaPolicyOut"];
+export type SlaPolicyCreate = Schemas["SlaPolicyCreate"];
+export type SlaPolicyUpdate = Schemas["SlaPolicyUpdate"];
 export type StaffTicketPage = Schemas["Page_StaffTicketSummary_"];
 export type TicketStatus = StaffTicketSummary["status"];
 export type TicketPriority = StaffTicketSummary["priority"];

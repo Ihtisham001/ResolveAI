@@ -92,6 +92,8 @@ def test_every_ticket_table_has_exactly_the_tenant_isolation_policy(
     assert sorted(rows) == sorted(
         [(table, "tenant_isolation", "ALL", ["public"], True, True) for table in TICKET_TABLES]
         + [("tickets", "owner_sweeper_lookup", "SELECT", ["resolveai_owner"], None, False)]
+        # The SLA sweep's lookup reads ticket events (migration 0014).
+        + [("ticket_events", "owner_sweeper_lookup", "SELECT", ["resolveai_owner"], None, False)]
         + [
             (
                 "ticket_embeddings",

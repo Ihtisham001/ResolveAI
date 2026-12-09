@@ -11,6 +11,9 @@ import type {
   CategoryCreate,
   CategoryOut,
   CategoryUpdate,
+  SlaPolicy,
+  SlaPolicyCreate,
+  SlaPolicyUpdate,
   InvitationCreated,
   InvitationOut,
   RoleOut,
@@ -74,6 +77,15 @@ export const settingsApi = {
 
   updateCategory: (api: ApiFetch, categoryId: string, changes: CategoryUpdate) =>
     api<CategoryOut>(idPath("/ticket-categories", categoryId), { method: "PATCH", body: changes }),
+
+  /** SLA policies (P9-T1), active first. */
+  slaPolicies: (api: ApiFetch) => api<SlaPolicy[]>("/sla-policies"),
+
+  createSlaPolicy: (api: ApiFetch, policy: SlaPolicyCreate) =>
+    api<SlaPolicy>("/sla-policies", { method: "POST", body: policy }),
+
+  updateSlaPolicy: (api: ApiFetch, policyId: string, changes: SlaPolicyUpdate) =>
+    api<SlaPolicy>(idPath("/sla-policies", policyId), { method: "PATCH", body: changes }),
 
   /** P5-T8: auto-apply and the confidence threshold of the AI triage. */
   aiSettings: (api: ApiFetch) => api<AiSettings>("/ai-settings"),

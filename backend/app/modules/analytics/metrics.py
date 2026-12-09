@@ -13,8 +13,13 @@ under PRODUCT_REQUIREMENTS.md §6):
   closed, before ``end``.
 * D-P8T1-4 **Reopen rate**: tickets resolved (first time) in the period that have been reopened
   since (``reopen_count > 0``).
-* D-P8T1-5 **SLA compliance is unavailable** until Phase 9 adds SLA policies and due times; the
+* D-P8T1-5 **SLA compliance is unavailable** while the organisation has no SLA policy; the
   layer says so explicitly (``SLA_NOT_CONFIGURED``) instead of reporting 0 % or 100 %.
+* D-P9T2-2 **SLA compliance** (Phase 9), first response and resolution separately: of the
+  tickets whose due time falls in the period and whose outcome is known by now (met, or due time
+  passed), the share met on time. Targets still running are left out, and so is a first
+  response that stopped applying because the ticket was closed before it was due
+  (app/modules/sla/rules.py). Resolution is met by the first resolution or by closing.
 * D-P8T1-6 **Agent table**: staff are the users whose role reads every ticket
   (``tickets.read.all``); a ticket counts for its current assignee.
 
@@ -122,10 +127,12 @@ class Csat:
 class SlaStatus:
     available: bool
     reason: str | None = None
+    first_response: Rate | None = None  # D-P9T2-2; None when unavailable
+    resolution: Rate | None = None
 
 
 SLA_NOT_CONFIGURED: Final = SlaStatus(
-    available=False, reason="SLA policies and due times are not configured yet (Phase 9)."
+    available=False, reason="No SLA policy has been set up for this organisation."
 )
 
 
@@ -178,6 +185,25 @@ _RESOLVED = "t.first_resolved_at >= :start AND t.first_resolved_at < :end"
 _RES_SECONDS = "extract(epoch FROM t.first_resolved_at - t.created_at)"
 _FRT_SECONDS = "extract(epoch FROM t.first_response_at - t.created_at)"
 _ANSWERED = f"{_CREATED} AND t.first_response_at IS NOT NULL"
+# D-P9T2-2: SLA targets due in the period whose outcome is known by :now, and those met.
+_FR_DUE = (
+    "t.first_response_due_at >= :start AND t.first_response_due_at < :end "
+    "AND (t.first_response_at IS NOT NULL OR (t.first_response_due_at <= :now "
+    "AND NOT (t.status = 'closed' AND t.closed_at < t.first_response_due_at)))"
+)
+_FR_MET = f"{_FR_DUE} AND t.first_response_at <= t.first_response_due_at"
+_RES_DONE = "COALESCE(t.first_resolved_at, CASE WHEN t.status = 'closed' THEN t.closed_at END)"
+_RES_DUE = (
+    "t.resolution_due_at >= :start AND t.resolution_due_at < :end "
+    f"AND ({_RES_DONE} IS NOT NULL OR t.resolution_due_at <= :now)"
+)
+_RES_MET = f"{_RES_DUE} AND {_RES_DONE} <= t.resolution_due_at"
+_SLA_COUNTS = (
+    f"count(t.id) FILTER (WHERE {_FR_DUE}) AS fr_due, "
+    f"count(t.id) FILTER (WHERE {_FR_MET}) AS fr_met, "
+    f"count(t.id) FILTER (WHERE {_RES_DUE}) AS res_due, "
+    f"count(t.id) FILTER (WHERE {_RES_MET}) AS res_met"
+)
 _OPEN = "t.status IN ('open', 'in_progress', 'pending', 'escalated')"
 
 
@@ -206,7 +232,9 @@ def _csat(responses: int, satisfied: int, mean: Any) -> Csat:
 class AnalyticsQueries:
     """Metric queries for one organisation (the caller's)."""
 
-    def __init__(self, session: AsyncSession, context: TenantContext) -> None:
+    def __init__(
+        self, session: AsyncSession, context: TenantContext, *, now: datetime | None = None
+    ) -> None:
         bound = bound_tenant(session)
         if bound is None:
             bind_tenant(session, context.organization_id)
@@ -214,6 +242,8 @@ class AnalyticsQueries:
             raise RuntimeError("the session is bound to a different organisation")
         self._session = session
         self._org = context.organization_id
+        self._now = now or datetime.now(UTC)  # when "due time passed" is judged (D-P9T2-2)
+        self._configured: bool | None = None
 
     def _filters(self, filters: Filters, params: dict[str, Any], *, assignee: bool = True) -> str:
         """Fixed SQL fragments for the filters that are set; the values are bound."""
@@ -230,7 +260,32 @@ class AnalyticsQueries:
         return sql
 
     def _params(self, period: Period) -> dict[str, Any]:
-        return {"org": self._org, "start": period.start, "end": period.end}
+        return {"org": self._org, "start": period.start, "end": period.end, "now": self._now}
+
+    async def _sla_status(self, row: RowMapping) -> SlaStatus:
+        """Compliance from a row with ``_SLA_COUNTS``; unavailable without any policy."""
+        if self._configured is None:
+            self._configured = bool(
+                await self._session.scalar(
+                    text("SELECT EXISTS (SELECT 1 FROM sla_policies WHERE organization_id = :org)"),
+                    {"org": self._org},
+                )
+            )
+        if not self._configured:
+            return SLA_NOT_CONFIGURED
+        return SlaStatus(
+            available=True,
+            first_response=Rate(int(row["fr_met"]), int(row["fr_due"])),
+            resolution=Rate(int(row["res_met"]), int(row["res_due"])),
+        )
+
+    async def sla(self, period: Period, filters: Filters = Filters()) -> SlaStatus:
+        params = self._params(period)
+        where = self._filters(filters, params)
+        (row,) = await self._rows(
+            f"SELECT {_SLA_COUNTS} FROM tickets t WHERE t.organization_id = :org{where}", params
+        )
+        return await self._sla_status(row)
 
     async def _rows(self, sql: str, params: dict[str, Any]) -> Sequence[RowMapping]:
         return (await self._session.execute(text(sql), params)).mappings().all()
@@ -254,7 +309,8 @@ class AnalyticsQueries:
               count(*) FILTER (WHERE {_CREATED} AND t.first_response_at IS NULL) AS unanswered,
               count(*) FILTER (WHERE {_CREATED} AND {escalated}) AS escalated,
               {_durations("res", _RES_SECONDS, _RESOLVED)},
-              {_durations("frt", _FRT_SECONDS, _ANSWERED)}
+              {_durations("frt", _FRT_SECONDS, _ANSWERED)},
+              {_SLA_COUNTS}
             FROM tickets t
             WHERE t.organization_id = :org{where}
             """,
@@ -284,6 +340,7 @@ class AnalyticsQueries:
             escalation_rate=Rate(int(row["escalated"]), total),
             reopen_rate=Rate(int(row["reopened"]), resolved),
             csat=_csat(int(feedback["n"]), int(feedback["satisfied"]), feedback["mean"]),
+            sla=await self._sla_status(row),
         )
 
     async def trend(
@@ -362,7 +419,8 @@ class AnalyticsQueries:
                    count(t.id) FILTER (WHERE {_CREATED}) AS assigned,
                    count(t.id) FILTER (WHERE {_RESOLVED}) AS resolved,
                    {_durations("res", _RES_SECONDS, _RESOLVED)},
-                   {_durations("frt", _FRT_SECONDS, _ANSWERED)}
+                   {_durations("frt", _FRT_SECONDS, _ANSWERED)},
+                   {_SLA_COUNTS}
             FROM users u
             LEFT JOIN tickets t
               ON t.organization_id = :org AND t.assignee_id = u.id{ticket_where}
@@ -408,6 +466,7 @@ class AnalyticsQueries:
                     first_response_time=_duration(row, "frt"),
                     resolution_time=_duration(row, "res"),
                     csat=csat,
+                    sla=await self._sla_status(row),
                 )
             )
         return result

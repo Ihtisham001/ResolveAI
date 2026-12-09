@@ -135,10 +135,11 @@ transaction. This is gap-free enough and race-safe because of row locking. *Alte
 | `priority_source` | `default` / `ai` / `agent` / `rule` |
 | `category_id` | nullable FK; `category_source` (`ai`/`agent`/`import`/`customer`; `customer` added in P3-T3, migration 0004) |
 | `assignee_id` | nullable composite FK → users |
-| `sla_policy_id` | nullable FK |
-| `first_response_due_at`, `resolution_due_at` | computed from SLA |
+| `sla_policy_id` | nullable composite FK → sla_policies (migration 0014) |
+| `first_response_due_at`, `resolution_due_at` | computed from SLA by the ticket service on creation and on priority/category changes, counted from `created_at` (migration 0014) |
+| `sla_next_due_at` | stored generated column: the earliest target not met yet (NULL when none or closed); index `(organization_id, sla_next_due_at, id)` for the SLA-due sort and the At risk / Breaching views (migration 0014) |
 | `first_response_at`, `first_resolved_at`, `resolved_at`, `closed_at` | denormalised for fast analytics; maintained by the service layer, verifiable from events |
-| `sla_first_response_breached`, `sla_resolution_breached` | bool |
+| ~~`sla_first_response_breached`, `sla_resolution_breached`~~ | Not built (D-P9T1-1, migration 0014): a sweep writing flags would bump `version`/`updated_at` (false `409`s, reordered lists). The state is computed from the due times and milestones; the sweep records `sla_at_risk` / `sla_breached` ticket events and notifications, once per target and due time. |
 | ~~`ai_status`~~ | Not built (D-P5T8-1, migration 0008): a ticket with no `ticket_ai_analyses` row is waiting for analysis, and its latest row gives the outcome. A status column would bump `version`/`updated_at` on every analysis (false `409`s for agents, reordered lists). |
 | `reopen_count`, `escalated` (bool ever-escalated) | |
 | `source` | portal / import / api |
@@ -327,6 +328,7 @@ this size.
 **sla_policies**
 - `id` PK · `organization_id` · `name` · `priority` · `category_id` nullable · `first_response_minutes` CK > 0 · `resolution_minutes` CK > first_response · `is_active`
 - Partial **UQ** `(organization_id, priority, COALESCE(category_id, '00000000-…'))` among active policies. Matching: category-specific policy first, then the priority-only policy.
+- Built in migration 0014 (P9-T1): forced RLS, no DELETE for the app role (deactivate instead), changes audit-logged as `sla_policy_updated`. `sla_attention_tickets(now, limit)` is the SLA sweep's SECURITY DEFINER lookup (identifiers only); the owner has a SELECT-only lookup policy on `ticket_events` for it. Notification types gain `sla_at_risk` and `sla_breached`.
 
 **priority_rules** (ENH, but the table is created with M4)
 - `id` PK · `organization_id` · `rule_type` (category_base, keyword, threshold) · `config jsonb` · `weight` · `is_active` · `version`

@@ -59,7 +59,13 @@ const SUMMARY: AnalyticsSummary = {
   previous_period: period,
   current: metrics(),
   previous: metrics({ total_tickets: 100, first_response_time: duration(18_000) }),
-  sla: { available: false, reason: "SLA policies and due times are not configured yet (Phase 9)." },
+  sla: {
+    available: true,
+    reason: null,
+    first_response: { numerator: 3, denominator: 4, value: 0.75 },
+    resolution: { numerator: 1, denominator: 2, value: 0.5 },
+  },
+  previous_sla: { available: true, reason: null, first_response: null, resolution: null },
 };
 
 function fakeApi() {
@@ -104,7 +110,7 @@ function fakeApi() {
             first_response_time: duration(11_520),
             resolution_time: duration(80_000),
             csat: { responses: 19, satisfied: 16, satisfied_rate: 16 / 19, mean_rating: 4.4 },
-            sla: { available: false, reason: "x" },
+            sla: { available: false, reason: "x", first_response: null, resolution: null },
           },
         ],
       };
@@ -163,9 +169,10 @@ describe("AnalyticsDashboard", () => {
     const frt = within(figures).getByText("First response (median)").parentElement!;
     expect(frt?.textContent).toContain("4.2 h");
     expect(frt?.textContent).toContain("(better)");
-    expect(within(figures).getByText("SLA compliance").parentElement?.textContent).toContain(
-      "Not configured",
-    );
+    const sla = within(figures).getByText("SLA compliance").parentElement?.textContent;
+    expect(sla).toContain("First response75%");
+    expect(sla).toContain("Resolution50%");
+    expect(sla).toContain("met of 4 / 2 due");
     expect(await screen.findAllByTestId("column")).toHaveLength(2);
     expect(await screen.findByText("Delivery Issues")).toBeTruthy();
     expect(await screen.findByRole("cell", { name: "Priya Nair" })).toBeTruthy();

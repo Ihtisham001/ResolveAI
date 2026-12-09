@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
-import type { TicketPriority, TicketStatus } from "@/lib/api/types";
+import type { TicketPriority, TicketSla, TicketStatus } from "@/lib/api/types";
+import { slaHeadline } from "@/lib/inbox/sla";
 import { PRIORITY_LABELS, STATUS_LABELS } from "@/lib/inbox/query";
 
 const URGENT =
@@ -41,6 +42,28 @@ export function PriorityBadge({ priority }: { priority: TicketPriority }) {
       data-priority={priority}
     >
       {PRIORITY_LABELS[priority]}
+    </Badge>
+  );
+}
+
+/** The ticket's most urgent SLA target (P9-T2): nothing when no policy applies or all are met. */
+export function SlaBadge({ sla, now }: { sla: TicketSla | null | undefined; now?: number }) {
+  const headline = slaHeadline(sla, now);
+  if (!headline) return null;
+  const className =
+    headline.state === "breached"
+      ? URGENT
+      : headline.state === "at_risk"
+        ? undefined
+        : "text-muted-foreground";
+  return (
+    <Badge
+      variant={headline.state === "at_risk" ? "attention" : "outline"}
+      className={className}
+      data-sla={headline.state}
+      title={headline.title}
+    >
+      {headline.label}
     </Badge>
   );
 }

@@ -2171,7 +2171,9 @@
             "enum": [
               "ticket_assigned",
               "customer_replied",
-              "ticket_escalated"
+              "ticket_escalated",
+              "sla_at_risk",
+              "sla_breached"
             ],
             "title": "Type",
             "type": "string"
@@ -3186,10 +3188,21 @@
         "type": "object"
       },
       "SlaOut": {
+        "description": "D-P9T2-2: share of the targets due in the period that were met; null when unavailable.",
         "properties": {
           "available": {
             "title": "Available",
             "type": "boolean"
+          },
+          "first_response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reason": {
             "anyOf": [
@@ -3201,13 +3214,206 @@
               }
             ],
             "title": "Reason"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "available",
-          "reason"
+          "reason",
+          "first_response",
+          "resolution"
         ],
         "title": "SlaOut",
+        "type": "object"
+      },
+      "SlaPolicyCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "first_response_minutes": {
+            "maximum": 525600.0,
+            "minimum": 1.0,
+            "title": "First Response Minutes",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "resolution_minutes": {
+            "maximum": 525600.0,
+            "minimum": 1.0,
+            "title": "Resolution Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "priority",
+          "first_response_minutes",
+          "resolution_minutes"
+        ],
+        "title": "SlaPolicyCreate",
+        "type": "object"
+      },
+      "SlaPolicyOut": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "first_response_minutes": {
+            "title": "First Response Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "resolution_minutes": {
+            "title": "Resolution Minutes",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "priority",
+          "category_id",
+          "first_response_minutes",
+          "resolution_minutes",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SlaPolicyOut",
+        "type": "object"
+      },
+      "SlaPolicyUpdate": {
+        "additionalProperties": false,
+        "description": "Changes apply to tickets created or re-prioritised afterwards, not to existing due times.",
+        "properties": {
+          "first_response_minutes": {
+            "anyOf": [
+              {
+                "maximum": 525600.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Response Minutes"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "resolution_minutes": {
+            "anyOf": [
+              {
+                "maximum": 525600.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Minutes"
+          }
+        },
+        "title": "SlaPolicyUpdate",
         "type": "object"
       },
       "SlaReportOut": {
@@ -3229,6 +3435,39 @@
           "sla"
         ],
         "title": "SlaReportOut",
+        "type": "object"
+      },
+      "SlaTargetOut": {
+        "properties": {
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "on_track",
+                  "at_risk",
+                  "breached",
+                  "met"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the ticket was closed before this target was due, without meeting it",
+            "title": "State"
+          }
+        },
+        "required": [
+          "due_at",
+          "state"
+        ],
+        "title": "SlaTargetOut",
         "type": "object"
       },
       "StaffMessage": {
@@ -3443,6 +3682,17 @@
             ],
             "title": "Resolved At"
           },
+          "sla": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketSlaOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: no SLA policy applies"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -3486,6 +3736,7 @@
           "version",
           "created_at",
           "updated_at",
+          "sla",
           "description",
           "priority_source",
           "category_source",
@@ -3554,6 +3805,17 @@
             "title": "Reference",
             "type": "string"
           },
+          "sla": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketSlaOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: no SLA policy applies"
+          },
           "status": {
             "enum": [
               "open",
@@ -3592,7 +3854,8 @@
           "escalated",
           "version",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "sla"
         ],
         "title": "StaffTicketSummary",
         "type": "object"
@@ -3814,6 +4077,9 @@
           "previous_period": {
             "$ref": "#/components/schemas/PeriodOut"
           },
+          "previous_sla": {
+            "$ref": "#/components/schemas/SlaOut"
+          },
           "sla": {
             "$ref": "#/components/schemas/SlaOut"
           },
@@ -3828,7 +4094,8 @@
           "previous_period",
           "current",
           "previous",
-          "sla"
+          "sla",
+          "previous_sla"
         ],
         "title": "SummaryOut",
         "type": "object"
@@ -4088,6 +4355,23 @@
           "items"
         ],
         "title": "TicketLinks",
+        "type": "object"
+      },
+      "TicketSlaOut": {
+        "description": "P9-T2: the ticket's SLA targets as of the response (FR-8.2, FR-8.3).",
+        "properties": {
+          "first_response": {
+            "$ref": "#/components/schemas/SlaTargetOut"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/SlaTargetOut"
+          }
+        },
+        "required": [
+          "first_response",
+          "resolution"
+        ],
+        "title": "TicketSlaOut",
         "type": "object"
       },
       "TicketUpdate": {
@@ -5191,7 +5475,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "SLA compliance (Phase 9; unavailable)",
+        "summary": "SLA compliance: first response and resolution (D-P9T2-2)",
         "tags": [
           "analytics"
         ]
@@ -8056,6 +8340,185 @@
         ]
       }
     },
+    "/api/v1/sla-policies": {
+      "get": {
+        "operationId": "list_policies_api_v1_sla_policies_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SlaPolicyOut"
+                  },
+                  "title": "Response List Policies Api V1 Sla Policies Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "All SLA policies, active first",
+        "tags": [
+          "sla"
+        ]
+      },
+      "post": {
+        "operationId": "create_policy_api_v1_sla_policies_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlaPolicyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaPolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create an SLA policy (409 if an active one covers the same priority and category)",
+        "tags": [
+          "sla"
+        ]
+      }
+    },
+    "/api/v1/sla-policies/{policy_id}": {
+      "patch": {
+        "operationId": "update_policy_api_v1_sla_policies__policy_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlaPolicyUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaPolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename, retime, deactivate or reactivate a policy; existing due times keep",
+        "tags": [
+          "sla"
+        ]
+      }
+    },
     "/api/v1/ticket-categories": {
       "get": {
         "operationId": "list_categories_api_v1_ticket_categories_get",
@@ -8369,6 +8832,28 @@
             }
           },
           {
+            "description": "Tickets whose next SLA target is at risk (80 % of its time used) or overdue (P9-T2)",
+            "in": "query",
+            "name": "sla",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "at_risk",
+                    "breached"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tickets whose next SLA target is at risk (80 % of its time used) or overdue (P9-T2)",
+              "title": "Sla"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -8505,7 +8990,9 @@
                 "-updated_at",
                 "updated_at",
                 "-priority",
-                "priority"
+                "priority",
+                "sla_due",
+                "-sla_due"
               ],
               "title": "Sort",
               "type": "string"

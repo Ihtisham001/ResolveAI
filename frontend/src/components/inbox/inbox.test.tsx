@@ -47,6 +47,7 @@ function ticket(overrides: Partial<StaffTicketSummary> = {}): StaffTicketSummary
     version: 1,
     created_at: NOW,
     updated_at: NOW,
+    sla: null,
     ...overrides,
   };
 }
@@ -111,7 +112,7 @@ afterEach(() => {
 });
 
 describe("InboxPage", () => {
-  it("opens on Mine: my tickets that are not closed, highest priority first", async () => {
+  it("opens on Mine: my tickets that are not closed, next SLA due first", async () => {
     const { api, paths } = fakeApi();
     renderInbox(api);
     const row = await screen.findByTestId("inbox-row");
@@ -125,7 +126,7 @@ describe("InboxPage", () => {
     const [request] = ticketRequests(paths);
     expect(request.get("assignee_id")).toBe("me");
     expect(request.getAll("status")).toEqual(STATUSES.filter((status) => status !== "closed"));
-    expect(request.get("sort")).toBe("-priority");
+    expect(request.get("sort")).toBe("sla_due");
     // Mine fixes the assignee, so no assignee filter is offered.
     expect(screen.queryByLabelText("Assignee")).toBeNull();
   });

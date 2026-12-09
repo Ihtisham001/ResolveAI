@@ -18,6 +18,10 @@ Deterministic (D-P8T0-2): the same ``--seed``, ``--tickets``, ``--days`` and ``-
 tickets, texts, times, statuses and ratings (ids are random UUIDv7s; references are sequential).
 Staff passwords: ``RESOLVEAI_DEMO_PASSWORD``, or a random one printed once. Customers get the same
 password hash. The worker's sweepers classify and embed the tickets afterwards when it runs.
+
+SLA (P9-T1): the organisation gets ``DEMO_SLA_POLICIES`` (one per priority) before the replay, so
+every ticket has due times and the dashboard shows compliance. When the worker runs, its SLA sweep
+then alerts on the demo tickets still open past their due times, as it would for real ones.
 """
 
 import argparse
@@ -44,6 +48,7 @@ from app.modules.auth.passwords import PasswordHasher
 from app.modules.customers.models import Customer
 from app.modules.notifications.repository import NotificationRepository
 from app.modules.organizations.models import Organization
+from app.modules.sla.models import SlaPolicy
 from app.modules.tickets import state_machine as sm
 from app.modules.tickets.defaults import seed_ticket_defaults
 from app.modules.tickets.models import Ticket, TicketCategory
@@ -248,6 +253,15 @@ class World:
     counts: dict[str, int] = field(default_factory=dict)
 
 
+# priority -> (first response, resolution) in minutes.
+DEMO_SLA_POLICIES: dict[str, tuple[int, int]] = {
+    "critical": (30, 8 * 60),
+    "high": (60, 24 * 60),
+    "medium": (4 * 60, 48 * 60),
+    "low": (8 * 60, 96 * 60),
+}
+
+
 def _lognormal(rng: random.Random, mean_hours: float, sigma: float = 0.8) -> timedelta:
     """A skewed duration whose mean is about ``mean_hours`` (support times are skewed)."""
     hours = rng.lognormvariate(0, sigma) * mean_hours / (2.718281828 ** (sigma * sigma / 2))
@@ -363,6 +377,17 @@ async def create_world(
         categories = {
             row.key: row.id for row in (await session.scalars(select(TicketCategory))).all()
         }
+        for priority, (first_response, resolution) in DEMO_SLA_POLICIES.items():
+            session.add(
+                SlaPolicy(
+                    id=uuid7(),
+                    organization_id=org_id,
+                    name=f"{priority.title()} priority",
+                    priority=priority,
+                    first_response_minutes=first_response,
+                    resolution_minutes=resolution,
+                )
+            )
         await session.commit()
     return World(org_id, categories, staff, people)
 

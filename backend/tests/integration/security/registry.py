@@ -459,6 +459,59 @@ def category_snapshot(ctx: Ctx, category_id: uuid.UUID) -> dict[str, Any] | None
     return next((dict(c) for c in response.json() if c["id"] == str(category_id)), None)
 
 
+# P9-T1: SLA policies the harness made, per organisation (the list's positive control).
+_SLA_POLICIES: dict[uuid.UUID, set[uuid.UUID]] = {}
+
+
+def new_sla_policy(ctx: Ctx) -> uuid.UUID:
+    """A policy for a fresh category, so it never collides with another active one."""
+    response = ctx.client.post(
+        f"{API}/sla-policies",
+        json={
+            "name": "Harness SLA",
+            "priority": "low",
+            "category_id": str(new_category(ctx)),
+            "first_response_minutes": 60,
+            "resolution_minutes": 480,
+        },
+        headers=ctx.org.admin.headers,
+    )
+    assert response.status_code == 201, response.text
+    policy_id = uuid.UUID(response.json()["id"])
+    ctx.org.known_ids.add(policy_id)
+    _SLA_POLICIES.setdefault(ctx.org.id, set()).add(policy_id)
+    return policy_id
+
+
+def sla_policy_snapshot(ctx: Ctx, policy_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(f"{API}/sla-policies", headers=ctx.org.admin.headers)
+    assert response.status_code == 200, response.text
+    return next((dict(p) for p in response.json() if p["id"] == str(policy_id)), None)
+
+
+def _list_sla_policies(ctx: Ctx) -> "Call":
+    new_sla_policy(ctx)
+    return Call("GET", f"{API}/sla-policies")
+
+
+def _sla_policy_ids(org: Org, role: str) -> set[uuid.UUID]:
+    return set(_SLA_POLICIES.get(org.id, set()))
+
+
+def _create_sla_policy(ctx: Ctx) -> "Call":
+    return Call(
+        "POST",
+        f"{API}/sla-policies",
+        {
+            "name": "Harness SLA",
+            "priority": "high",
+            "category_id": str(new_category(ctx)),
+            "first_response_minutes": 30,
+            "resolution_minutes": 240,
+        },
+    )
+
+
 def fresh_category_key() -> str:
     return f"harness_{uuid.uuid4().hex[:12]}"
 
@@ -1244,6 +1297,34 @@ ROUTES: tuple[Route, ...] = (
             snapshot=category_snapshot,
         ),
     ),
+    # P9-T1: SLA policies; staff read them, admins manage them.
+    Route(
+        "GET",
+        f"{API}/sla-policies",
+        Access.PROTECTED,
+        READ_ALL,
+        prepare=_list_sla_policies,
+        own_ids=_sla_policy_ids,
+    ),
+    Route(
+        "POST",
+        f"{API}/sla-policies",
+        Access.PROTECTED,
+        SETTINGS,
+        success=201,
+        prepare=_create_sla_policy,
+    ),
+    Route(
+        "PATCH",
+        f"{API}/sla-policies/{{policy_id}}",
+        Access.PROTECTED,
+        SETTINGS,
+        resource=Resource(
+            create=new_sla_policy,
+            call=lambda pid: Call("PATCH", f"{API}/sla-policies/{pid}", {"name": "Renamed"}),
+            snapshot=sla_policy_snapshot,
+        ),
+    ),
 )
 
 # Non-API routes FastAPI adds itself (interactive docs; disabled in production).
@@ -1392,6 +1473,8 @@ TABLES: tuple[Table, ...] = (
     # P7-T5 (migration 0013): the audit of reply drafts; the decision changes, never deleted.
     Table("ai_response_suggestions", TableKind.TENANT, update_set="status = 'discarded'",
           app_may_delete=False),
+    # P9-T1 (migration 0014): SLA policies; deactivated, never deleted.
+    Table("sla_policies", TableKind.TENANT, update_set="name = 'Hacked'", app_may_delete=False),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}

@@ -17,6 +17,8 @@ Jobs:
 * ``index_article`` (P7-T2): chunk, embed and store a published article for search, or remove the
   chunks of an unpublished one (app/modules/knowledge).
 * ``sweep_unindexed`` (cron, every minute at :45): queue articles whose index is out of date.
+* ``sweep_sla`` (cron, every minute at :15): record SLA at-risk and breach alerts (events and
+  notifications) that are due (app/modules/sla, P9-T2).
 
 The worker connects as the app role (RLS applies), like the API.
 """
@@ -34,6 +36,7 @@ from app.modules.ai_triage.service import ModelCache
 from app.modules.knowledge.jobs import index_article, sweep_unindexed
 from app.modules.similarity.jobs import embed_ticket, sweep_unembedded
 from app.modules.similarity.service import EmbedderCache
+from app.modules.sla.jobs import sweep_sla
 
 logger = get_logger("app.worker")
 
@@ -76,6 +79,7 @@ class WorkerSettings:
         cron(sweep_unanalysed, second=0, run_at_startup=False, unique=True, timeout=60),
         cron(sweep_unembedded, second=30, run_at_startup=False, unique=True, timeout=60),
         cron(sweep_unindexed, second=45, run_at_startup=False, unique=True, timeout=60),
+        cron(sweep_sla, second=15, run_at_startup=False, unique=True, timeout=60),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

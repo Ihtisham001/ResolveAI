@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
+from app.modules.sla.rules import ticket_sla
 from app.modules.tickets import state_machine as sm
 from app.modules.tickets.models import (
     Attachment,
@@ -23,10 +24,12 @@ from app.modules.tickets.schemas import (
     CustomerTicket,
     CustomerTicketSummary,
     FeedbackOut,
+    SlaTargetOut,
     StaffMessage,
     StaffTicket,
     StaffTicketSummary,
     TicketEventOut,
+    TicketSlaOut,
     UserRef,
 )
 from app.modules.tickets.service import Names, reopen_deadline
@@ -56,7 +59,19 @@ def _category(names: Names, ticket: Ticket) -> CategoryRef | None:
     return category_ref(names.categories.get(ticket.category_id))
 
 
-def staff_summary(ticket: Ticket, names: Names) -> StaffTicketSummary:
+def sla_out(ticket: Ticket, now: datetime) -> TicketSlaOut | None:
+    sla = ticket_sla(ticket, now=now)
+    if sla is None:
+        return None
+    return TicketSlaOut(
+        first_response=SlaTargetOut(
+            due_at=sla.first_response.due_at, state=sla.first_response.state
+        ),
+        resolution=SlaTargetOut(due_at=sla.resolution.due_at, state=sla.resolution.state),
+    )
+
+
+def staff_summary(ticket: Ticket, names: Names, now: datetime) -> StaffTicketSummary:
     customer = names.customers[ticket.customer_id]
     return StaffTicketSummary(
         id=ticket.id,
@@ -71,12 +86,13 @@ def staff_summary(ticket: Ticket, names: Names) -> StaffTicketSummary:
         version=ticket.version,
         created_at=ticket.created_at,
         updated_at=ticket.updated_at,
+        sla=sla_out(ticket, now),
     )
 
 
-def staff_ticket(ticket: Ticket, names: Names) -> StaffTicket:
+def staff_ticket(ticket: Ticket, names: Names, now: datetime) -> StaffTicket:
     return StaffTicket(
-        **staff_summary(ticket, names).model_dump(),
+        **staff_summary(ticket, names, now).model_dump(),
         description=ticket.description,
         priority_source=ticket.priority_source,
         category_source=ticket.category_source,

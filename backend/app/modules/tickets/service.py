@@ -39,6 +39,7 @@ from app.modules.customers.models import Customer
 from app.modules.customers.repository import CustomerRepository
 from app.modules.notifications.repository import NotificationRepository
 from app.modules.organizations.models import Organization
+from app.modules.sla.service import sla_columns
 from app.modules.tickets import state_machine as sm
 from app.modules.tickets.defaults import format_reference
 from app.modules.tickets.errors import (
@@ -202,6 +203,18 @@ class TicketService:
             raise FieldError("category_id", "Unknown or inactive category.")
         return category
 
+    async def _sla(
+        self, *, priority: str, category_id: uuid.UUID | None, created_at: datetime
+    ) -> dict[str, Any]:
+        """The SLA columns for these values (P9-T1): due times count from the creation."""
+        return await sla_columns(
+            self._session,
+            self._context.organization_id,
+            priority=priority,
+            category_id=category_id,
+            created_at=created_at,
+        )
+
     async def _locked(self, ticket_id: uuid.UUID, *, customer_id: uuid.UUID | None) -> Ticket:
         ticket = await self._tickets.find_for_update(ticket_id, customer_id=customer_id)
         if ticket is None:
@@ -308,6 +321,9 @@ class TicketService:
         if category_id is not None:
             await self._active_category(category_id)
         prefix, number = await self._tickets.next_reference_number()
+        now = self.now
+        # The priority set below.
+        sla = await self._sla(priority="medium", category_id=category_id, created_at=now)
         ticket = self._tickets.add(
             Ticket(
                 id=uuid7(),
@@ -323,7 +339,8 @@ class TicketService:
                 source="portal",
                 # The service clock, like the message and event below (P8-T0: the demo seed
                 # replays history through this service with a simulated clock).
-                created_at=self.now,
+                created_at=now,
+                **sla,
             )
         )
         await self._session.flush()
@@ -542,6 +559,11 @@ class TicketService:
                           "source": "agent" if new else None},
             )  # fmt: skip
         if values:
+            values |= await self._sla(
+                priority=values.get("priority", ticket.priority),
+                category_id=values.get("category_id", ticket.category_id),
+                created_at=ticket.created_at,
+            )
             ticket = await self._tickets.apply(ticket, values)
         await self._session.flush()
         return ticket
@@ -577,8 +599,11 @@ class TicketService:
             analysis_id=str(analysis_id),
             accepted_suggestion=True,
         )
+        sla = await self._sla(
+            priority=ticket.priority, category_id=category.id, created_at=ticket.created_at
+        )
         ticket = await self._tickets.apply(ticket, {"category_id": category.id,
-                                                    "category_source": "ai"})  # fmt: skip
+                                                    "category_source": "ai", **sla})  # fmt: skip
         await self._session.flush()
         return ticket
 
@@ -602,7 +627,12 @@ class TicketService:
             accepted_suggestion=True,
             **metadata,
         )
-        ticket = await self._tickets.apply(ticket, {"priority": level, "priority_source": "ai"})
+        sla = await self._sla(
+            priority=level, category_id=ticket.category_id, created_at=ticket.created_at
+        )
+        ticket = await self._tickets.apply(
+            ticket, {"priority": level, "priority_source": "ai", **sla}
+        )
         await self._session.flush()
         return ticket
 
