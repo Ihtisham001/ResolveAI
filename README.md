@@ -52,7 +52,7 @@ The goal is not just closing tickets. It is finding the recurring problems behin
 | **Duplicate detection** | Sentence-Transformer embeddings + pgvector similarity, threshold chosen on weakly labelled intent pairs (not duplicate accuracy), human-confirmed linking | ✅ Implemented |
 | **RAG assistant** | Knowledge-base chunking, hybrid (vector + full-text) retrieval, local open-source LLM via Ollama, citations, abstention when evidence is missing; drafts only, never sent | ✅ Implemented (automatic checks only, no faithfulness score; only 55% of drafts cite every policy-like sentence) |
 | **Analytics** | Resolution rate, first-response time, CSAT, escalation and reopen rates against the previous period, category/priority/status/sentiment breakdowns, daily and monthly trends, agent performance, CSV export, all from documented SQL definitions; deterministic demo data | ✅ Implemented (demo figures are synthetic) |
-| **SLA & assignment** | Configurable SLA policies, breach detection, workload- and skill-based auto-assignment | 🚧 SLA policies, due times, at-risk/breach alerts, SLA inbox views and compliance implemented; auto-assignment in progress (Phase 9) |
+| **SLA & assignment** | Configurable SLA policies, breach detection, workload- and skill-based auto-assignment | ✅ Implemented (escalation rules and business-hours calendars are optional enhancements) |
 | **Business intelligence** | Daily aggregates, rolling z-score / trend tests, Isolation Forest; every insight carries its evidence and comparison period | Planned (Phase 10) |
 | **Data import** | CSV ingestion with column mapping, validation, cleaning, de-duplication and error reports, processed in the background | Planned (Phase 11) |
 

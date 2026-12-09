@@ -5,6 +5,7 @@ Used by Alembic (``migrations/env.py``) and by the schema drift test. Add new mo
 
 from app.core.database import Base
 from app.modules.ai_triage.models import TicketAiAnalysis
+from app.modules.assignment.models import AgentProfile, AgentSkill
 from app.modules.assistant.models import ResponseSuggestion
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthSession, Invitation
@@ -27,6 +28,8 @@ from app.modules.tickets.models import (
 from app.modules.users.models import Permission, Role, User, role_permissions
 
 __all__ = [
+    "AgentProfile",
+    "AgentSkill",
     "Attachment",
     "AuditLog",
     "AuthSession",

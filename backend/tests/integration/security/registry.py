@@ -512,6 +512,20 @@ def _create_sla_policy(ctx: Ctx) -> "Call":
     )
 
 
+def _workload_ids(org: Org, role: str) -> set[uuid.UUID]:
+    """P9-T3 workload view: the organisation's active staff."""
+    return {org.admin.user_id, org.agent.user_id}
+
+
+def _profile_snapshot(ctx: Ctx, user_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(f"{API}/workload", headers=ctx.org.admin.headers)
+    assert response.status_code == 200, response.text
+    return next((dict(r) for r in response.json() if r["user_id"] == str(user_id)), None)
+
+
+PROFILE_BODY = {"max_open_tickets": 7, "is_available": True, "skills": []}
+
+
 def fresh_category_key() -> str:
     return f"harness_{uuid.uuid4().hex[:12]}"
 
@@ -1297,6 +1311,43 @@ ROUTES: tuple[Route, ...] = (
             snapshot=category_snapshot,
         ),
     ),
+    # P9-T3: workload, agent profiles and the auto-assignment switch.
+    Route(
+        "GET",
+        f"{API}/workload",
+        Access.PROTECTED,
+        frozenset({"tickets.assign.any"}),
+        prepare=_get(f"{API}/workload"),
+        own_ids=_workload_ids,
+    ),
+    Route(
+        "PUT",
+        f"{API}/agents/{{user_id}}/profile",
+        Access.PROTECTED,
+        USERS_MANAGE,
+        resource=Resource(
+            create=lambda ctx: ctx.org.agent.user_id,
+            call=lambda uid: Call("PUT", f"{API}/agents/{uid}/profile", PROFILE_BODY),
+            snapshot=_profile_snapshot,
+        ),
+    ),
+    Route(
+        "GET",
+        f"{API}/assignment-settings",
+        Access.PROTECTED,
+        SETTINGS,
+        prepare=_get(f"{API}/assignment-settings"),
+        no_tenant_data=True,
+    ),
+    Route(
+        "PATCH",
+        f"{API}/assignment-settings",
+        Access.PROTECTED,
+        SETTINGS,
+        prepare=lambda ctx: Call(
+            "PATCH", f"{API}/assignment-settings", {"auto_assign_enabled": False}
+        ),
+    ),
     # P9-T1: SLA policies; staff read them, admins manage them.
     Route(
         "GET",
@@ -1475,6 +1526,10 @@ TABLES: tuple[Table, ...] = (
           app_may_delete=False),
     # P9-T1 (migration 0014): SLA policies; deactivated, never deleted.
     Table("sla_policies", TableKind.TENANT, update_set="name = 'Hacked'", app_may_delete=False),
+    # P9-T3 (migration 0015): profiles are never deleted; a person's skills are replaced.
+    Table("agent_profiles", TableKind.TENANT, key_column="user_id",
+          update_set="max_open_tickets = 99", app_may_delete=False),
+    Table("agent_skills", TableKind.TENANT, key_column="user_id", update_set="proficiency = 5"),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}

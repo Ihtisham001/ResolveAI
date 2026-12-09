@@ -102,11 +102,11 @@ DoD: retrieval recall@5/MRR report, abstention tests, "never sends without appro
 - ✅ P8-T3 Dashboard UI (KPI cards, charts, agent table). Done 2026-12-10 (Phase 8 PR B): `/app/analytics` (admins): one filter row, KPI tiles with the previous period, tickets-per-day/month columns and breakdown bars (single contrast-checked hue, hover tooltips, table view), agent table, CSV downloads; no chart library added; Playwright flow.
 DoD: **SQL metric tests against hand-computed fixtures** (exact expected values), export test, chart empty/loading states.
 
-## Phase 9 — SLA & smart assignment
+## Phase 9 — SLA & smart assignment ✅
 - ✅ P9-T1 SLA policies CRUD + due-time computation + recompute on priority change. Done 2026-12-10 (Phase 9 PR A): migration 0014 (`sla_policies`, ticket due times, generated `sla_next_due_at`), `/sla-policies` (staff read, `settings.manage` changes, audit-logged, 409 on a second active policy for the same target), due times from the category-specific or priority policy on creation, priority/category changes, accepted AI suggestions and auto-applied categories, counted from creation in calendar time (business hours: FR-8.7, ENH); Settings → SLA policies. Time-frozen unit tests of the SLA arithmetic.
 - ✅ P9-T2 Breach/at-risk sweep job + events + notifications + inbox indicators. Done 2026-12-10 (Phase 9 PR A): `sweep_sla` cron every minute (ids-only SECURITY DEFINER lookup, re-checked under a row lock) records `sla_at_risk` at 80 % and `sla_breached` events once per target and due time and notifies the assignee, else every active admin (D-P9T1-1: no breach flag columns). Staff ticket responses carry each target's due time and state; `GET /tickets?sort=sla_due` and `?sla=at_risk|breached`; inbox default sort SLA due, At risk and Breaching views, SLA badge, workspace targets. Analytics SLA compliance is real (D-P9T2-2, first response and resolution separately; agent table and CSV too); the demo seed creates one policy per priority.
-- P9-T3 Agent profiles/skills + workload view + auto-assignment.
-- P9-T4 🟣 Escalation rules.
+- ✅ P9-T3 Agent profiles/skills + workload view + auto-assignment. Done 2026-12-10 (Phase 9 PR B): migration 0015 (`agent_profiles`, `agent_skills`), `/workload` (`tickets.assign.any`), `PUT /agents/{id}/profile` (`users.manage`, audit-logged), `/assignment-settings` (`settings.manage`, off by default). New tickets go to an available person under capacity: skilled in the category first, then least loaded, then longest waiting (D-P9T3-1); the event is the system's. Workload page with profile editing; fairness unit tests.
+- P9-T4 🟣 Escalation rules. Deferred (ENH, not scheduled); business-hours SLA calendars (FR-8.7) likewise.
 DoD: time-frozen unit tests (`time-machine`) for SLA math, assignment fairness tests.
 
 ## Phase 10 — AI business intelligence
