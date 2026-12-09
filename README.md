@@ -47,10 +47,10 @@ The goal is not just closing tickets. It is finding the recurring problems behin
 | **Accounts & tenancy** | Organisations, customer / agent / admin roles, permission-based RBAC, invitations, strict tenant isolation (app layer + PostgreSQL Row-Level Security), security test harness with mutation testing | ✅ Implemented (with Team & invitations and Categories settings screens) |
 | **Ticketing** | Customer portal, unique references, status workflow, conversations, internal notes, attachments, full audit history, search and filters, escalation, CSAT feedback | ✅ Implemented |
 | **Agent workspace** | Inbox views and filters, ticket workspace, assignment, escalation, customer profile with past CSAT, in-app notifications | ✅ Implemented |
-| **ML classification** | TF-IDF + Logistic Regression / Naive Bayes / Linear SVM, compared and tuned; confidence scores, model versions and human-review flags | Planned (Phase 5) |
-| **Sentiment & priority** | Pretrained vs self-trained sentiment models; transparent priority scoring that combines business rules and ML signals | Planned (Phases 5–6) |
-| **Duplicate detection** | Sentence-Transformer embeddings + pgvector similarity, thresholds chosen from labelled data, human-confirmed linking | Planned (Phase 6) |
-| **RAG assistant** | Knowledge-base chunking, hybrid (vector + full-text) retrieval, local open-source LLM via Ollama, citations, abstention when evidence is missing | Planned (Phase 7) |
+| **ML classification** | TF-IDF + Logistic Regression / Naive Bayes / Linear SVM, compared and tuned; confidence scores, model versions and human-review flags | ✅ Implemented (evaluated on public datasets, no hand-labelled set; see [MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md)) |
+| **Sentiment & priority** | Pretrained vs self-trained sentiment models; transparent priority scoring that combines business rules and ML signals | ✅ Implemented (priority rules untuned; weak agreement with D9 operational priorities, reported as is) |
+| **Duplicate detection** | Sentence-Transformer embeddings + pgvector similarity, threshold chosen on weakly labelled intent pairs (not duplicate accuracy), human-confirmed linking | ✅ Implemented |
+| **RAG assistant** | Knowledge-base chunking, hybrid (vector + full-text) retrieval, local open-source LLM via Ollama, citations, abstention when evidence is missing; drafts only, never sent | ✅ Implemented (automatic checks only, no faithfulness score; only 55% of drafts cite every policy-like sentence) |
 | **Analytics** | Resolution rate, first-response time, SLA compliance, CSAT, sentiment/category trends, agent performance, all from documented SQL definitions | Planned (Phase 8) |
 | **SLA & assignment** | Configurable SLA policies, breach detection, workload- and skill-based auto-assignment | Planned (Phase 9) |
 | **Business intelligence** | Daily aggregates, rolling z-score / trend tests, Isolation Forest; every insight carries its evidence and comparison period | Planned (Phase 10) |
@@ -109,9 +109,9 @@ See [AI/ML strategy & dataset plan](docs/AI_ML_STRATEGY.md). Model evaluation re
 | 2 | Authentication, organisations, RBAC | ✅ Complete |
 | 3 | Customer portal & ticket management | ✅ Complete |
 | 4 | Agent workspace & conversations | ✅ Complete (plus admin settings screens, P4-T6) |
-| 5 | ML classification & sentiment | Planned |
-| 6 | Duplicate detection & priority | Planned |
-| 7 | Knowledge base & RAG assistant | Planned |
+| 5 | ML classification & sentiment | ✅ Complete |
+| 6 | Duplicate detection & priority | ✅ Complete |
+| 7 | Knowledge base & RAG assistant | ✅ Complete |
 | 8 | Support analytics | Planned |
 | 9 | SLA management & smart assignment | Planned |
 | 10 | AI business intelligence & anomaly detection | Planned |
