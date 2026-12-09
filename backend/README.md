@@ -343,6 +343,21 @@ waits for the next sweep. In Docker Compose, `migrate` registers the fetched mod
 --skip-missing`), and the worker reads them from `./models` (read-only mount). So run
 `uv run python -m ml_runtime.fetch` once before `docker compose up`.
 
+## Analytics and demo data (P8-T0, P8-T1)
+
+`app/modules/analytics/metrics.py` computes the PRODUCT_REQUIREMENTS §6 metrics for the caller's
+organisation (summary with previous period, trends, distributions, agent table). The demo history:
+
+```bash
+docker compose exec -e RESOLVEAI_DEMO_PASSWORD=... api python -m app.modules.analytics.demo_seed
+# options: --slug northwind-demo --tickets 400 --days 120 --seed 7 --end 2026-12-01T00:00Z
+```
+
+It creates the organisation "Northwind Goods (demo)" (`settings.demo_data`, addresses under
+`demo.resolveai.invalid`) and replays the history through the ticket service. Without
+`RESOLVEAI_DEMO_PASSWORD` it prints a random staff password once. An existing slug is left alone;
+the worker classifies and embeds the tickets afterwards.
+
 ## Quality checks
 
 ```bash

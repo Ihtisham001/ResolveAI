@@ -60,6 +60,8 @@ ignore = []
 "tests/**" = ["S101", "S105", "S106"]  # assert is how pytest works; fake test passwords
 # Integration tests build SQL only from the fixed probe-table constant, never from input.
 "tests/integration/**" = ["S101", "S105", "S106", "S608"]
+# Metric SQL is assembled only from the module's fixed fragments; every value is bound (P8-T1).
+"app/modules/analytics/metrics.py" = ["S608"]
 
 [tool.mypy]
 python_version = "3.12"

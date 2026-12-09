@@ -321,6 +321,9 @@ class TicketService:
                 category_id=category_id,
                 category_source="customer" if category_id is not None else None,
                 source="portal",
+                # The service clock, like the message and event below (P8-T0: the demo seed
+                # replays history through this service with a simulated clock).
+                created_at=self.now,
             )
         )
         await self._session.flush()

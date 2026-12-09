@@ -268,6 +268,16 @@ All metrics are computed per organisation over a selected period `[start, end)` 
 
 Comparisons use the previous period of equal length.
 
+Implementation decisions where a definition leaves room (P8-T1, `backend/app/modules/analytics/metrics.py`):
+
+- **D-P8T1-1** Filters (category, priority, agent) use a ticket's current values, not its values during the period.
+- **D-P8T1-2** Resolution time is measured on tickets first resolved in the period. First response time is measured on tickets created in the period, counting responses up to now; tickets without a public staff reply are counted separately, not averaged.
+- **D-P8T1-3** Resolution rate counts a ticket created in the period as resolved if it was first resolved, or closed, before `end`.
+- **D-P8T1-4** Reopen rate: tickets first resolved in the period that have been reopened since.
+- **D-P8T1-5** SLA compliance is reported as *not configured* (not 0 % or 100 %) until SLA policies and due times exist (Phase 9).
+- **D-P8T1-6** Agent table: staff are users whose role reads every ticket; a ticket counts for its current assignee.
+- A rate over zero tickets is empty, never 0 %.
+
 ---
 
 ## 7. User stories and acceptance criteria
