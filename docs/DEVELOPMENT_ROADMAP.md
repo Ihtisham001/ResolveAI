@@ -1,6 +1,6 @@
 # ResolveAI — Development Roadmap
 
-> Status: **Phases 0–3 complete** (Phase 3 closed 2026-12-04, P3-T7)  ·  next: Phase 4  ·  Phase 0 deliverable 13 (approved 2026-12-01)
+> Status: **Phases 0–7 complete** (Phase 7 closed 2026-12-10, PR #58)  ·  next: Phase 8 (awaiting approval)  ·  Phase 0 deliverable 13 (approved 2026-12-01)
 > Every task follows the A–H workflow (explain → files → approach → implement → test → report → docs → status) and needs approval before the next task starts.
 > Task IDs: `P<phase>-T<n>`. "DoD" = Definition of Done (tests that must pass).
 
@@ -69,7 +69,7 @@ Phase 4 DoD evidence (checked 2026-12-05 on `main` at `32bea00`):
 
 Deferred from Phase 4 (documented): SLA-risk notifications, the At risk / Breaching inbox view and SLA sorting (Phase 9, P9-T2); the AI panel (Phases 5–7). Not scheduled yet: the Customers pages (`/app/customers`) and global search in the top bar (UI spec).
 
-## Phase 5 — ML classification & sentiment
+## Phase 5 — ML classification & sentiment ✅
 - ✅ P5-T1 **Dataset acquisition + licence verification + data card** (D1–D4). Done 2026-12-05 with a revised scope: only D1 acquired (D2 and D4 excluded on licence grounds; D3, D5, D6 recorded). Both open sources were settled in P5-T2.
 - ✅ P5-T2 EDA notebook/report (class balance, lengths, duplicates, leakage check). Done 2026-12-05 as a script-generated report (`ml/reports/eda/`), plus D7 ABCD acquired (MIT) as the gold-set source and for the two categories D1 lacks; gold-set sampling rules fixed in `ml/data/GOLD_SET.md`.
 - ✅ P5-T3 Labelling guide + gold-set tools. Closed 2026-12-06 **without human labels**: the owner decided not to hand-label, so PR B (labels, κ) is cancelled. Delivered: guide, sample of 600 + 90, local labelling page with saving to disk, validated import, agreement report (all kept for optional later use). Evaluation re-planned without a hand-labelled set (`ml/data/GOLD_SET.md`, AI_ML_STRATEGY §2.5).
@@ -80,14 +80,14 @@ Deferred from Phase 4 (documented): SLA-risk notifications, the At risk / Breach
 - ✅ P5-T8 Worker job `analyse_ticket` + `ticket_ai_analyses` + sweeper + AI triage panel (category, sentiment, needs-review, apply/override). Done 2026-12-06: PR C (job, append-only analyses, sweeper, auto-apply off by default), PR D (analyses / re-run / apply / AI settings API in the security harness), PR E (workspace AI triage panel, Settings → AI triage). No `tickets.ai_status` column (D-P5T8-1); the panel sits under the details until the tabbed AI pane.
 DoD: reproducible training run, MODEL_EVALUATION.md section from generated reports, inference unit tests, metric-floor regression test, graceful-degradation test (worker down → ticket flow works).
 
-## Phase 6 — Duplicate detection & priority
+## Phase 6 — Duplicate detection & priority ✅
 - ✅ P6-T1 Embedder (pinned model) + ticket_embeddings + HNSW index. Done 2026-12-06 (D-06: ONNX): PR A (`ml_runtime.embed`: all-MiniLM-L6-v2 from the model repository's ONNX export at a pinned revision, onnxruntime + tokenizers, parity with the PyTorch weights 4.1e-07), PR B (migration 0009 `ticket_embeddings` + HNSW + RLS, `embed_ticket` job, sweeper with backfill and model switches).
 - ✅ P6-T2 Labelled pair set + TF-IDF vs embedding evaluation + threshold selection. Done 2026-12-07: no hand-labelled pairs; D7 subflow and BANKING77 intent labels as weak supervision for intent similarity (not duplicate accuracy). TF-IDF vs MiniLM vs bge-small on all pairs; threshold and model chosen on D7 dev only by rules fixed before the run: MiniLM kept, threshold 0.957 ([report](../ml/reports/similarity/SIMILARITY_REPORT.md)).
 - ✅ P6-T3 Similar-tickets API + duplicate suggestions + confirm/reject links + UI. Done 2026-12-07: PR A (`GET /tickets/{id}/similar` top-5 by the active embedder, migration 0010 `ticket_links` for agents' decisions, org `duplicate_threshold` default 0.95 as an unvalidated starting point, hints computed on read: D-P6T3-1), PR B (Similar tickets card with confirm/reject/unlink, Linked tickets, history wording, settings).
 - ✅ P6-T4 Priority scorer with reasons + evaluation set + UI. Done 2026-12-07: PR A (`ml_runtime.priority`, `priority-rules-v1` with the strategy weights, untuned; reasons; FR-4.4 cap; computed on read; agent-only Apply; AI panel), PR B (D9 Mendeley Help Desk Tickets, CC BY 4.0, as weak labels instead of a hand-labelled set: test agreement 0.273 vs 0.423 always-Medium, quadratic kappa 0.079; [report](../ml/reports/priority/PRIORITY_REPORT.md)).
 DoD: evaluation reports; tenant isolation test for similarity; priority unit tests per rule.
 
-## Phase 7 — Knowledge base & RAG
+## Phase 7 — Knowledge base & RAG ✅
 - ✅ P7-T1 KB schema + CRUD + Markdown editor + publish workflow. Done 2026-12-07 (Phase 7 PR A): migration 0011 `knowledge_articles`, `/kb/articles` API (published-only for `kb.read`, If-Match, archive instead of delete, audit), KB pages with a safe Markdown preview.
 - ✅ P7-T2 Chunking + indexing job + hybrid retrieval + KB search UI. Done 2026-12-07 (Phase 7 PR B): migration 0012 `knowledge_chunks` (+ version bump only on content changes), heading-aware 200-token chunks, `index_article` job + sweeper, hybrid pgvector + full text with RRF, `/kb/search`, `/tickets/{id}/kb-suggestions`, KB search UI, workspace Knowledge card.
 - ✅ P7-T3 Demo KB authoring (25 articles) + RAG eval set. Done 2026-12-07 (Phase 7 PR C): Northwind Goods demo KB + 82 questions (`ml/demo_kb`), retrieval evaluation of the shipped search (`infra/scripts/kb-eval.sh`): test recall@5 1.000, MRR 0.877 (hybrid), sufficiency τ 0.427 chosen on dev; keyword retrieval fixed to OR the words.
