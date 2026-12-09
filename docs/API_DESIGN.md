@@ -199,7 +199,12 @@ constraint, migration 0006). Whoever may see the message may download its files,
 | GET | `/analytics/agents` | Agent performance table |
 | GET | `/analytics/sla` | Compliance stats |
 | GET | `/analytics/export?report=…&format=csv` | CSV export (audit-logged) |
-All accept `from, to, category_id[], priority[], agent_id[]`; Ad (and Ag for own stats: ENH).
+All accept `from, to, category_id, priority, agent_id`; Ad (`analytics.view`; Ag for own stats: ENH).
+
+Implemented in P8-T2 (`backend/app/modules/analytics/router.py`); figures as PRODUCT_REQUIREMENTS §6 and its D-P8T1 notes:
+- `from`/`to` are local days in the organisation's timezone, inclusive; default the 30 days ending today. **D-P8T2-1** one value per filter (lists are an enhancement). **D-P8T2-2** at most 366 days per request (422 otherwise).
+- `/analytics/summary` returns `current` and `previous` (the equal-length period before) plus `sla: {available: false, reason}` until Phase 9; rates carry numerator and denominator, durations count, mean and median seconds.
+- `/analytics/export?report=summary|agents|trends|distribution&format=csv` (`metric`, `granularity`, `dimension` as the matching routes) writes an `analytics.exported` audit event. **D-P8T2-3** text cells starting with `= + - @`, tab or carriage return get a leading `'` (spreadsheet formula injection).
 
 ### Insights (M9)
 | GET | `/insights?status=new` | Ad |

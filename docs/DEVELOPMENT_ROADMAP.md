@@ -95,11 +95,11 @@ DoD: evaluation reports; tenant isolation test for similarity; priority unit tes
 - ✅ P7-T5 Reply-suggestion API + composer integration + audit. Done 2026-12-07 (Phase 7 PR D): migration 0013 `ai_response_suggestions`, `POST /tickets/{id}/reply-suggestions`, decision (used with the sent reply / discarded), Suggest reply in the composer (draft, sources, flags, Use draft, Discard); never sends.
 DoD: retrieval recall@5/MRR report, abstention tests, "never sends without approval" E2E, LLM-down fallback test, cross-tenant retrieval test.
 
-## Phase 8 — Analytics
+## Phase 8 — Analytics ✅
 - ✅ P8-T0 Minimal demo-data seeding script — needed for meaningful charts. Done 2026-12-10 (Phase 8 PR A): `python -m app.modules.analytics.demo_seed` replays a deterministic history through the existing ticket service with a simulated clock (the import service arrives only in Phase 11, D-P8T0-3); demo organisation marked by `settings.demo_data`, a "(demo)" name and `demo.resolveai.invalid` addresses (D-P8T0-1); same seed, size and end time give the same history (D-P8T0-2).
 - ✅ P8-T1 Metric query layer implementing the definitions in PRODUCT_REQUIREMENTS §6. Done 2026-12-10 (Phase 8 PR A): `app/modules/analytics/metrics.py` (summary with previous-period comparison, daily/monthly trends in the organisation's timezone, distributions, agent table); SLA compliance reported as not configured until Phase 9; exact-value tests on hand-computed fixtures (`tests/integration/test_analytics_metrics.py`).
-- P8-T2 Analytics API with filters + period comparison + CSV export.
-- P8-T3 Dashboard UI (KPI cards, charts, agent table).
+- ✅ P8-T2 Analytics API with filters + period comparison + CSV export. Done 2026-12-10 (Phase 8 PR B): `/analytics/summary|trends|distribution|agents|sla|export` (`analytics.view`), local days in the organisation's timezone, one value per filter (D-P8T2-1), at most 366 days per request (D-P8T2-2), audit-logged CSV with formula cells neutralised (D-P8T2-3); all six routes in the security harness.
+- ✅ P8-T3 Dashboard UI (KPI cards, charts, agent table). Done 2026-12-10 (Phase 8 PR B): `/app/analytics` (admins): one filter row, KPI tiles with the previous period, tickets-per-day/month columns and breakdown bars (single contrast-checked hue, hover tooltips, table view), agent table, CSV downloads; no chart library added; Playwright flow.
 DoD: **SQL metric tests against hand-computed fixtures** (exact expected values), export test, chart empty/loading states.
 
 ## Phase 9 — SLA & smart assignment

@@ -25,6 +25,7 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-chart-series: var(--chart-series);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -51,6 +52,8 @@
 }
 
 :root {
+  /* P8-T3: the single series hue of analytics charts (validated: >= 3:1 on the card). */
+  --chart-series: #4f39f6;
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -86,6 +89,7 @@
 }
 
 .dark {
+  --chart-series: #7c86ff; /* a lighter step of the same indigo: primary is 2.7:1 on dark */
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);

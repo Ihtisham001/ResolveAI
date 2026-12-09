@@ -51,7 +51,7 @@ The goal is not just closing tickets. It is finding the recurring problems behin
 | **Sentiment & priority** | Pretrained vs self-trained sentiment models; transparent priority scoring that combines business rules and ML signals | ✅ Implemented (priority rules untuned; weak agreement with D9 operational priorities, reported as is) |
 | **Duplicate detection** | Sentence-Transformer embeddings + pgvector similarity, threshold chosen on weakly labelled intent pairs (not duplicate accuracy), human-confirmed linking | ✅ Implemented |
 | **RAG assistant** | Knowledge-base chunking, hybrid (vector + full-text) retrieval, local open-source LLM via Ollama, citations, abstention when evidence is missing; drafts only, never sent | ✅ Implemented (automatic checks only, no faithfulness score; only 55% of drafts cite every policy-like sentence) |
-| **Analytics** | Resolution rate, first-response time, SLA compliance, CSAT, sentiment/category trends, agent performance, all from documented SQL definitions | Planned (Phase 8) |
+| **Analytics** | Resolution rate, first-response time, CSAT, escalation and reopen rates against the previous period, category/priority/status/sentiment breakdowns, daily and monthly trends, agent performance, CSV export, all from documented SQL definitions; deterministic demo data | ✅ Implemented (SLA compliance waits for Phase 9; demo figures are synthetic) |
 | **SLA & assignment** | Configurable SLA policies, breach detection, workload- and skill-based auto-assignment | Planned (Phase 9) |
 | **Business intelligence** | Daily aggregates, rolling z-score / trend tests, Isolation Forest; every insight carries its evidence and comparison period | Planned (Phase 10) |
 | **Data import** | CSV ingestion with column mapping, validation, cleaning, de-duplication and error reports, processed in the background | Planned (Phase 11) |
@@ -112,7 +112,7 @@ See [AI/ML strategy & dataset plan](docs/AI_ML_STRATEGY.md). Model evaluation re
 | 5 | ML classification & sentiment | ✅ Complete |
 | 6 | Duplicate detection & priority | ✅ Complete |
 | 7 | Knowledge base & RAG assistant | ✅ Complete |
-| 8 | Support analytics | Planned |
+| 8 | Support analytics | ✅ Complete |
 | 9 | SLA management & smart assignment | Planned |
 | 10 | AI business intelligence & anomaly detection | Planned |
 | 11 | Historical data import | Planned |
