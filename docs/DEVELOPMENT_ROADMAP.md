@@ -96,8 +96,8 @@ DoD: evaluation reports; tenant isolation test for similarity; priority unit tes
 DoD: retrieval recall@5/MRR report, abstention tests, "never sends without approval" E2E, LLM-down fallback test, cross-tenant retrieval test.
 
 ## Phase 8 — Analytics
-- P8-T0 Minimal demo-data seeding script (realistic history via the import service layer) — needed for meaningful charts.
-- P8-T1 Metric query layer implementing the definitions in PRODUCT_REQUIREMENTS §6.
+- ✅ P8-T0 Minimal demo-data seeding script — needed for meaningful charts. Done 2026-12-10 (Phase 8 PR A): `python -m app.modules.analytics.demo_seed` replays a deterministic history through the existing ticket service with a simulated clock (the import service arrives only in Phase 11, D-P8T0-3); demo organisation marked by `settings.demo_data`, a "(demo)" name and `demo.resolveai.invalid` addresses (D-P8T0-1); same seed, size and end time give the same history (D-P8T0-2).
+- ✅ P8-T1 Metric query layer implementing the definitions in PRODUCT_REQUIREMENTS §6. Done 2026-12-10 (Phase 8 PR A): `app/modules/analytics/metrics.py` (summary with previous-period comparison, daily/monthly trends in the organisation's timezone, distributions, agent table); SLA compliance reported as not configured until Phase 9; exact-value tests on hand-computed fixtures (`tests/integration/test_analytics_metrics.py`).
 - P8-T2 Analytics API with filters + period comparison + CSV export.
 - P8-T3 Dashboard UI (KPI cards, charts, agent table).
 DoD: **SQL metric tests against hand-computed fixtures** (exact expected values), export test, chart empty/loading states.
