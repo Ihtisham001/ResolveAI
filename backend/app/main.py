@@ -18,6 +18,7 @@ from app.core.redis import create_redis
 from app.core.storage import LocalDiskStorage
 from app.modules.ai_triage.queue import create_queue
 from app.modules.ai_triage.router import router as ai_router
+from app.modules.analytics.router import router as analytics_router
 from app.modules.assistant.llm import from_settings as llm_from_settings
 from app.modules.assistant.router import router as assistant_router
 from app.modules.auth.invitations import InvitationAcceptance
@@ -99,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(similarity_router, prefix=settings.api_v1_prefix)
     app.include_router(knowledge_router, prefix=settings.api_v1_prefix)
     app.include_router(assistant_router, prefix=settings.api_v1_prefix)
+    app.include_router(analytics_router, prefix=settings.api_v1_prefix)
 
     return app
 

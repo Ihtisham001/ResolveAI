@@ -480,6 +480,7 @@ AI_CHANGE = frozenset({"ai.view", "tickets.read.all", "tickets.update"})
 KB_READ = frozenset({"kb.read"})
 KB_MANAGE = frozenset({"kb.manage"})
 ASSIST = frozenset({"ai.suggest_reply", "tickets.read.all", "kb.read"})
+ANALYTICS = frozenset({"analytics.view"})
 
 
 # P3-T5 attachments ------------------------------------------------------------------------
@@ -530,6 +531,15 @@ def _ticket_ids(org: Org, role: str) -> set[uuid.UUID]:
 
 def _category_ids(org: Org, role: str) -> set[uuid.UUID]:
     return set(org.category_ids)
+
+
+def _get(path: str) -> Callable[[Ctx], Call]:
+    return lambda ctx: Call("GET", path)
+
+
+def _staff_user_ids(org: Org, role: str) -> set[uuid.UUID]:
+    """Analytics agent table (P8-T2): the organisation's staff, by user id."""
+    return {org.admin.user_id, org.agent.user_id}
 
 
 def _notification_ids(org: Org, role: str) -> set[uuid.UUID]:
@@ -1136,6 +1146,37 @@ ROUTES: tuple[Route, ...] = (
         Access.PROTECTED,
         SETTINGS,
         prepare=lambda ctx: Call("PATCH", f"{API}/ai-settings", {"ai_confidence_threshold": 0.6}),
+    ),
+    # P8-T2 analytics (FR-7.1 to FR-7.5): admins. Summary, trends, distribution and SLA return
+    # aggregates only (counts, rates, days, category keys), no identifiers; their organisation
+    # scoping is proven by exact figures in test_analytics_api.py and test_analytics_metrics.py.
+    *(
+        Route(
+            "GET",
+            f"{API}/analytics/{name}",
+            Access.PROTECTED,
+            ANALYTICS,
+            prepare=_get(f"{API}/analytics/{name}"),
+            no_tenant_data=True,
+        )
+        for name in ("summary", "trends", "distribution", "sla")
+    ),
+    Route(
+        "GET",
+        f"{API}/analytics/agents",
+        Access.PROTECTED,
+        ANALYTICS,
+        prepare=lambda ctx: Call("GET", f"{API}/analytics/agents"),
+        own_ids=_staff_user_ids,
+    ),
+    Route(
+        "GET",
+        f"{API}/analytics/export",
+        Access.PROTECTED,
+        ANALYTICS,
+        prepare=lambda ctx: Call("GET", f"{API}/analytics/export?report=agents"),
+        own_ids=_staff_user_ids,
+        binary=True,
     ),
     # P4-T4 in-app notifications (FR-2.13): staff, each their own -----------------------------
     Route(

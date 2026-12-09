@@ -105,3 +105,13 @@ export type LinkedTicket = Schemas["LinkedTicket"];
 export type TicketLinks = Schemas["TicketLinks"];
 export type TicketLink = Schemas["TicketLinkOut"];
 export type LinkType = TicketLink["link_type"];
+
+// Analytics (P8-T2).
+export type AnalyticsSummary = Schemas["SummaryOut"];
+export type AnalyticsMetrics = Schemas["SummaryMetrics"];
+export type AnalyticsTrend = Schemas["TrendOut"];
+export type AnalyticsDistribution = Schemas["DistributionOut"];
+export type AnalyticsAgents = Schemas["AgentsOut"];
+export type AnalyticsAgentRow = Schemas["AgentRowOut"];
+export type AnalyticsDuration = Schemas["DurationOut"];
+export type AnalyticsRate = Schemas["RateOut"];

@@ -22,6 +22,108 @@ export interface paths {
         patch: operations["update_ai_settings_api_v1_ai_settings_patch"];
         trace?: never;
     };
+    "/api/v1/analytics/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Agent performance table */
+        get: operations["agents_api_v1_analytics_agents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tickets created in the period by category, priority, status or sentiment */
+        get: operations["distribution_api_v1_analytics_distribution_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One report as CSV (audit-logged) */
+        get: operations["export_api_v1_analytics_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SLA compliance (Phase 9; unavailable) */
+        get: operations["sla_api_v1_analytics_sla_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** KPIs and previous period */
+        get: operations["summary_api_v1_analytics_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tickets per day or month */
+        get: operations["trends_api_v1_analytics_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attachments/{attachment_id}/download": {
         parameters: {
             query?: never;
@@ -930,6 +1032,34 @@ export interface components {
              */
             id: string;
         };
+        /** AgentRowOut */
+        AgentRowOut: {
+            /** Active */
+            active: boolean;
+            /** Assigned */
+            assigned: number;
+            csat: components["schemas"]["CsatOut"];
+            first_response_time: components["schemas"]["DurationOut"];
+            /** Full Name */
+            full_name: string;
+            resolution_time: components["schemas"]["DurationOut"];
+            /** Resolved */
+            resolved: number;
+            sla: components["schemas"]["SlaOut"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** AgentsOut */
+        AgentsOut: {
+            period: components["schemas"]["PeriodOut"];
+            /** Rows */
+            rows: components["schemas"]["AgentRowOut"][];
+            /** Timezone */
+            timezone: string;
+        };
         /** AiAnalysis */
         AiAnalysis: {
             category: components["schemas"]["CategorySuggestion"] | null;
@@ -1242,6 +1372,17 @@ export interface components {
             /** Satisfied */
             satisfied: number;
         };
+        /** CsatOut */
+        CsatOut: {
+            /** Mean Rating */
+            mean_rating: number | null;
+            /** Responses */
+            responses: number;
+            /** Satisfied */
+            satisfied: number;
+            /** Satisfied Rate */
+            satisfied_rate: number | null;
+        };
         /**
          * CustomerMessage
          * @description Public messages only; staff authors are shown by name.
@@ -1400,6 +1541,34 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "not_configured";
+        };
+        /** DistributionOut */
+        DistributionOut: {
+            /** Dimension */
+            dimension: string;
+            period: components["schemas"]["PeriodOut"];
+            /** Rows */
+            rows: components["schemas"]["DistributionRowOut"][];
+            /** Timezone */
+            timezone: string;
+        };
+        /** DistributionRowOut */
+        DistributionRowOut: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** DurationOut */
+        DurationOut: {
+            /** Count */
+            count: number;
+            /** Mean Seconds */
+            mean_seconds: number | null;
+            /** Median Seconds */
+            median_seconds: number | null;
         };
         /** Escalation */
         Escalation: {
@@ -1790,6 +1959,29 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** PeriodOut */
+        PeriodOut: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
         /** PriorityReason */
         PriorityReason: {
             /**
@@ -1837,6 +2029,15 @@ export interface components {
             rules_version: string;
             /** Score */
             score: number;
+        };
+        /** RateOut */
+        RateOut: {
+            /** Denominator */
+            denominator: number;
+            /** Numerator */
+            numerator: number;
+            /** Value */
+            value: number | null;
         };
         /** ReadinessResponse */
         ReadinessResponse: {
@@ -2083,6 +2284,20 @@ export interface components {
             /** Window Days */
             window_days: number;
         };
+        /** SlaOut */
+        SlaOut: {
+            /** Available */
+            available: boolean;
+            /** Reason */
+            reason: string | null;
+        };
+        /** SlaReportOut */
+        SlaReportOut: {
+            period: components["schemas"]["PeriodOut"];
+            sla: components["schemas"]["SlaOut"];
+            /** Timezone */
+            timezone: string;
+        };
         /** StaffMessage */
         StaffMessage: {
             /** Attachments */
@@ -2286,6 +2501,33 @@ export interface components {
              */
             uncited_claims: string[];
         };
+        /** SummaryMetrics */
+        SummaryMetrics: {
+            csat: components["schemas"]["CsatOut"];
+            escalation_rate: components["schemas"]["RateOut"];
+            first_response_time: components["schemas"]["DurationOut"];
+            /** Open Tickets */
+            open_tickets: number;
+            reopen_rate: components["schemas"]["RateOut"];
+            resolution_rate: components["schemas"]["RateOut"];
+            resolution_time: components["schemas"]["DurationOut"];
+            /** Resolved Tickets */
+            resolved_tickets: number;
+            /** Total Tickets */
+            total_tickets: number;
+            /** Unanswered Tickets */
+            unanswered_tickets: number;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            current: components["schemas"]["SummaryMetrics"];
+            period: components["schemas"]["PeriodOut"];
+            previous: components["schemas"]["SummaryMetrics"];
+            previous_period: components["schemas"]["PeriodOut"];
+            sla: components["schemas"]["SlaOut"];
+            /** Timezone */
+            timezone: string;
+        };
         /**
          * TicketAiAnalyses
          * @description ``state`` is ``pending`` until the first analysis is stored (D-P5T8-1).
@@ -2442,6 +2684,28 @@ export interface components {
              */
             user_id: string;
         };
+        /** TrendOut */
+        TrendOut: {
+            /** Granularity */
+            granularity: string;
+            /** Metric */
+            metric: string;
+            period: components["schemas"]["PeriodOut"];
+            /** Points */
+            points: components["schemas"]["TrendPointOut"][];
+            /** Timezone */
+            timezone: string;
+        };
+        /** TrendPointOut */
+        TrendPointOut: {
+            /**
+             * Bucket
+             * Format: date
+             */
+            bucket: string;
+            /** Count */
+            count: number;
+        };
         /** UnreadCount */
         UnreadCount: {
             /** Unread */
@@ -2574,6 +2838,248 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    agents_api_v1_analytics_agents_get: {
+        parameters: {
+            query?: {
+                /** @description First local day */
+                from?: string | null;
+                /** @description Last local day (inclusive) */
+                to?: string | null;
+                category_id?: string | null;
+                priority?: ("low" | "medium" | "high" | "critical") | null;
+                agent_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    distribution_api_v1_analytics_distribution_get: {
+        parameters: {
+            query?: {
+                dimension?: "category" | "priority" | "status" | "sentiment";
+                /** @description First local day */
+                from?: string | null;
+                /** @description Last local day (inclusive) */
+                to?: string | null;
+                category_id?: string | null;
+                priority?: ("low" | "medium" | "high" | "critical") | null;
+                agent_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistributionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_analytics_export_get: {
+        parameters: {
+            query?: {
+                report?: "summary" | "agents" | "trends" | "distribution";
+                format?: "csv";
+                metric?: "created" | "resolved";
+                granularity?: "day" | "month";
+                dimension?: "category" | "priority" | "status" | "sentiment";
+                /** @description First local day */
+                from?: string | null;
+                /** @description Last local day (inclusive) */
+                to?: string | null;
+                category_id?: string | null;
+                priority?: ("low" | "medium" | "high" | "critical") | null;
+                agent_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sla_api_v1_analytics_sla_get: {
+        parameters: {
+            query?: {
+                /** @description First local day */
+                from?: string | null;
+                /** @description Last local day (inclusive) */
+                to?: string | null;
+                category_id?: string | null;
+                priority?: ("low" | "medium" | "high" | "critical") | null;
+                agent_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_analytics_summary_get: {
+        parameters: {
+            query?: {
+                /** @description First local day */
+                from?: string | null;
+                /** @description Last local day (inclusive) */
+                to?: string | null;
+                category_id?: string | null;
+                priority?: ("low" | "medium" | "high" | "critical") | null;
+                agent_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trends_api_v1_analytics_trends_get: {
+        parameters: {
+            query?: {
+                metric?: "created" | "resolved";
+                granularity?: "day" | "month";
+                /** @description First local day */
+                from?: string | null;
+                /** @description Last local day (inclusive) */
+                to?: string | null;
+                category_id?: string | null;
+                priority?: ("low" | "medium" | "high" | "critical") | null;
+                agent_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendOut"];
                 };
             };
             /** @description Validation Error */
