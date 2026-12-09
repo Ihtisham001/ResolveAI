@@ -168,8 +168,8 @@ describe("InsightsPage (P10-T3)", () => {
     );
     expect(rows.map((r) => r.textContent)).toEqual([
       "DayValue",
-      "2026-12-022 tickets",
       "2026-12-09 (last 7 days)8 tickets",
+      "2026-12-022 tickets",
     ]);
   });
 
@@ -212,8 +212,8 @@ describe("format helpers", () => {
       "/app/inbox?view=all&created_from=2026-12-03&created_to=2026-12-09",
     );
     expect(dailySeries({ daily: { "2026-12-02": null, "2026-12-01": 5 } })).toEqual([
-      ["2026-12-01", 5],
       ["2026-12-02", null],
+      ["2026-12-01", 5],
     ]);
     expect(dailySeries({ daily: "nope" })).toEqual([]);
   });

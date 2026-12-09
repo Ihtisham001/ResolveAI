@@ -84,11 +84,11 @@ export function ticketsHref(evidence: Record<string, unknown>): string | null {
   return `/app/inbox?${params}`;
 }
 
-/** The daily series in the evidence (baseline and current window), oldest first. */
+/** The daily series in the evidence (current window and baseline), newest first. */
 export function dailySeries(evidence: Record<string, unknown>): [string, number | null][] {
   const daily = evidence.daily;
   if (!daily || typeof daily !== "object") return [];
   return Object.entries(daily as Record<string, unknown>)
     .map(([day, value]): [string, number | null] => [day, typeof value === "number" ? value : null])
-    .sort(([a], [b]) => a.localeCompare(b));
+    .sort(([a], [b]) => b.localeCompare(a));
 }
