@@ -8,17 +8,18 @@ Full-stack development · Machine learning · NLP · Data analytics · Generativ
 
 [![CI](https://github.com/Ihtisham001/ResolveAI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ihtisham001/ResolveAI/actions/workflows/ci.yml)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
-![Phase](https://img.shields.io/badge/phases%200--4-complete-blue)
+![Phase](https://img.shields.io/badge/phases%200--10-complete-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Budget](https://img.shields.io/badge/budget-%E2%82%B90%20%2F%20open%20source-brightgreen)
 
 </div>
 
 > [!IMPORTANT]
-> **This project is under active development.** Phases 0–4 are complete: the multi-tenant ticketing
-> core, the customer portal and the agent workspace work end to end. **The AI/ML features (Phases
-> 5–10) are planned, not implemented yet.** The *Features* table below marks which is which, and
-> progress is tracked in the [roadmap](#roadmap--status) and the [CHANGELOG](#changelog).
+> **This project is under active development.** Phases 0–10 are complete: the multi-tenant
+> ticketing core, customer portal, agent workspace, AI/ML features, analytics, SLA management and
+> business insights work end to end. **Data import, hardening and deployment (Phases 11–13) are
+> not done yet.** The *Features* table below marks which is which, and progress is tracked in the
+> [roadmap](#roadmap--status) and the [CHANGELOG](#changelog).
 
 ---
 
@@ -114,7 +115,7 @@ See [AI/ML strategy & dataset plan](docs/AI_ML_STRATEGY.md). Model evaluation re
 | 7 | Knowledge base & RAG assistant | ✅ Complete |
 | 8 | Support analytics | ✅ Complete |
 | 9 | SLA management & smart assignment | ✅ Complete (escalation rules deferred, P9-T4) |
-| 10 | AI business intelligence & anomaly detection | 🚧 In progress (P10-T1 to P10-T3 done; P10-T4, P10-T5 optional) |
+| 10 | AI business intelligence & anomaly detection | ✅ Complete (Isolation Forest P10-T4 and LLM narrative rephrasing P10-T5 deferred) |
 | 11 | Historical data import | Planned |
 | 12 | Testing, security & optimisation | Planned |
 | 13 | Docker, CI/CD & deployment | Planned |
