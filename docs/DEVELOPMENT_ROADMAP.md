@@ -1,6 +1,6 @@
 # ResolveAI — Development Roadmap
 
-> Status: **Phases 0–7 complete** (Phase 7 closed 2026-12-10, PR #58)  ·  next: Phase 8 (awaiting approval)  ·  Phase 0 deliverable 13 (approved 2026-12-01)
+> Status: **Phases 0–10 complete** (Phase 10 closed 2026-12-11, PR #65)  ·  next: Phase 11  ·  Phase 0 deliverable 13 (approved 2026-12-01)
 > Every task follows the A–H workflow (explain → files → approach → implement → test → report → docs → status) and needs approval before the next task starts.
 > Task IDs: `P<phase>-T<n>`. "DoD" = Definition of Done (tests that must pass).
 
@@ -109,13 +109,13 @@ DoD: **SQL metric tests against hand-computed fixtures** (exact expected values)
 - P9-T4 🟣 Escalation rules. Deferred (ENH, not scheduled); business-hours SLA calendars (FR-8.7) likewise.
 DoD: time-frozen unit tests (`time-machine`) for SLA math, assignment fairness tests.
 
-## Phase 10 — AI business intelligence
+## Phase 10 — AI business intelligence ✅
 - ✅ P10-T1 Daily aggregation job (idempotent). Done 2026-12-10 (Phase 10 PR A): migration 0016 `daily_ticket_metrics` (per organisation, local day and scope: all or one category); nightly `run_insights` cron (02:30 UTC) rebuilds the recent window in one transaction per organisation, so re-runs are idempotent and late resolutions/sentiment are picked up.
 - ✅ P10-T2 Z-score/rolling and trend detectors + injected-anomaly evaluation. Done 2026-12-10 (Phase 10 PR A): volume spike (weekly z-score with Poisson noise floor and absolute/relative minimums), sentiment shift (two-proportion z-test, D-P10T2-2), resolution-time increase (one-sided Mann-Whitney U on daily medians); thresholds fixed before evaluation (D-P10T2-1); findings stored in `business_insights` with evidence, inbox filter link and template narrative, one per episode (D-P10T2-3). Seeded synthetic planted-anomaly evaluation in MODEL_EVALUATION.md.
 - ✅ P10-T3 Insight storage, template narratives, insights UI with evidence links. Storage and template narratives done in PR A. Done 2026-12-10 (Phase 10 PR B): `/insights` list (status filter, at most 200) and detail with evidence, `POST /insights/{id}/status` (acknowledge, dismiss or reopen; audited on change), `POST /insights/run` (once per 10 minutes per organisation, D-P10T3-1); `/app/insights` with status tabs, cards, evidence on demand and a link to the filtered inbox. Not yet (D-P10T3-2): the sidebar badge with the new count and a mini chart; the daily series is shown as a table.
-- P10-T4 🟣 Isolation Forest detector.
-- P10-T5 🟣 LLM narrative rephrase + number validator.
-DoD: detector precision/recall on injected anomalies; narrative-number validator tests.
+- P10-T4 🟣 Isolation Forest detector. Deferred (ENH, not scheduled).
+- P10-T5 🟣 LLM narrative rephrase + number validator. Deferred (ENH, not scheduled): insights keep their template narratives (`narrative_source = 'template'`).
+DoD: detector precision/recall on injected anomalies (done, MODEL_EVALUATION.md); narrative-number validator tests (with P10-T5).
 
 ## Phase 11 — Historical data import
 - P11-T1 Upload + header sniffing + mapping suggestion.
