@@ -784,6 +784,8 @@ ROUTES: tuple[Route, ...] = (
     # Health (unversioned, used by hosting platforms).
     Route("GET", "/health", Access.PUBLIC),
     Route("GET", "/health/ready", Access.PUBLIC),
+    # Lite profile (P13): no token; a shared secret, and 404 unless inline jobs are configured.
+    Route("POST", "/internal/cron/{job}", Access.PUBLIC),
     # Pre-authentication auth endpoints (rate limited; tested in test_auth_endpoints.py).
     Route("POST", f"{API}/auth/organizations", Access.PUBLIC),
     Route("POST", f"{API}/auth/register", Access.PUBLIC),

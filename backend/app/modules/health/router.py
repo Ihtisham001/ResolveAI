@@ -91,11 +91,15 @@ async def ready(
     settings: Settings = Depends(get_settings),  # noqa: B008
 ) -> JSONResponse:
     timeout = settings.readiness_timeout_seconds
-    database_check, redis_check = await asyncio.gather(
-        _check_database(getattr(request.app.state, "db", None), timeout),
-        _check_redis(getattr(request.app.state, "redis", None), timeout),
-    )
-    checks = {"database": database_check, "redis": redis_check}
+    database = _check_database(getattr(request.app.state, "db", None), timeout)
+    if settings.job_backend == "inline":
+        # Lite profile (P13): no Redis by design; only the database is a dependency.
+        checks = {"database": await database}
+    else:
+        database_check, redis_check = await asyncio.gather(
+            database, _check_redis(getattr(request.app.state, "redis", None), timeout)
+        )
+        checks = {"database": database_check, "redis": redis_check}
     is_ready = all(check.status == "ok" for check in checks.values())
     body = ReadinessResponse(status="ready" if is_ready else "not_ready", checks=checks)
     return JSONResponse(body.model_dump(), status_code=200 if is_ready else 503)

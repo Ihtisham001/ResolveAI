@@ -5,6 +5,7 @@ Run locally:  ``uv run uvicorn app.main:app --reload``
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI
 
@@ -39,6 +40,21 @@ from app.modules.sla.router import router as sla_router
 from app.modules.tickets.router import portal_router as tickets_portal_router
 from app.modules.tickets.router import router as tickets_router
 from app.modules.users.router import router as users_router
+from app.worker.cron_router import router as cron_router
+
+if TYPE_CHECKING:
+    from app.worker.inline import InlineQueue
+
+
+def _inline_queue(settings: Settings, db: Database | None) -> "InlineQueue":
+    # Imported here: the ML runtime is loaded only by processes that run jobs.
+    from app.modules.ai_triage.service import ModelCache
+    from app.modules.similarity.service import EmbedderCache
+    from app.worker.inline import InlineQueue, worker_jobs
+
+    functions, crons = worker_jobs()
+    ctx: dict[str, Any] = {"db": db, "models": ModelCache(), "embedder": EmbedderCache()}
+    return InlineQueue(functions, crons, ctx, concurrency=settings.inline_job_concurrency)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -49,9 +65,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # One connection pool and one Redis client per process, closed on shutdown.
         app.state.db = Database.from_settings(settings)
-        app.state.redis = create_redis(settings)
-        # Job queue for ticket analysis (P5-T8); enqueue failures never fail a request.
-        app.state.queue = create_queue(settings)
+        if settings.job_backend == "inline":
+            # Lite profile (P13): no Redis; jobs run in this process (app/worker/inline.py).
+            app.state.redis = None
+            app.state.queue = _inline_queue(settings, app.state.db)
+        else:
+            app.state.redis = create_redis(settings)
+            # Job queue for ticket analysis (P5-T8); enqueue failures never fail a request.
+            app.state.queue = create_queue(settings)
         app.state.query_embedder = QueryEmbedder()  # loads the embedder on the first KB search
         app.state.llm = llm_from_settings(settings)  # P7-T4: none (passages only) by default
         # Auth endpoints answer 503 until both a database and a JWT secret are configured.
@@ -63,10 +84,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            # Jobs first: inline jobs use the database pool.
+            await app.state.queue.aclose()
+            if app.state.redis is not None:
+                await app.state.redis.aclose()
             if app.state.db is not None:
                 await app.state.db.dispose()
-            await app.state.redis.aclose()
-            await app.state.queue.aclose()
 
     app = FastAPI(
         lifespan=lifespan,
@@ -94,6 +117,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Health is unversioned (used by hosting platforms); domain routers mount under api_v1_prefix.
     app.include_router(health_router)
+    # Scheduled jobs of the lite profile (P13); 404 unless inline jobs and a cron secret are set.
+    app.include_router(cron_router)
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
     app.include_router(users_router, prefix=settings.api_v1_prefix)
     app.include_router(tickets_router, prefix=settings.api_v1_prefix)
