@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the manual-run check that CI passed for the commit
 
 concurrency:
   group: deploy-demo
@@ -27,30 +28,45 @@ concurrency:
 jobs:
   deploy:
     # Only CI runs for pushes to this repository's main (never a pull request whose branch is
-    # also called main), and only when they passed. A manual run deploys main's head.
+    # also called main), and only when they passed. A manual run must be started on main.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-      MIGRATION_URL: ${{ secrets.RESOLVEAI_DEMO_MIGRATION_DATABASE_URL }}
-      HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
     steps:
-      - name: Check configuration
+      # Secrets are passed only to the steps that use them, and never on a command line.
+      - name: Check configuration and that this commit is main's head and passed CI
         id: config
+        env:
+          MIGRATION_URL: ${{ secrets.RESOLVEAI_DEMO_MIGRATION_DATABASE_URL }}
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           if [[ -z "$MIGRATION_URL" || -z "$HOOK_URL" ]]; then
             echo "Deploy secrets not set: nothing to deploy." >> "$GITHUB_STEP_SUMMARY"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          elif [[ "$HOOK_URL" != https://api.render.com/deploy/* ]]; then
-            echo "RENDER_DEPLOY_HOOK_URL is not a Render deploy hook" >&2; exit 1
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          if [[ "$HOOK_URL" != https://api.render.com/deploy/*\?key=* ]]; then
+            echo "RENDER_DEPLOY_HOOK_URL is not a Render deploy hook" >&2; exit 1
+          fi
+          # A CI run that finishes after a newer commit's must not roll the demo back.
+          head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [[ "$head" != "$SHA" ]]; then
+            echo "$SHA is no longer main's head ($head): skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success" --jq .total_count)
+          if [[ "$passed" -lt 1 ]]; then
+            echo "CI has not passed for $SHA on a push to main" >&2; exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.config.outputs.ready == 'true'
@@ -62,16 +78,23 @@ jobs:
         if: steps.config.outputs.ready == 'true'
         run: docker build --target prod -t resolveai-backend:prod backend
 
+      # Runs before the new code is live, so a migration must keep working with the code still
+      # serving (expand first, drop in a later release). A failure here stops the deploy.
       - name: Migrate the demo database and sync the model registry (owner role)
         if: steps.config.outputs.ready == 'true'
+        env:
+          RESOLVEAI_MIGRATION_DATABASE_URL: ${{ secrets.RESOLVEAI_DEMO_MIGRATION_DATABASE_URL }}
         run: >-
-          docker run --rm -e RESOLVEAI_MIGRATION_DATABASE_URL="$MIGRATION_URL"
+          docker run --rm -e RESOLVEAI_MIGRATION_DATABASE_URL
           resolveai-backend:prod
           sh -c "alembic upgrade head && python -m app.modules.ml_models sync"
 
+      # Render answers 200 once the deploy is queued; it builds and health-checks afterwards.
       - name: Deploy this commit on Render
         if: steps.config.outputs.ready == 'true'
+        env:
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${HOOK_URL}&ref=${SHA}")
+          status=$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' -X POST "${HOOK_URL}&ref=${SHA}")
           echo "Render deploy hook: HTTP $status for ${SHA}" >> "$GITHUB_STEP_SUMMARY"
           [[ "$status" == 200 || "$status" == 202 ]]
