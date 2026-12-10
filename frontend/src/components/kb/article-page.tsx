@@ -52,7 +52,7 @@ function Loaded({ articleId }: { articleId: string }) {
   const article = useArticle(articleId);
   if (article.isPending) {
     return (
-      <div aria-busy aria-label="Loading article" className="flex flex-col gap-2">
+      <div role="status" aria-busy aria-label="Loading article" className="flex flex-col gap-2">
         <div className="h-7 w-64 animate-pulse rounded bg-muted" />
         <div className="h-40 animate-pulse rounded-lg bg-muted/50" />
       </div>

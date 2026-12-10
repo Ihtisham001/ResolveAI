@@ -88,7 +88,7 @@ export function AiPanel({
       </div>
 
       {analysis.isPending ? (
-        <div aria-busy aria-label="Loading AI triage" className="flex flex-col gap-2">
+        <div role="status" aria-busy aria-label="Loading AI triage" className="flex flex-col gap-2">
           <div className="h-4 w-40 animate-pulse rounded bg-muted" />
           <div className="h-12 animate-pulse rounded-lg bg-muted/50" />
         </div>

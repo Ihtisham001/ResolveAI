@@ -46,7 +46,7 @@ function Profile({ customerId, ticketId }: { customerId: string; ticketId: strin
   const profile = useCustomerProfile(customerId);
   if (profile.isPending) {
     return (
-      <div aria-busy aria-label="Loading customer" className="flex flex-col gap-2">
+      <div role="status" aria-busy aria-label="Loading customer" className="flex flex-col gap-2">
         <div className="h-4 w-32 animate-pulse rounded bg-muted" />
         <div className="h-4 w-44 animate-pulse rounded bg-muted" />
         <div className="h-16 animate-pulse rounded-lg bg-muted/50" />

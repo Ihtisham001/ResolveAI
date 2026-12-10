@@ -161,7 +161,7 @@ export function KbListPage() {
       )}
 
       {articles.isPending ? (
-        <div aria-busy aria-label="Loading articles" className="flex flex-col gap-2">
+        <div role="status" aria-busy aria-label="Loading articles" className="flex flex-col gap-2">
           <div className="h-14 animate-pulse rounded-lg bg-muted/50" />
           <div className="h-14 animate-pulse rounded-lg bg-muted/50" />
         </div>

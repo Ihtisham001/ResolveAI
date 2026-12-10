@@ -102,7 +102,12 @@ export function NotificationBell() {
         </PopoverHeader>
         <div className="max-h-[min(24rem,70vh)] overflow-y-auto px-1 pb-1">
           {list.isPending ? (
-            <div aria-busy aria-label="Loading notifications" className="flex flex-col gap-2 p-2">
+            <div
+              role="status"
+              aria-busy
+              aria-label="Loading notifications"
+              className="flex flex-col gap-2 p-2"
+            >
               <div className="h-10 animate-pulse rounded-md bg-muted" />
               <div className="h-10 animate-pulse rounded-md bg-muted" />
             </div>

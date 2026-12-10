@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - API security headers (SEC-FU-2, Phase 12 PR A): every API response carries `nosniff`, `X-Frame-Options: DENY`, a `default-src 'none'` CSP, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin` and `Cache-Control: no-store` unless it sets its own. Dependency audit workflow (pip-audit and pnpm audit; lockfile changes, main, weekly).
 
+### Fixed
+- Accessibility (Phase 12 axe audit): loading placeholders in the ticket workspace, knowledge base and notifications were labelled without a role, so screen readers ignored them (now status regions); the light theme's destructive colour failed WCAG AA contrast on its tinted buttons (now red-700). `e2e/accessibility.spec.ts` checks the main pages against WCAG 2.1 A/AA with axe-core (`@axe-core/playwright` 4.14.1, dev only).
+
 ### Changed
 - Phase 10 closed (2026-12-11). Isolation Forest (P10-T4) and LLM narrative rephrasing with a number validator (P10-T5) are deferred as optional enhancements; insights keep their template narratives.
 
