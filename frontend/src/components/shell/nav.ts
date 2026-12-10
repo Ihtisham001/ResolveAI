@@ -11,6 +11,7 @@ import {
   Lightbulb,
   type LucideIcon,
   Settings,
+  Upload,
   UsersRound,
 } from "lucide-react";
 
@@ -61,6 +62,7 @@ export const STAFF_NAV: readonly NavItem[] = [
     icon: Lightbulb,
     permissions: ["analytics.view"],
   },
+  { href: "/app/imports", label: "Imports", icon: Upload, permissions: ["imports.manage"] },
   {
     href: "/app/settings",
     label: "Settings",

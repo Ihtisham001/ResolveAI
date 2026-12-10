@@ -6,7 +6,8 @@
  * OpenAPI types (./types.ts); errors are ApiError (./problem.ts).
  *
  * Request bodies are JSON, or `FormData` for multipart uploads (P3-T6): the browser then writes
- * the `multipart/form-data` Content-Type with its boundary, so this module never sets it.
+ * the `multipart/form-data` Content-Type with its boundary, so this module never sets it. A `Blob`
+ * (a picked file) is sent as it is, with the caller's `contentType` (P11-T4: CSV imports).
  * `responseType: "blob"` returns a binary response (attachment downloads) as a Blob.
  *
  * Authentication is a hook: `getAccessToken` (supplied by the session layer, P2-T7.4) returns the
@@ -22,8 +23,13 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface ApiRequestOptions {
   method?: HttpMethod;
-  /** Sent as JSON; a `FormData` is sent as `multipart/form-data` (boundary set by the browser). */
+  /**
+   * Sent as JSON; a `FormData` is sent as `multipart/form-data` (boundary set by the browser); a
+   * `Blob` is sent as raw bytes with `contentType`.
+   */
   body?: unknown;
+  /** Content-Type of a `Blob` body (required with one). */
+  contentType?: string;
   /** `"blob"`: return the response body as a Blob instead of parsed JSON (downloads). */
   responseType?: "json" | "blob";
   headers?: Record<string, string>;
@@ -103,8 +109,14 @@ export function createApiClient(options: ApiClientOptions = {}): ApiFetch {
     if (request.csrf) headers.set("X-Requested-With", "XMLHttpRequest");
     const token = options.getAccessToken?.();
     if (token) headers.set("Authorization", `Bearer ${token}`);
-    let body: string | FormData | undefined;
-    if (request.body instanceof FormData) {
+    let body: string | FormData | Blob | undefined;
+    if (request.body instanceof Blob) {
+      // The caller names the type: a picked file's own `type` depends on the operating system
+      // (a CSV can be `application/vnd.ms-excel` on Windows).
+      if (!request.contentType) throw new TypeError("a Blob body needs a contentType");
+      headers.set("Content-Type", request.contentType);
+      body = request.body;
+    } else if (request.body instanceof FormData) {
       // The browser sets `multipart/form-data; boundary=...`; a Content-Type set here would
       // lack the boundary and break the upload.
       headers.delete("Content-Type");

@@ -95,11 +95,20 @@ test("admin and agent log in to the staff app shell", async ({ page, request }) 
     await expect(page.getByTestId("signed-in-role")).toHaveText(role);
     const nav = page.getByRole("navigation", { name: "Main" });
     // Both staff roles hold tickets.read.all and kb.read, so both see the inbox (P4-T1) and the
-    // knowledge base (P7-T1); only admins hold tickets.assign.any (Workload, P9-T3), analytics.view (Analytics, P8-T3; Insights, P10-T3) and the settings
+    // knowledge base (P7-T1); only admins hold tickets.assign.any (Workload, P9-T3), analytics.view (Analytics, P8-T3; Insights, P10-T3), imports.manage (Imports, P11-T4) and the settings
     // permissions (P4-T6).
     await expect(nav.getByRole("link")).toHaveText(
       role === "admin"
-        ? ["Home", "Inbox", "Knowledge base", "Workload", "Analytics", "Insights", "Settings"]
+        ? [
+            "Home",
+            "Inbox",
+            "Knowledge base",
+            "Workload",
+            "Analytics",
+            "Insights",
+            "Imports",
+            "Settings",
+          ]
         : ["Home", "Inbox", "Knowledge base"],
     );
     await expect(page.getByRole("heading", { name: `Welcome, ${user.fullName}` })).toBeVisible();
