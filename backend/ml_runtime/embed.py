@@ -72,8 +72,13 @@ class Embedder:
         options = ort.SessionOptions()
         options.intra_op_num_threads = THREADS
         options.inter_op_num_threads = 1
+        # Memory, not results (P13: the hosted API has 512 MB): without the CPU arena and the
+        # memory-pattern planner, inference no longer keeps ~40 MiB of buffers it reserved once.
+        options.enable_cpu_mem_arena = False
+        options.enable_mem_pattern = False
         session = ort.InferenceSession(
-            artifacts.read_checked(spec, models_dir, artifacts.ONNX_FILE),
+            # From the checked path, not from bytes: the bytes buffer would stay with the process.
+            str(artifacts.checked_path(spec, models_dir, artifacts.ONNX_FILE)),
             sess_options=options,
             providers=["CPUExecutionProvider"],
         )

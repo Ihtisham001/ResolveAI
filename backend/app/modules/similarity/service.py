@@ -12,6 +12,7 @@ organisation.
   row because a missing vector already means "not embedded".
 """
 
+import threading
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,15 +36,32 @@ logger = get_logger("app.similarity")
 TASK = "embedding"
 
 
+_SHARED: dict[tuple[str, str], Embedder] = {}
+_SHARED_LOCK = threading.Lock()
+
+
 def load_embedder(row: MlModel, models_dir: Path | None = None) -> Embedder:
-    """The embedder for a registry row; its version and hash must be the lock's."""
+    """The embedder for a registry row; its version and hash must be the lock's.
+
+    One instance per version and directory in a process (P13): the API's query embedder and the
+    inline jobs' embedder share it instead of holding two ~125 MiB copies. ONNX Runtime sessions
+    and tokenizers may be used from several threads at once.
+    """
     spec = artifacts.spec_for_version(row.version)
     if spec.task != row.task or spec.sha256[spec.model_file] != row.sha256:
         raise ArtifactError(f"{row.version}: registry row differs from the lock")
+    key = (spec.version, str(models_dir))
+    with _SHARED_LOCK:
+        if key not in _SHARED:
+            _SHARED[key] = _load(spec, models_dir)
+        return _SHARED[key]
+
+
+def _load(spec: artifacts.ModelSpec, models_dir: Path | None) -> Embedder:
     embedder = Embedder.from_spec(spec, models_dir)
     if embedder.info.dimension != DIMENSION:
         raise ArtifactError(
-            f"{row.version}: {embedder.info.dimension}-d, the table holds {DIMENSION}"
+            f"{spec.version}: {embedder.info.dimension}-d, the table holds {DIMENSION}"
         )
     return embedder
 
