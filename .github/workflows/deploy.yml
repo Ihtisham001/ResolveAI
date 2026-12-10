@@ -1,0 +1,77 @@
+# Hosted demo deploy (P13, docs/DEPLOYMENT_STRATEGY.md §4). After CI passes on a push to main:
+# build the production image of that exact commit, run its Alembic migrations and model-registry
+# sync against Neon with the owner role, then deploy that commit on Render via its deploy hook.
+# Render's free plan has no pre-deploy command, and render.yaml turns auto-deploy off, so the
+# schema is always migrated before the code that needs it starts.
+#
+# Idle (skipped, green) until these repository secrets exist:
+#   RESOLVEAI_DEMO_MIGRATION_DATABASE_URL  postgresql+psycopg://resolveai_owner:…@…/resolveai?sslmode=require
+#   RENDER_DEPLOY_HOOK_URL                 Render > service > Settings > Deploy Hook (a secret URL)
+# The frontend deploys through Vercel's Git integration and needs nothing here.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only CI runs for pushes to this repository's main (never a pull request whose branch is
+    # also called main), and only when they passed. A manual run deploys main's head.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      MIGRATION_URL: ${{ secrets.RESOLVEAI_DEMO_MIGRATION_DATABASE_URL }}
+      HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [[ -z "$MIGRATION_URL" || -z "$HOOK_URL" ]]; then
+            echo "Deploy secrets not set: nothing to deploy." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$HOOK_URL" != https://api.render.com/deploy/* ]]; then
+            echo "RENDER_DEPLOY_HOOK_URL is not a Render deploy hook" >&2; exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.config.outputs.ready == 'true'
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - name: Build the production image of this commit
+        if: steps.config.outputs.ready == 'true'
+        run: docker build --target prod -t resolveai-backend:prod backend
+
+      - name: Migrate the demo database and sync the model registry (owner role)
+        if: steps.config.outputs.ready == 'true'
+        run: >-
+          docker run --rm -e RESOLVEAI_MIGRATION_DATABASE_URL="$MIGRATION_URL"
+          resolveai-backend:prod
+          sh -c "alembic upgrade head && python -m app.modules.ml_models sync"
+
+      - name: Deploy this commit on Render
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${HOOK_URL}&ref=${SHA}")
+          echo "Render deploy hook: HTTP $status for ${SHA}" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$status" == 200 || "$status" == 202 ]]

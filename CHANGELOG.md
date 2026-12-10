@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - API security headers (SEC-FU-2, Phase 12 PR A): every API response carries `nosniff`, `X-Frame-Options: DENY`, a `default-src 'none'` CSP, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin` and `Cache-Control: no-store` unless it sets its own. Dependency audit workflow (pip-audit and pnpm audit; lockfile changes, main, weekly).
 - Lite job backend for free hosting (Phase 13): `RESOLVEAI_JOB_BACKEND=inline` runs the worker's jobs (same functions and timeouts) as tasks in the API process with no Redis and no worker; `POST /internal/cron/{job}` with `X-Cron-Secret` starts a scheduled job (404 unless inline mode and a 32+ character `RESOLVEAI_CRON_SECRET` are set); `.github/workflows/cron.yml` calls it every 15 minutes and nightly once the demo URL and secret are configured. Readiness checks only the database in inline mode.
+- Production image (Phase 13): `backend/Dockerfile` target `prod`, with the released models baked in and hash-checked at build time, running as a non-root user. With every model loaded and jobs inline, the API peaks at ~360 MiB under the free tier's 512 MB; CI measures this on every run.
+- Hosted demo deploy (Phase 13): `render.yaml` and `.github/workflows/deploy.yml`, which migrates the demo database and then deploys the exact commit CI tested; idle until its secrets are configured.
+
+### Fixed
+- The API's memory use with the ONNX embedder (Phase 13): the model is loaded from its file instead of from a bytes copy, ONNX Runtime no longer keeps its arena and planned buffers, and the knowledge base search shares the jobs' embedder instead of loading a second one.
 
 ### Fixed
 - Accessibility (Phase 12 axe audit): loading placeholders in the ticket workspace, knowledge base and notifications were labelled without a role, so screen readers ignored them (now status regions); the light theme's destructive colour failed WCAG AA contrast on its tinted buttons (now red-700). `e2e/accessibility.spec.ts` checks the main pages against WCAG 2.1 A/AA with axe-core (`@axe-core/playwright` 4.14.1, dev only).

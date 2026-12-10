@@ -1,0 +1,41 @@
+# Render Blueprint for the hosted demo's API (P13, docs/DEPLOYMENT_STRATEGY.md §3 "lite").
+# Free web service: 0.1 CPU, 512 MB (the prod image peaks at ~360 MiB, measured in CI by
+# infra/scripts/check-prod-memory.sh), spins down after 15 idle minutes.
+#
+# Render builds the Dockerfile's last stage (`prod`); there is no target field. Free services
+# have no pre-deploy command, so deploys are driven by .github/workflows/deploy.yml: after CI
+# passes on main it migrates the database with the owner role, then calls this service's deploy
+# hook for that exact commit. Auto-deploy is off so a deploy never runs ahead of its migration.
+services:
+  - type: web
+    name: resolveai-api
+    runtime: docker
+    plan: free
+    # Cannot be changed after creation.
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    autoDeployTrigger: "off"
+    # Liveness, not readiness: Neon scales to zero, and a cold database must not fail the deploy.
+    healthCheckPath: /health
+    envVars:
+      - key: RESOLVEAI_ENVIRONMENT
+        value: production
+      - key: RESOLVEAI_JOB_BACKEND
+        value: inline
+      # Render's disk is ephemeral (D-07): uploads answer 403 attachments-disabled.
+      - key: RESOLVEAI_ATTACHMENTS_ENABLED
+        value: "false"
+      - key: RESOLVEAI_LLM_PROVIDER
+        value: none
+      # Neon, as the runtime role: postgresql+psycopg://resolveai_app:…@…/resolveai?sslmode=require
+      - key: RESOLVEAI_DATABASE_URL
+        sync: false
+      # The Vercel frontend's https URL (links in invitation emails; must be https in production).
+      - key: RESOLVEAI_PUBLIC_APP_URL
+        sync: false
+      - key: RESOLVEAI_JWT_SECRET
+        generateValue: true
+      # The same value as the GitHub secret RESOLVEAI_CRON_SECRET (openssl rand -hex 32).
+      - key: RESOLVEAI_CRON_SECRET
+        sync: false
