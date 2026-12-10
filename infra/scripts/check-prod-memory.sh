@@ -30,5 +30,12 @@ kill "$sampler"; sampler=""
 
 oom="$(docker inspect "$container" --format '{{.State.OOMKilled}}')"
 peak="$(awk '{print $1}' "$samples" | sort -h | tail -1)"
-echo "peak memory: $peak of 512MiB over $(wc -l < "$samples") samples; OOM killed: $oom"
+# The kernel's own high-water mark (cgroup v2), exact where docker stats only samples.
+cgroup_peak="$(docker exec "$container" cat /sys/fs/cgroup/memory.peak 2>/dev/null || true)"
+[[ -n "$cgroup_peak" ]] && cgroup_peak="$((cgroup_peak / 1048576))MiB" || cgroup_peak="n/a"
+echo "peak memory: cgroup $cgroup_peak, docker stats $peak over $(wc -l < "$samples") samples (limit 512MiB); OOM killed: $oom"
 [[ "$oom" == false ]] || { "${compose[@]}" logs --tail=50 api-prod; exit 1; }
+# A job that fails inline never fails a request; its only trace is this log line.
+failed="$(docker logs "$container" 2>&1 | grep -c inline_job_failed || true)"
+echo "inline job failures: $failed"
+[[ "$failed" == 0 ]] || { docker logs "$container" 2>&1 | grep inline_job_failed; exit 1; }

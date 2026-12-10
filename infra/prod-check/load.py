@@ -2,7 +2,8 @@
 
 Standard library only. Creates an organization, portal tickets (analysis + embedding run in the
 API process), published KB articles (indexing), KB searches (query embedder), similar-ticket
-lookups and every cron job. Exits non-zero if any ticket is left unanalysed.
+lookups and every cron job. Exits non-zero if a ticket is left unanalysed, KB search finds
+nothing by meaning, or a similar-ticket lookup is not ready.
 """
 
 import json
@@ -120,7 +121,8 @@ def main(tickets: int) -> None:
     cron = {"X-Cron-Secret": os.environ["RESOLVEAI_PROD_CHECK_CRON_SECRET"]}
     jobs = ["sweep_unanalysed", "sweep_unembedded", "sweep_unindexed", "sweep_sla", "run_insights"]
     for job in jobs:
-        ok(call("POST", f"/internal/cron/{job}", headers=cron, base=BASE), 202)
+        _, _, started = ok(call("POST", f"/internal/cron/{job}", headers=cron, base=BASE), 202)
+        print(f"cron {job}: 202 started={started['started']}")
     deadline = time.monotonic() + 180
     pending = set(ids)
     while pending and time.monotonic() < deadline:
@@ -130,13 +132,31 @@ def main(tickets: int) -> None:
             if status == 200 and latest.get("status") == "success":
                 pending.discard(ticket_id)
         time.sleep(1)
-    for query in ["refund charged twice", "parcel tracking", "change billing address"]:
-        ok(call("GET", "/kb/search?q=" + urllib.request.quote(query), admin), 200)
-    for ticket_id in ids[:10]:
-        ok(call("GET", f"/tickets/{ticket_id}/similar", admin), 200)
     print(f"tickets={len(ids)} analysed={len(ids) - len(pending)}")
     if pending:
         sys.exit(f"{len(pending)} tickets not analysed")
+    # The articles are indexed by inline jobs: a match "by meaning" shows both the article
+    # chunks and the query were embedded.
+    deadline = time.monotonic() + 120
+    while True:
+        _, _, found = ok(call("GET", "/kb/search?q=refund%20charged%20twice", admin), 200)
+        meaning = [h for h in found["results"] if "meaning" in h["matched_by"]]
+        if (found["mode"] == "hybrid" and meaning) or time.monotonic() > deadline:
+            break
+        time.sleep(2)
+    print(
+        f"kb search: mode={found['mode']} results={len(found['results'])} by_meaning={len(meaning)}"
+    )
+    if found["mode"] != "hybrid" or not meaning:
+        sys.exit("KB search found no article by meaning (indexing or query embedding failed)")
+    states, matches = [], 0
+    for ticket_id in ids[:10]:
+        _, _, similar = ok(call("GET", f"/tickets/{ticket_id}/similar", admin), 200)
+        states.append(similar["state"])
+        matches += len(similar["items"])
+    print(f"similar: states={sorted(set(states))} matches={matches} over {len(states)} tickets")
+    if set(states) != {"ready"} or not matches:
+        sys.exit("similar-ticket lookup is not ready (tickets not embedded)")
 
 
 if __name__ == "__main__":
