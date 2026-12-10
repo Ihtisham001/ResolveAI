@@ -288,6 +288,20 @@ def insert_for(
                 "'2026-12-08', '2026-11-04', '2026-12-01', 1, 1, 1, '{}'::jsonb, 'P', 'probe')",
                 (new, org),
             )
+        case "import_jobs":
+            return (
+                "INSERT INTO import_jobs (id, organization_id, uploaded_by, original_filename, "
+                "file_size, file_sha256, encoding, delimiter, headers, preview, total_rows, "
+                "status) VALUES (%s, %s, %s, 'p.csv', 1, sha256('p'), 'utf-8', ',', '[]', "
+                "'[]', 1, 'cancelled')",
+                (new, org, admin),
+            )
+        case "import_row_errors":
+            return (
+                "INSERT INTO import_row_errors (id, organization_id, import_job_id, row_number, "
+                "kind, errors, raw_row) VALUES (%s, %s, %s, 3, 'duplicate', '[]', '{}')",
+                (new, org, rows["import_jobs"]),
+            )
         case "sla_policies":
             return (
                 "INSERT INTO sla_policies (id, organization_id, name, priority, "

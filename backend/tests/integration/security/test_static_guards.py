@@ -34,6 +34,8 @@ UNBOUND_SESSION_ALLOWED = {
     "sla_attention_tickets(), which returns ids; record_alert then binds the organisation",
     ("modules/insights/pipeline.py", "run_insights"): "calls only the SECURITY DEFINER "
     "insight_organizations(), which returns ids; run_for_organization then binds each",
+    ("modules/imports/jobs.py", "sweep_imports"): "calls only the SECURITY DEFINER "
+    "stalled_import_jobs(), which returns ids; process_import then binds the organisation",
 }
 # (file, function) -> why session.get() (identity-map lookup without SQL) is safe there.
 SESSION_GET_ALLOWED = {

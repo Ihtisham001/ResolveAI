@@ -238,6 +238,17 @@ Implemented in P10-T3 (`backend/app/modules/insights/router.py`), all for `analy
 | GET | `/imports/{id}/errors.csv` | Ad: error report |
 | POST | `/imports/{id}/cancel` | Ad |
 
+Implemented in P11-T1 to P11-T3 (`backend/app/modules/imports/router.py`), all for `imports.manage` (admins):
+- `GET /imports/fields`: the 14 import fields (`key`, `label`, `required`, `description`). Required: `subject`, `description`, `created_at`, and `customer_email` or `customer_external_id`.
+- `POST /imports?filename=tickets.csv`: **D-P11T1-3** the body is the CSV itself (`Content-Type: text/csv`, else 415), read while it streams in and refused at the first byte over 9.5 MiB (413; the Next.js proxy forwards at most 10 MiB). `.csv`, `.tsv` or `.txt` names only. The file is sniffed at once (encoding, delimiter, header, row count, five preview rows); a file that cannot be read is 422 with the reason (binary or Excel files, unknown encoding, NUL characters, duplicate or empty column names, more than 50 columns or 100,000 rows, broken quoting). 201: the job in `uploaded` with `headers`, `preview`, `mapping` (the suggestion, already saved), `suggested_mapping`, `mapping_problems` and `options` (`day_first` true, `analyse` false). At most `import_uploads_per_hour` (default 5) uploads per organisation per hour, else 429 with `Retry-After`. Audited as `import_uploaded`.
+- `GET /imports` (newest 50, no files) and `GET /imports/{id}`: status (`uploaded`, `validating`, `ready`, `importing`, `completed`, `failed`, `cancelled`), `counts` (`total`, `processed`, `valid`, `duplicates`, `errors`, `imported`, `new_customers`), `failure_reason` and the lifecycle times. The page polls the detail while the worker owns the job.
+- `PUT /imports/{id}/mapping` `{mapping: {field: column}, options: {day_first, analyse}}`: from `uploaded`, `ready` or `failed`; any change sends the job back to `uploaded`, so the dry run must be repeated. Problems are returned in `mapping_problems`, not refused, so a half-done mapping can be saved.
+- `POST /imports/{id}/validate`: the dry run (202, background). 409 while the mapping has problems or from another state. Replaces the previous dry run's row issues.
+- `POST /imports/{id}/start`: only from `ready` (after a dry run of the current mapping) with at least one valid row (202, background); 409 otherwise, and 409 while another import of the organisation is `importing`. Audited as `import_started`; completion as `import_completed` with the counts.
+- `POST /imports/{id}/cancel`: from any state but `completed` and `cancelled`; a running import is rolled back. Drops the stored file. Audited as `import_cancelled`.
+- `GET /imports/{id}/issues?kind=error|duplicate`: the first 200 refused or duplicate rows by row number (spreadsheet rows: the header is row 1), each with its problems by field and its raw values.
+- `GET /imports/{id}/errors.csv`: every stored issue (at most 5,000 per job; the counts stay exact) as CSV with a UTF-8 BOM: row, kind, problems, then the file's own columns, cells that a spreadsheet would evaluate prefixed with `'`. Audited as `import_errors_exported`.
+
 ### ML monitoring, notifications, audit, system
 | GET | `/ml/models` | Ad: active models + offline metrics |
 |---|---|---|

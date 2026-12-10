@@ -25,7 +25,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 from app.core.models import created_at, uuid_pk
 
-REASONS = ("created", "sweep", "manual")
+REASONS = ("created", "sweep", "manual", "import")  # "import": P11, migration 0017
 STATUSES = ("success", "partial", "failed")
 SENTIMENT_LABELS = ("negative", "neutral", "positive")
 

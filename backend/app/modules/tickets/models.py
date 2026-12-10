@@ -199,6 +199,23 @@ class Ticket(Base):
         Index(
             "ix_tickets_organization_id_sla_next_due_at", "organization_id", "sla_next_due_at", "id"
         ),
+        # P11 (migration 0017): which import created a ticket, and the import duplicate check.
+        _org_fk(["import_job_id"], "import_jobs"),
+        CheckConstraint(
+            "import_job_id IS NULL OR source = 'import'", name="import_job_only_for_imports"
+        ),
+        Index(
+            "ix_tickets_organization_id_import_job_id",
+            "organization_id",
+            "import_job_id",
+            postgresql_where=text("import_job_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_tickets_organization_id_content_hash",
+            "organization_id",
+            "content_hash",
+            postgresql_where=text("content_hash IS NOT NULL"),
+        ),
         Index(
             "ix_tickets_subject_trgm",
             "subject",
@@ -228,6 +245,7 @@ class Ticket(Base):
     source: Mapped[str] = mapped_column(Text, server_default=text("'portal'"))
     external_ref: Mapped[str | None] = mapped_column(Text)
     content_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    import_job_id: Mapped[uuid.UUID | None]
     sla_policy_id: Mapped[uuid.UUID | None]
     first_response_due_at: Mapped[datetime | None]
     resolution_due_at: Mapped[datetime | None]

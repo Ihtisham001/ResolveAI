@@ -39,6 +39,7 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
     analysis, link, article, chunk, suggestion = uuid7(), uuid7(), uuid7(), uuid7(), uuid7()
     sla_policy = uuid7()
     insight = uuid7()
+    import_job, import_issue = uuid7(), uuid7()
     # The tickets' own customer, so the organisation's fixture customer stays unreferenced
     # (deletable: the harness's DELETE positive control).
     customer = uuid7()
@@ -151,6 +152,19 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
             "'2026-11-24', 40, 10, 5, '{}'::jsonb, 'Tickets rose.', 'harness')",
             (insight, org.id),
         )
+        # P11: a cancelled import job (its file dropped) and one stored row issue.
+        conn.execute(
+            "INSERT INTO import_jobs (id, organization_id, uploaded_by, original_filename, "
+            "file_size, file_sha256, encoding, delimiter, headers, preview, total_rows, status) "
+            "VALUES (%s, %s, %s, 'old.csv', 10, sha256('x'), 'utf-8', ',', '[]', '[]', 1, "
+            "'cancelled')",
+            (import_job, org.id, org.admin_id),
+        )
+        conn.execute(
+            "INSERT INTO import_row_errors (id, organization_id, import_job_id, row_number, kind, "
+            "errors, raw_row) VALUES (%s, %s, %s, 2, 'error', '[]', '{}')",
+            (import_issue, org.id, import_job),
+        )
         # P9-T1: an inactive SLA policy (affects no ticket).
         conn.execute(
             "INSERT INTO sla_policies (id, organization_id, name, priority, "
@@ -181,6 +195,8 @@ def create_ticket_rows(urls: StackUrls, org: Org) -> dict[str, uuid.UUID]:
         "sla_policies": sla_policy,
         "daily_ticket_metrics": category,  # keyed by its category (unique to this organisation)
         "business_insights": insight,
+        "import_jobs": import_job,
+        "import_row_errors": import_issue,
         "agent_profiles": org.customer_user_id,  # keyed by its user
         "agent_skills": org.customer_user_id,  # one skill: keyed by its user
         SPARE_TICKET: spare,

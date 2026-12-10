@@ -341,11 +341,15 @@ this size.
 **audit_logs**: security/admin events, separate from ticket history
 - `id` PK · `organization_id` nullable (pre-auth events) · `actor_user_id` · `action` (login_success, login_failed, user_invited, role_changed, sla_policy_updated, export_downloaded, …) · `entity_type` · `entity_id` · `ip inet` · `metadata jsonb` · `created_at`. Append-only privileges.
 
-**import_jobs**
-- `id` PK · `organization_id` · `uploaded_by` · `original_filename` · `storage_key` · `status` (uploaded, mapping, validating, ready, importing, completed, failed, cancelled) · `dry_run bool` · `column_mapping jsonb` · `total_rows`, `valid_rows`, `imported_rows`, `duplicate_rows`, `error_rows` · `started_at`, `finished_at` · `created_at`
+**import_jobs** *(migration 0017, P11)*
+- `id` PK · `organization_id` · `uploaded_by` (composite FK → users) · `original_filename` (1–255) · `file_size`, `file_sha256` · `file_content bytea` (**D-P11T1-1**: the file is stored in the row, not on disk, because the API and the worker share no disk on the hosted demo; dropped when the job completes or is cancelled, kept when it fails so it can be run again) · `encoding` (utf-8, utf-16, windows-1252), `delimiter`, `headers jsonb`, `preview jsonb`, `total_rows` (sniffed at upload) · `column_mapping jsonb` (field → column), `options jsonb` (`day_first`, `analyse`, `started_by`) · `status` (uploaded, validating, ready, importing, completed, failed, cancelled; the planned `mapping` state was not needed: a mapping change returns the job to `uploaded`, and the `dry_run` flag became the `validating`/`ready` states) · counters `processed_rows`, `valid_rows`, `duplicate_rows`, `error_rows`, `imported_rows`, `created_customers` · `failure_reason` · `validated_at`, `started_at`, `finished_at`, `created_at`, `updated_at`
+- Unique partial index: one `importing` job per organisation. RLS; no DELETE for the app role.
+- `stalled_import_jobs(before, limit)`: SECURITY DEFINER, ids of `validating`/`importing` jobs not updated since `before`, for the worker's sweep (the owner has a SELECT-only lookup policy, like the other sweepers).
 
-**import_row_errors**
-- `id` PK · `import_job_id` FK CASCADE · `organization_id` · `row_number` · `errors jsonb` · `raw_row jsonb`
+**import_row_errors** *(migration 0017)*
+- `id` PK · `organization_id` · `import_job_id` (composite FK, ON DELETE CASCADE) · `row_number` (spreadsheet row; the header is row 1) · `kind` (error, duplicate) · `errors jsonb` (`[{field, message}]`) · `raw_row jsonb` (column → value). At most 5,000 per job; a new dry run deletes and replaces them (the app may DELETE here).
+
+**tickets** gains `import_job_id` (composite FK → import_jobs; only with `source = 'import'`) and two partial indexes, `(organization_id, import_job_id)` and `(organization_id, content_hash)`, the latter for the import duplicate check. Imports take `pg_advisory_xact_lock(0x1A7, hashtext(organization_id))` so two imports of one organisation never check duplicates at the same time; `ticket_ai_analyses.reason` accepts `import`.
 
 ### 3.5 Analytics / BI
 

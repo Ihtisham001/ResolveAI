@@ -85,6 +85,8 @@ class Settings(BaseSettings):
     trusted_proxies: str = ""
     # Per-client-IP request limit on the public auth endpoints (SECURITY_DESIGN.md §5).
     auth_rate_limit_per_minute: int = Field(default=10, ge=1)
+    # CSV uploads per organisation per hour (P11; SECURITY_DESIGN.md §6: imports 5/hour/org).
+    import_uploads_per_hour: int = Field(default=5, ge=1)
 
     # ---- Attachments (P3-T5) ----
     # Uploads on ticket creation, replies and internal notes. Turned off on the hosted demo, whose
