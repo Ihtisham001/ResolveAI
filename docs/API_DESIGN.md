@@ -222,6 +222,12 @@ Workload and assignment (P9-T3):
 | POST | `/insights/{id}/status` | Ad: acknowledge/dismiss |
 | POST | `/insights/run` | Ad: trigger detection (rate-limited) |
 
+Implemented in P10-T3 (`backend/app/modules/insights/router.py`), all for `analytics.view`:
+- `GET /insights?status=new|acknowledged|dismissed` (no status: all): newest current window first, then the highest score; at most 200. Each insight has its type, metric, scope (`category_id` and name, or all tickets), current and baseline periods (inclusive local days), current and baseline values, `change_pct` (`null` when the baseline is 0), score, narrative and its source (`template`), detector version and status.
+- `GET /insights/{id}` adds `evidence`: the test, its statistics and thresholds, the daily series where the detector has one, and `tickets` (`created_from`, `created_to`, `category`: the inbox filters that show the tickets behind the insight). 404 for another organisation's insight.
+- `POST /insights/{id}/status` `{status}`: any of the three statuses, so a dismissed or acknowledged insight can be reopened as `new`. Audited as `insight_status_changed` (previous and new status) only when the status changes. Insights are never deleted.
+- `POST /insights/run`: rebuilds the organisation's recent daily metrics and runs the detectors as the nightly job does, in the request's transaction; returns the last day examined, metric rows and insights stored. **D-P10T3-1** at most once per 10 minutes per organisation (the last run is kept in the organisation's settings under a row lock, so concurrent requests cannot both run); otherwise 429 with `Retry-After`.
+
 ### Imports (M10)
 | POST | `/imports` | Ad: upload CSV → job (status `uploaded`) + header preview + suggested mapping |
 |---|---|---|

@@ -240,6 +240,40 @@ async def _store(
     return True
 
 
+async def run_in_session(
+    session: AsyncSession, organization_id: uuid.UUID, now: datetime
+) -> RunSummary:
+    """Rebuild and detect inside ``session``, which must be bound to the organisation."""
+    tz = (
+        await session.scalar(
+            select(Organization.timezone).where(Organization.id == organization_id)
+        )
+    ) or "UTC"
+    last = now.astimezone(ZoneInfo(tz)).date() - timedelta(days=1)
+    # Every day any of the catch-up windows reads.
+    first = last - timedelta(days=REBUILD_DAYS + CATCH_UP_DAYS - 2)
+    rows = await rebuild_metrics(session, organization_id, first, last, tz)
+    series = await _series(session, organization_id, first, last)
+    history = await _history_start(session, organization_id, tz)
+    names = dict(
+        (
+            await session.execute(
+                select(TicketCategory.id, TicketCategory.name).where(
+                    TicketCategory.organization_id == organization_id
+                )
+            )
+        ).all()
+    )
+    stored = 0
+    for back in range(CATCH_UP_DAYS - 1, -1, -1):
+        day = last - timedelta(days=back)
+        for scope, data in sorted(series.items()):
+            name = None if scope == ALL_SCOPE else names.get(uuid.UUID(scope))
+            for finding in detect(data, day, history_start=history):
+                stored += await _store(session, organization_id, finding, scope, name)
+    return RunSummary(organization_id, last, rows, stored)
+
+
 async def run_for_organization(
     sessionmaker: async_sessionmaker[AsyncSession],
     organization_id: uuid.UUID,
@@ -249,34 +283,7 @@ async def run_for_organization(
     async with sessionmaker() as session:
         bind_tenant(session, organization_id)
         async with session.begin():
-            tz = (
-                await session.scalar(
-                    select(Organization.timezone).where(Organization.id == organization_id)
-                )
-            ) or "UTC"
-            last = clock().astimezone(ZoneInfo(tz)).date() - timedelta(days=1)
-            # Every day any of the catch-up windows reads.
-            first = last - timedelta(days=REBUILD_DAYS + CATCH_UP_DAYS - 2)
-            rows = await rebuild_metrics(session, organization_id, first, last, tz)
-            series = await _series(session, organization_id, first, last)
-            history = await _history_start(session, organization_id, tz)
-            names = dict(
-                (
-                    await session.execute(
-                        select(TicketCategory.id, TicketCategory.name).where(
-                            TicketCategory.organization_id == organization_id
-                        )
-                    )
-                ).all()
-            )
-            stored = 0
-            for back in range(CATCH_UP_DAYS - 1, -1, -1):
-                day = last - timedelta(days=back)
-                for scope, data in sorted(series.items()):
-                    name = None if scope == ALL_SCOPE else names.get(uuid.UUID(scope))
-                    for finding in detect(data, day, history_start=history):
-                        stored += await _store(session, organization_id, finding, scope, name)
-    return RunSummary(organization_id, last, rows, stored)
+            return await run_in_session(session, organization_id, clock())
 
 
 def _now() -> datetime:

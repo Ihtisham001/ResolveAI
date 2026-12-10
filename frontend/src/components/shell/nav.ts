@@ -8,6 +8,7 @@ import {
   ChartColumn,
   House,
   Inbox,
+  Lightbulb,
   type LucideIcon,
   Settings,
   UsersRound,
@@ -52,6 +53,12 @@ export const STAFF_NAV: readonly NavItem[] = [
     href: "/app/analytics",
     label: "Analytics",
     icon: ChartColumn,
+    permissions: ["analytics.view"],
+  },
+  {
+    href: "/app/insights",
+    label: "Insights",
+    icon: Lightbulb,
     permissions: ["analytics.view"],
   },
   {

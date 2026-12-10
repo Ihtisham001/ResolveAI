@@ -1408,6 +1408,27 @@
         "title": "CustomerTicketSummary",
         "type": "object"
       },
+      "DayRange": {
+        "properties": {
+          "end": {
+            "description": "Inclusive local day",
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "DayRange",
+        "type": "object"
+      },
       "DependencyCheck": {
         "properties": {
           "latency_ms": {
@@ -1644,6 +1665,311 @@
           "environment"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "InsightDetailOut": {
+        "properties": {
+          "baseline_period": {
+            "$ref": "#/components/schemas/DayRange"
+          },
+          "baseline_value": {
+            "title": "Baseline Value",
+            "type": "number"
+          },
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_period": {
+            "$ref": "#/components/schemas/DayRange"
+          },
+          "current_value": {
+            "title": "Current Value",
+            "type": "number"
+          },
+          "detector_version": {
+            "title": "Detector Version",
+            "type": "string"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "description": "The test, its statistics and thresholds, the daily series and the inbox filters that show the tickets behind it",
+            "title": "Evidence",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "insight_type": {
+            "enum": [
+              "volume_spike",
+              "sentiment_shift",
+              "resolution_time_increase"
+            ],
+            "title": "Insight Type",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "narrative": {
+            "title": "Narrative",
+            "type": "string"
+          },
+          "narrative_source": {
+            "enum": [
+              "template",
+              "llm"
+            ],
+            "title": "Narrative Source",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/InsightScope"
+          },
+          "score": {
+            "description": "z-score (volume, sentiment) or standardised U (resolution)",
+            "title": "Score",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "acknowledged",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "insight_type",
+          "metric",
+          "scope",
+          "current_period",
+          "baseline_period",
+          "current_value",
+          "baseline_value",
+          "change_pct",
+          "score",
+          "narrative",
+          "narrative_source",
+          "detector_version",
+          "status",
+          "created_at",
+          "updated_at",
+          "evidence"
+        ],
+        "title": "InsightDetailOut",
+        "type": "object"
+      },
+      "InsightOut": {
+        "properties": {
+          "baseline_period": {
+            "$ref": "#/components/schemas/DayRange"
+          },
+          "baseline_value": {
+            "title": "Baseline Value",
+            "type": "number"
+          },
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_period": {
+            "$ref": "#/components/schemas/DayRange"
+          },
+          "current_value": {
+            "title": "Current Value",
+            "type": "number"
+          },
+          "detector_version": {
+            "title": "Detector Version",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "insight_type": {
+            "enum": [
+              "volume_spike",
+              "sentiment_shift",
+              "resolution_time_increase"
+            ],
+            "title": "Insight Type",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "narrative": {
+            "title": "Narrative",
+            "type": "string"
+          },
+          "narrative_source": {
+            "enum": [
+              "template",
+              "llm"
+            ],
+            "title": "Narrative Source",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/InsightScope"
+          },
+          "score": {
+            "description": "z-score (volume, sentiment) or standardised U (resolution)",
+            "title": "Score",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "acknowledged",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "insight_type",
+          "metric",
+          "scope",
+          "current_period",
+          "baseline_period",
+          "current_value",
+          "baseline_value",
+          "change_pct",
+          "score",
+          "narrative",
+          "narrative_source",
+          "detector_version",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "InsightOut",
+        "type": "object"
+      },
+      "InsightRunOut": {
+        "properties": {
+          "insights_stored": {
+            "title": "Insights Stored",
+            "type": "integer"
+          },
+          "last_day": {
+            "description": "The last complete local day examined",
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "metric_rows": {
+            "title": "Metric Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_day",
+          "metric_rows",
+          "insights_stored"
+        ],
+        "title": "InsightRunOut",
+        "type": "object"
+      },
+      "InsightScope": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: all tickets",
+            "title": "Category Id"
+          },
+          "category_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name"
+          }
+        },
+        "required": [
+          "category_id",
+          "category_name"
+        ],
+        "title": "InsightScope",
+        "type": "object"
+      },
+      "InsightStatusUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "new",
+              "acknowledged",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "InsightStatusUpdate",
         "type": "object"
       },
       "InvitationAccept": {
@@ -6572,6 +6898,257 @@
         "summary": "A customer's profile: contact details, ticket counts and past CSAT (FR-2.12)",
         "tags": [
           "customers"
+        ]
+      }
+    },
+    "/api/v1/insights": {
+      "get": {
+        "operationId": "list_insights_api_v1_insights_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "acknowledged",
+                    "dismissed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InsightOut"
+                  },
+                  "title": "Response List Insights Api V1 Insights Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Insights, newest window first (at most 200)",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/run": {
+      "post": {
+        "operationId": "run_api_v1_insights_run_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rebuild metrics and run the detectors now (once per 10 minutes)",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/{insight_id}": {
+      "get": {
+        "operationId": "get_insight_api_v1_insights__insight_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "insight_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Insight Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One insight with its evidence",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/{insight_id}/status": {
+      "post": {
+        "operationId": "set_status_api_v1_insights__insight_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "insight_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Insight Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsightStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge, dismiss or reopen an insight (audit-logged)",
+        "tags": [
+          "insights"
         ]
       }
     },

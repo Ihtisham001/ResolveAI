@@ -53,7 +53,7 @@ The goal is not just closing tickets. It is finding the recurring problems behin
 | **RAG assistant** | Knowledge-base chunking, hybrid (vector + full-text) retrieval, local open-source LLM via Ollama, citations, abstention when evidence is missing; drafts only, never sent | ✅ Implemented (automatic checks only, no faithfulness score; only 55% of drafts cite every policy-like sentence) |
 | **Analytics** | Resolution rate, first-response time, CSAT, escalation and reopen rates against the previous period, category/priority/status/sentiment breakdowns, daily and monthly trends, agent performance, CSV export, all from documented SQL definitions; deterministic demo data | ✅ Implemented (demo figures are synthetic) |
 | **SLA & assignment** | Configurable SLA policies, breach detection, workload- and skill-based auto-assignment | ✅ Implemented (escalation rules and business-hours calendars are optional enhancements) |
-| **Business intelligence** | Daily aggregates, rolling z-score / trend tests, Isolation Forest; every insight carries its evidence and comparison period | 🚧 Daily metrics, statistical detectors and stored insights implemented; insights API and page in progress (Phase 10) |
+| **Business intelligence** | Daily aggregates, rolling z-score / trend tests, Isolation Forest; every insight carries its evidence and comparison period | ✅ Daily metrics, statistical detectors, stored insights with evidence, insights API and page (Phase 10); Isolation Forest and LLM rephrasing deferred |
 | **Data import** | CSV ingestion with column mapping, validation, cleaning, de-duplication and error reports, processed in the background | Planned (Phase 11) |
 
 ## Technology stack
@@ -113,8 +113,8 @@ See [AI/ML strategy & dataset plan](docs/AI_ML_STRATEGY.md). Model evaluation re
 | 6 | Duplicate detection & priority | ✅ Complete |
 | 7 | Knowledge base & RAG assistant | ✅ Complete |
 | 8 | Support analytics | ✅ Complete |
-| 9 | SLA management & smart assignment | Planned |
-| 10 | AI business intelligence & anomaly detection | Planned |
+| 9 | SLA management & smart assignment | ✅ Complete (escalation rules deferred, P9-T4) |
+| 10 | AI business intelligence & anomaly detection | 🚧 In progress (P10-T1 to P10-T3 done; P10-T4, P10-T5 optional) |
 | 11 | Historical data import | Planned |
 | 12 | Testing, security & optimisation | Planned |
 | 13 | Docker, CI/CD & deployment | Planned |

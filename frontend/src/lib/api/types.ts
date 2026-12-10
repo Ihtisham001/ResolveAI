@@ -43,6 +43,11 @@ export type SlaPolicyUpdate = Schemas["SlaPolicyUpdate"];
 export type WorkloadRow = Schemas["WorkloadRow"];
 export type AgentProfileUpdate = Schemas["AgentProfileUpdate"];
 export type AssignmentSettings = Schemas["AssignmentSettings"];
+// Insights (P10-T3).
+export type Insight = Schemas["InsightOut"];
+export type InsightDetail = Schemas["InsightDetailOut"];
+export type InsightStatus = Insight["status"];
+export type InsightRun = Schemas["InsightRunOut"];
 export type StaffTicketPage = Schemas["Page_StaffTicketSummary_"];
 export type TicketStatus = StaffTicketSummary["status"];
 export type TicketPriority = StaffTicketSummary["priority"];

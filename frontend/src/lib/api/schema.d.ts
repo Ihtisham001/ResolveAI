@@ -312,6 +312,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insights, newest window first (at most 200) */
+        get: operations["list_insights_api_v1_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebuild metrics and run the detectors now (once per 10 minutes) */
+        post: operations["run_api_v1_insights_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/{insight_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One insight with its evidence */
+        get: operations["get_insight_api_v1_insights__insight_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/{insight_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge, dismiss or reopen an insight (audit-logged) */
+        post: operations["set_status_api_v1_insights__insight_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations": {
         parameters: {
             query?: never;
@@ -1644,6 +1712,20 @@ export interface components {
              */
             updated_at: string;
         };
+        /** DayRange */
+        DayRange: {
+            /**
+             * End
+             * Format: date
+             * @description Inclusive local day
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
         /** DependencyCheck */
         DependencyCheck: {
             /** Latency Ms */
@@ -1727,6 +1809,150 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** InsightDetailOut */
+        InsightDetailOut: {
+            baseline_period: components["schemas"]["DayRange"];
+            /** Baseline Value */
+            baseline_value: number;
+            /** Change Pct */
+            change_pct: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            current_period: components["schemas"]["DayRange"];
+            /** Current Value */
+            current_value: number;
+            /** Detector Version */
+            detector_version: string;
+            /**
+             * Evidence
+             * @description The test, its statistics and thresholds, the daily series and the inbox filters that show the tickets behind it
+             */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Insight Type
+             * @enum {string}
+             */
+            insight_type: "volume_spike" | "sentiment_shift" | "resolution_time_increase";
+            /** Metric */
+            metric: string;
+            /** Narrative */
+            narrative: string;
+            /**
+             * Narrative Source
+             * @enum {string}
+             */
+            narrative_source: "template" | "llm";
+            scope: components["schemas"]["InsightScope"];
+            /**
+             * Score
+             * @description z-score (volume, sentiment) or standardised U (resolution)
+             */
+            score: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "acknowledged" | "dismissed";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** InsightOut */
+        InsightOut: {
+            baseline_period: components["schemas"]["DayRange"];
+            /** Baseline Value */
+            baseline_value: number;
+            /** Change Pct */
+            change_pct: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            current_period: components["schemas"]["DayRange"];
+            /** Current Value */
+            current_value: number;
+            /** Detector Version */
+            detector_version: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Insight Type
+             * @enum {string}
+             */
+            insight_type: "volume_spike" | "sentiment_shift" | "resolution_time_increase";
+            /** Metric */
+            metric: string;
+            /** Narrative */
+            narrative: string;
+            /**
+             * Narrative Source
+             * @enum {string}
+             */
+            narrative_source: "template" | "llm";
+            scope: components["schemas"]["InsightScope"];
+            /**
+             * Score
+             * @description z-score (volume, sentiment) or standardised U (resolution)
+             */
+            score: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "acknowledged" | "dismissed";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** InsightRunOut */
+        InsightRunOut: {
+            /** Insights Stored */
+            insights_stored: number;
+            /**
+             * Last Day
+             * Format: date
+             * @description The last complete local day examined
+             */
+            last_day: string;
+            /** Metric Rows */
+            metric_rows: number;
+        };
+        /** InsightScope */
+        InsightScope: {
+            /**
+             * Category Id
+             * @description None: all tickets
+             */
+            category_id: string | null;
+            /** Category Name */
+            category_name: string | null;
+        };
+        /** InsightStatusUpdate */
+        InsightStatusUpdate: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "acknowledged" | "dismissed";
         };
         /** InvitationAccept */
         InvitationAccept: {
@@ -3739,6 +3965,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_insights_api_v1_insights_get: {
+        parameters: {
+            query?: {
+                status?: ("new" | "acknowledged" | "dismissed") | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_api_v1_insights_run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_insight_api_v1_insights__insight_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                insight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_status_api_v1_insights__insight_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                insight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InsightStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightDetailOut"];
                 };
             };
             /** @description Validation Error */
