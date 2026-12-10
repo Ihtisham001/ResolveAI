@@ -118,11 +118,11 @@ DoD: time-frozen unit tests (`time-machine`) for SLA math, assignment fairness t
 DoD: detector precision/recall on injected anomalies (done, MODEL_EVALUATION.md); narrative-number validator tests (with P10-T5).
 
 ## Phase 11 — Historical data import
-- P11-T1 Upload + header sniffing + mapping suggestion.
-- P11-T2 Streaming validation/cleaning pipeline (Pandas chunked) + dry run + error report.
-- P11-T3 Duplicate checks + batch insert (COPY / executemany) + progress + post-import enrichment.
+- ✅ P11-T1 Upload + header sniffing + mapping suggestion. Done 2026-12-11 (Phase 11 PR A): migration 0017 `import_jobs` (file kept in the row, D-P11T1-1), `POST /imports` with the CSV as a `text/csv` body read while streaming (9.5 MiB, D-P11T1-3), encoding (UTF-8/UTF-16 BOM, UTF-8, Windows-1252, D-P11T1-2) and delimiter sniffing, header checks, five preview rows and a saved mapping suggestion from header synonyms; 5 uploads per organisation per hour.
+- ✅ P11-T2 Streaming validation/cleaning pipeline + dry run + error report. Done 2026-12-11 (Phase 11 PR A): standard-library `csv` in chunks of 500 rows, no Pandas (D-P11T2-1); per-field rules and cleaning (dates in the organisation's timezone, day/month option, status and priority synonyms, categories and assignees by name); the worker's dry run stores up to 5,000 row issues; `/issues` and an audit-logged `errors.csv` with formula cells neutralised.
+- ✅ P11-T3 Duplicate checks + batch insert + progress + post-import enrichment. Done 2026-12-11 (Phase 11 PR A): duplicates by external id and content hash (D-P11T3-1) within the file and against the organisation's tickets; one transaction per import (all or nothing, D-P11T3-2) with multi-row inserts, ticket numbers reserved per chunk, progress through a second session, cancel rolls back, one import per organisation at a time, a sweeper re-queues stalled jobs. Imported tickets keep their times, get no SLA and no auto-assignment (D-P11T3-3); embeddings via the existing backfill, analysis queued when asked (`options.analyse`).
 - P11-T4 Import wizard UI.
-DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, duplicates), 100k-row performance check locally.
+DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, duplicates), 100k-row performance check locally (2026-12-11, local Docker: 100,000 rows / 8.4 MB, upload 0.4 s, dry run 3.3 s, import 81.6 s; `RESOLVEAI_IMPORT_PERF=1`, tests/integration/test_imports.py::test_100k_rows).
 
 ## Phase 12 — Testing, security, optimisation
 - Coverage gaps, full permission matrix tests, OWASP checklist review, rate-limit tests, query plans (`EXPLAIN ANALYZE`) for heavy endpoints, load test with Locust (local, optional), accessibility audit (axe in Playwright).

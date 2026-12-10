@@ -13,7 +13,7 @@
 | Sessions | Token theft / replay | 15-min access JWT held in memory; refresh token httpOnly+Secure+SameSite cookie, hashed in DB, rotation with reuse detection |
 | Uploads | Malware / XSS via files / path traversal | Allow-list, magic-byte sniffing, size limits, random storage keys, served as attachment with `X-Content-Type-Options: nosniff`, never from the app origin as HTML (implemented in P3-T5: §3.2; no virus scanning yet) |
 | AI features | Prompt injection via ticket text / KB; cross-tenant retrieval; data exfiltration to 3rd-party LLM | Retrieval filtered by org at SQL level; LLM has no tools and no write actions; output is a draft requiring human approval; external LLM providers off by default |
-| Imports | CSV/formula injection, huge files, malformed encodings | Size/row limits, streaming parse, encoding detection, values starting with `= + - @` escaped on export |
+| Imports | CSV/formula injection, huge files, malformed encodings, cross-tenant writes, duplicate or half-done imports | Size/row limits, streaming parse, encoding detection, values starting with `= + - @` escaped on export (implemented in P11: 9.5 MiB read while streaming, 100,000 rows, 50 columns, binary files refused, `imports.manage` only, 5 uploads per organisation per hour, every write in the job's organisation under RLS, duplicates by external id and content hash, all-or-nothing import transaction; API_DESIGN.md "Imports") |
 | Secrets | Leakage via repo/logs | `.env` git-ignored, `.env.example` only, gitleaks in CI, log scrubbing |
 
 ## 2. Authentication

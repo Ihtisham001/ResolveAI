@@ -9,6 +9,7 @@ How to register a new module: see README.md in this directory.
 """
 
 import inspect
+import json
 import os
 import uuid
 from collections.abc import Callable, Iterator
@@ -52,6 +53,8 @@ class Call:
     json: dict[str, Any] | None = None
     # Request headers besides Authorization (e.g. If-Match on ticket changes, P3-T3).
     headers: dict[str, str] = field(default_factory=dict)
+    # A raw body instead of JSON (P11: imports upload the CSV itself as text/csv).
+    content: bytes | None = None
 
     def with_auth(self, auth: dict[str, str]) -> dict[str, str]:
         """This call's headers plus the caller's (``auth`` wins on a clash)."""
@@ -590,6 +593,85 @@ KB_READ = frozenset({"kb.read"})
 KB_MANAGE = frozenset({"kb.manage"})
 ASSIST = frozenset({"ai.suggest_reply", "tickets.read.all", "kb.read"})
 ANALYTICS = frozenset({"analytics.view"})
+
+
+# P11 imports ---------------------------------------------------------------------------------
+
+IMPORTS = frozenset({"imports.manage"})
+_IMPORTS: dict[uuid.UUID, set[uuid.UUID]] = {}
+_IMPORT_HEADERS = ["Subject", "Description", "Email", "Created", "Org"]
+_IMPORT_MAPPING = {"subject": "Subject", "description": "Description",
+                   "customer_email": "Email", "created_at": "Created"}  # fmt: skip
+
+
+def _import_csv(org: Org) -> bytes:
+    return (
+        ",".join(_IMPORT_HEADERS) + f"\nHello,World,h@example.com,2025-01-01,{org.id}\n"
+    ).encode()
+
+
+def _new_import(ctx: Ctx, status: str) -> uuid.UUID:
+    """P11: an import job in ``status`` (owner insert: uploads are rate limited, and the dry run
+    belongs to the worker), with one stored row issue whose values carry the organisation's id,
+    so the error report has something of this organisation to show (leak-check control)."""
+    job = uuid.uuid4()
+    content = _import_csv(ctx.org)
+    with psycopg.connect(libpq_dsn(os.environ["RESOLVEAI_TEST_MIGRATION_DATABASE_URL"])) as conn:
+        conn.execute("SELECT set_config('app.org_id', %s, true)", (str(ctx.org.id),))
+        if status == "ready":  # one running import per organisation: start needs a free slot
+            conn.execute(
+                "UPDATE import_jobs SET status = 'cancelled', file_content = NULL "
+                "WHERE organization_id = %s AND status = 'importing'",
+                (ctx.org.id,),
+            )
+        conn.execute(
+            "INSERT INTO import_jobs (id, organization_id, uploaded_by, original_filename, "
+            "file_size, file_sha256, file_content, encoding, delimiter, headers, preview, "
+            "total_rows, column_mapping, status, valid_rows) VALUES (%s, %s, %s, 'h.csv', %s, "
+            "sha256(%s), %s, 'utf-8', ',', %s::jsonb, '[]'::jsonb, 1, %s::jsonb, %s, 1)",
+            (job, ctx.org.id, ctx.org.admin.user_id, len(content), content, content,
+             json.dumps(_IMPORT_HEADERS), json.dumps(_IMPORT_MAPPING), status),
+        )  # fmt: skip
+        conn.execute(
+            "INSERT INTO import_row_errors (id, organization_id, import_job_id, row_number, kind, "
+            "errors, raw_row) VALUES (%s, %s, %s, 2, 'error', "
+            '\'[{"field": "row", "message": "probe"}]\'::jsonb, %s::jsonb)',
+            (uuid.uuid4(), ctx.org.id, job, json.dumps({"Org": str(ctx.org.id)})),
+        )
+    ctx.org.known_ids.add(job)
+    _IMPORTS.setdefault(ctx.org.id, set()).add(job)
+    return job
+
+
+def new_import(ctx: Ctx) -> uuid.UUID:
+    return _new_import(ctx, "uploaded")
+
+
+def new_ready_import(ctx: Ctx) -> uuid.UUID:
+    return _new_import(ctx, "ready")
+
+
+def import_snapshot(ctx: Ctx, job_id: uuid.UUID) -> dict[str, Any] | None:
+    response = ctx.client.get(f"{API}/imports/{job_id}", headers=ctx.org.admin.headers)
+    if response.status_code == 404:
+        return None
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def _list_imports(ctx: Ctx) -> "Call":
+    new_import(ctx)
+    return Call("GET", f"{API}/imports")
+
+
+def _import_ids(org: Org, role: str) -> set[uuid.UUID]:
+    return set(_IMPORTS.get(org.id, set()))
+
+
+def _upload_import(ctx: Ctx) -> "Call":
+    return Call("POST", f"{API}/imports?filename=h.csv", content=_import_csv(ctx.org),
+                headers={"Content-Type": "text/csv"})  # fmt: skip
 
 
 # P3-T5 attachments ------------------------------------------------------------------------
@@ -1353,6 +1435,109 @@ ROUTES: tuple[Route, ...] = (
             snapshot=category_snapshot,
         ),
     ),
+    # P11: historical import (admins, imports.manage).
+    Route(
+        "GET",
+        f"{API}/imports/fields",
+        Access.PROTECTED,
+        IMPORTS,
+        prepare=_get(f"{API}/imports/fields"),
+        no_tenant_data=True,
+    ),
+    Route("POST", f"{API}/imports", Access.PROTECTED, IMPORTS, success=201, prepare=_upload_import),
+    Route(
+        "GET",
+        f"{API}/imports",
+        Access.PROTECTED,
+        IMPORTS,
+        prepare=_list_imports,
+        own_ids=_import_ids,
+    ),
+    Route(
+        "GET",
+        f"{API}/imports/{{import_id}}",
+        Access.PROTECTED,
+        IMPORTS,
+        resource=Resource(
+            create=new_import,
+            call=lambda jid: Call("GET", f"{API}/imports/{jid}"),
+            snapshot=import_snapshot,
+        ),
+    ),
+    Route(
+        "PUT",
+        f"{API}/imports/{{import_id}}/mapping",
+        Access.PROTECTED,
+        IMPORTS,
+        resource=Resource(
+            create=new_import,
+            call=lambda jid: Call(
+                "PUT",
+                f"{API}/imports/{jid}/mapping",
+                {"mapping": _IMPORT_MAPPING, "options": {"day_first": False}},
+            ),
+            snapshot=import_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/imports/{{import_id}}/validate",
+        Access.PROTECTED,
+        IMPORTS,
+        success=202,
+        resource=Resource(
+            create=new_import,
+            call=lambda jid: Call("POST", f"{API}/imports/{jid}/validate"),
+            snapshot=import_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/imports/{{import_id}}/start",
+        Access.PROTECTED,
+        IMPORTS,
+        success=202,
+        resource=Resource(
+            create=new_ready_import,
+            call=lambda jid: Call("POST", f"{API}/imports/{jid}/start"),
+            snapshot=import_snapshot,
+        ),
+    ),
+    Route(
+        "POST",
+        f"{API}/imports/{{import_id}}/cancel",
+        Access.PROTECTED,
+        IMPORTS,
+        resource=Resource(
+            create=new_import,
+            call=lambda jid: Call("POST", f"{API}/imports/{jid}/cancel"),
+            snapshot=import_snapshot,
+        ),
+    ),
+    Route(
+        "GET",
+        f"{API}/imports/{{import_id}}/issues",
+        Access.PROTECTED,
+        IMPORTS,
+        resource=Resource(
+            create=new_import,
+            call=lambda jid: Call("GET", f"{API}/imports/{jid}/issues"),
+            snapshot=import_snapshot,
+        ),
+    ),
+    Route(
+        "GET",
+        f"{API}/imports/{{import_id}}/errors.csv",
+        Access.PROTECTED,
+        IMPORTS,
+        resource=Resource(
+            create=new_import,
+            call=lambda jid: Call("GET", f"{API}/imports/{jid}/errors.csv"),
+            snapshot=import_snapshot,
+        ),
+        own_ids=_organisation_id,
+        binary=True,
+    ),
     # P10-T3: insights (admins, analytics.view).
     Route(
         "GET",
@@ -1615,6 +1800,10 @@ TABLES: tuple[Table, ...] = (
     Table("agent_profiles", TableKind.TENANT, key_column="user_id",
           update_set="max_open_tickets = 99", app_may_delete=False),
     Table("agent_skills", TableKind.TENANT, key_column="user_id", update_set="proficiency = 5"),
+    # P11 (migration 0017): import jobs are never deleted; a new dry run replaces row issues.
+    Table("import_jobs", TableKind.TENANT, update_set="original_filename = 'hacked.csv'",
+          app_may_delete=False),
+    Table("import_row_errors", TableKind.TENANT, update_set="row_number = 99"),
 )  # fmt: skip
 
 TABLES_BY_NAME = {table.name: table for table in TABLES}

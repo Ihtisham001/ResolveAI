@@ -34,6 +34,7 @@ def security_settings(urls: StackUrls, migrated: None) -> Settings:
         database_url=urls.app_db,
         redis_url=urls.redis,
         auth_rate_limit_per_minute=100_000,
+        import_uploads_per_hour=100_000,
         public_app_url="https://app.test/",
     )
 

@@ -19,6 +19,9 @@ Jobs:
 * ``sweep_unindexed`` (cron, every minute at :45): queue articles whose index is out of date.
 * ``sweep_sla`` (cron, every minute at :15): record SLA at-risk and breach alerts (events and
   notifications) that are due (app/modules/sla, P9-T2).
+* ``process_import`` (P11): an import's dry run or import (app/modules/imports).
+* ``sweep_imports`` (cron, every minute at :50): queue import jobs again that stalled (a lost
+  enqueue or a worker restart).
 * ``run_insights`` (cron, nightly at 02:30 UTC): rebuild each organisation's daily ticket metrics
   and store the insights the statistical detectors find (app/modules/insights, P10).
 
@@ -35,6 +38,7 @@ from app.core.database import Database
 from app.core.logging import configure_logging, get_logger
 from app.modules.ai_triage.jobs import analyse_ticket, sweep_unanalysed
 from app.modules.ai_triage.service import ModelCache
+from app.modules.imports.jobs import process_import, sweep_imports
 from app.modules.insights.pipeline import run_insights
 from app.modules.knowledge.jobs import index_article, sweep_unindexed
 from app.modules.similarity.jobs import embed_ticket, sweep_unembedded
@@ -77,12 +81,15 @@ class WorkerSettings:
         func(analyse_ticket, keep_result=0, timeout=60),
         func(embed_ticket, keep_result=0, timeout=60),
         func(index_article, keep_result=0, timeout=120),
+        # Up to 100,000 rows in one transaction; no retry: a stalled job is swept (P11).
+        func(process_import, keep_result=0, timeout=1800, max_tries=1),
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(sweep_unanalysed, second=0, run_at_startup=False, unique=True, timeout=60),
         cron(sweep_unembedded, second=30, run_at_startup=False, unique=True, timeout=60),
         cron(sweep_unindexed, second=45, run_at_startup=False, unique=True, timeout=60),
         cron(sweep_sla, second=15, run_at_startup=False, unique=True, timeout=60),
+        cron(sweep_imports, second=50, run_at_startup=False, unique=True, timeout=60),
         cron(
             run_insights,
             hour=2,

@@ -55,19 +55,23 @@ def test_another_organisations_resource_is_indistinguishable_from_a_missing_one(
     attempt = route.resource.call(resource_id)
     foreign_actor = ctx_b.org.principals[route.actor].headers
     foreign = ctx_b.client.request(
-        attempt.method, attempt.path, json=attempt.json, headers=attempt.with_auth(foreign_actor)
+        attempt.method,
+        attempt.path,
+        json=attempt.json,
+        content=attempt.content,
+        headers=attempt.with_auth(foreign_actor),
     )
     missing_call = route.resource.call(uuid.uuid4())
     missing = ctx_b.client.request(
         missing_call.method, missing_call.path, json=missing_call.json,
-        headers=missing_call.with_auth(foreign_actor),
+        content=missing_call.content, headers=missing_call.with_auth(foreign_actor),
     )  # fmt: skip
     assert_hidden_like_missing(foreign, missing)
     assert route.resource.snapshot(ctx_a, resource_id) == before, "B changed A's resource"
 
     # Positive control: the same request by A's own actor (admin, or customer on portal routes).
     own = ctx_a.client.request(
-        attempt.method, attempt.path, json=attempt.json,
+        attempt.method, attempt.path, json=attempt.json, content=attempt.content,
         headers=attempt.with_auth(ctx_a.org.principals[route.actor].headers),
     )  # fmt: skip
     assert_allowed(own, route.success)
@@ -86,6 +90,7 @@ def test_lower_roles_of_another_organisation_learn_nothing_either(
     for target in (resource_id, uuid.uuid4()):
         call = route.resource.call(target)
         responses.append(ctx_b.client.request(call.method, call.path, json=call.json,
+                                              content=call.content,
                                               headers=call.with_auth(headers)))  # fmt: skip
     foreign, missing = responses
     assert foreign.status_code == missing.status_code

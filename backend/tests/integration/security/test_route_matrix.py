@@ -35,7 +35,13 @@ ROUTE_IDS = [f"{route.method} {route.path}" for route in GUARDED]
 
 
 def send(client: TestClient, call: Call, headers: dict[str, str]) -> Any:
-    return client.request(call.method, call.path, json=call.json, headers=call.with_auth(headers))
+    return client.request(
+        call.method,
+        call.path,
+        json=call.json,
+        content=call.content,
+        headers=call.with_auth(headers),
+    )
 
 
 def system_role_grants(conn: psycopg.Connection) -> dict[str, frozenset[str]]:
@@ -175,7 +181,12 @@ def test_alternative_spellings_of_a_route_never_bypass_it(
     attempts += [(method, call.path) for method in ("HEAD", "OPTIONS", "PUT", "TRACE")]
     for method, path in attempts:
         response = ctx_a.client.request(
-            method, path, json=call.json, headers=call.with_auth(headers), follow_redirects=follow
+            method,
+            path,
+            json=call.json,
+            content=call.content,
+            headers=call.with_auth(headers),
+            follow_redirects=follow,
         )
         if role == "customer" and role_may_call(route, role):
             # Customers may legitimately reach routes they are allowed to call (/auth/me, their
