@@ -1526,6 +1526,11 @@ TABLES: tuple[Table, ...] = (
           app_may_delete=False),
     # P9-T1 (migration 0014): SLA policies; deactivated, never deleted.
     Table("sla_policies", TableKind.TENANT, update_set="name = 'Hacked'", app_may_delete=False),
+    # P10 (migration 0016): metrics are derived and rebuilt (deletable); insights are not.
+    Table("daily_ticket_metrics", TableKind.TENANT, key_column="category_id",
+          update_set="tickets_created = 99"),
+    Table("business_insights", TableKind.TENANT, update_set="status = 'dismissed'",
+          app_may_delete=False),
     # P9-T3 (migration 0015): profiles are never deleted; a person's skills are replaced.
     Table("agent_profiles", TableKind.TENANT, key_column="user_id",
           update_set="max_open_tickets = 99", app_may_delete=False),

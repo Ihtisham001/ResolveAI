@@ -273,6 +273,21 @@ def insert_for(
                 "VALUES (%s, %s, %s)",
                 (admin, rows["ticket_categories"], org),
             )
+        case "daily_ticket_metrics":
+            return (
+                "INSERT INTO daily_ticket_metrics (organization_id, metric_date, scope_key) "
+                "VALUES (%s, '2026-12-02', 'all')",
+                (org,),
+            )
+        case "business_insights":
+            return (
+                "INSERT INTO business_insights (id, organization_id, insight_type, metric, "
+                "scope_key, current_start, current_end, baseline_start, baseline_end, "
+                "current_value, baseline_value, score, evidence, narrative, detector_version) "
+                "VALUES (%s, %s, 'volume_spike', 'tickets_created', 'all', '2026-12-02', "
+                "'2026-12-08', '2026-11-04', '2026-12-01', 1, 1, 1, '{}'::jsonb, 'P', 'probe')",
+                (new, org),
+            )
         case "sla_policies":
             return (
                 "INSERT INTO sla_policies (id, organization_id, name, priority, "

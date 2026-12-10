@@ -357,6 +357,8 @@ this size.
 - `id` PK · `organization_id` · `insight_type` (volume_spike, sentiment_shift, resolution_time_increase, recurring_issue, multivariate_anomaly) · `scope jsonb` (category, etc.) · `metric` · `current_value` · `baseline_value` · `change_pct` · `score` (z-score / anomaly score) · `current_period tstzrange` · `baseline_period tstzrange` · `evidence jsonb` · `narrative` · `narrative_source` (template/llm) · `detector_version` · `status` (new, acknowledged, dismissed) · `created_at`
 - **UQ** `(organization_id, insight_type, metric, scope, current_period)`, so re-runs do not create duplicates
 
+Built in migration 0016 (P10-T1, P10-T2), with these differences from the sketch above: the metrics scope is a `scope_key` text column (`all` or the category id, in the primary key) with a nullable `category_id`; metrics store counts (`analysed`, `negative`) rather than a share, and `median_resolution_seconds`; first response and CSAT are left to the analytics API. Insight periods are four `date` columns (local days, inclusive) instead of `tstzrange`; the unique key is `(organization_id, insight_type, metric, scope_key, current_start, current_end)`. Forced RLS and composite FKs on both; metrics are rebuilt (the app deletes them), insights are never deleted. `insight_organizations()` (SECURITY DEFINER) returns organisation ids only for the nightly job.
+
 ### 3.6 Implementation notes: identity & tenancy (P2-T1, migration `0002`)
 
 What was built for §3.1 and `audit_logs`, including the points this document left open. Decisions
