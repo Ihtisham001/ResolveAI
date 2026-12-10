@@ -76,6 +76,12 @@ weakened control in `backend/tests/integration/security/mutants/` to a temporary
 backend and fails unless the harness catches every one. Reproduce locally (stack running):
 `infra/scripts/security-mutation.sh`.
 
+A third workflow, [`.github/workflows/dependency-audit.yml`](.github/workflows/dependency-audit.yml)
+(Phase 12), checks the locked dependencies for known vulnerabilities on PRs that change a lockfile,
+on main, every Monday and on demand. Locally: in `backend/`,
+`uv export --frozen --no-hashes --no-emit-project --format requirements-txt > /tmp/req.txt && uvx --from pip-audit==2.10.1 pip-audit -r /tmp/req.txt --no-deps --disable-pip --strict`;
+in `frontend/`, `pnpm audit --prod --audit-level moderate`.
+
 How CI provides the stack: it copies `.env.example` to `.env` and replaces the three passwords
 with random values generated for that run (masked in logs). No repository secrets are used.
 The backend and E2E jobs therefore use the same Compose file, init scripts and test scripts as a

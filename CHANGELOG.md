@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- API security headers (SEC-FU-2, Phase 12 PR A): every API response carries `nosniff`, `X-Frame-Options: DENY`, a `default-src 'none'` CSP, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin` and `Cache-Control: no-store` unless it sets its own. Dependency audit workflow (pip-audit and pnpm audit; lockfile changes, main, weekly).
+
 ### Changed
 - Phase 10 closed (2026-12-11). Isolation Forest (P10-T4) and LLM narrative rephrasing with a number validator (P10-T5) are deferred as optional enhancements; insights keep their template narratives.
 

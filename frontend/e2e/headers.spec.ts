@@ -103,8 +103,12 @@ test("responses proxied from the backend under /api are passed through untouched
   const response = await apiRequest(request, "GET", "/auth/me");
   expect(response.status()).toBe(401);
   expect(response.headers()["www-authenticate"]).toMatch(/^Bearer\b/);
-  // Backend headers are a backend concern (SEC-FU-2); Next.js adds none of its page headers here.
-  for (const key of ["content-security-policy", "x-frame-options", "permissions-policy"]) {
-    expect(response.headers()[key], key).toBeUndefined();
-  }
+  // The backend's own API headers (SEC-FU-2) arrive as sent; Next.js adds none of its page
+  // headers (its page CSP, Permissions-Policy) on top.
+  const headers = response.headers();
+  expect(headers["content-security-policy"]).toBe("default-src 'none'; frame-ancestors 'none'");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["cache-control"]).toBe("no-store");
+  expect(headers["permissions-policy"]).toBeUndefined();
 });
