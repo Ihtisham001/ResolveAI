@@ -33,19 +33,20 @@ def call(method, path, token=None, body=None, headers=None, base=API):
         request.add_header("Authorization", f"Bearer {token}")
     for key, value in (headers or {}).items():
         request.add_header(key, value)
+    # Headers stay an HTTPMessage: its lookups ignore case (the API sends them lower-case).
     try:
         with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310 - localhost
             raw = response.read()
-            return response.status, dict(response.headers), json.loads(raw) if raw else None
+            return response.status, response.headers, json.loads(raw) if raw else None, path
     except urllib.error.HTTPError as error:
-        return error.code, dict(error.headers), None
+        return error.code, error.headers, error.read().decode(errors="replace")[:500], path
 
 
 def ok(result, *expected):
-    status = result[0]
+    status, _, body, path = result
     if status not in expected:
-        sys.exit(f"unexpected HTTP {status}")
-    return result
+        sys.exit(f"unexpected HTTP {status} from {path}: {body}")
+    return result[:3]
 
 
 def main(tickets: int) -> None:
@@ -124,8 +125,8 @@ def main(tickets: int) -> None:
     pending = set(ids)
     while pending and time.monotonic() < deadline:
         for ticket_id in list(pending):
-            status, _, analysis = call("GET", f"/tickets/{ticket_id}/ai-analysis", admin)
-            latest = (analysis or {}).get("latest") or {}
+            status, _, analysis, _ = call("GET", f"/tickets/{ticket_id}/ai-analysis", admin)
+            latest = (analysis if status == 200 else {}).get("latest") or {}
             if status == 200 and latest.get("status") == "success":
                 pending.discard(ticket_id)
         time.sleep(1)
