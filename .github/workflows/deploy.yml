@@ -62,7 +62,7 @@ jobs:
             echo "$SHA is no longer main's head ($head): skipped." >> "$GITHUB_STEP_SUMMARY"
             echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success" --jq .total_count)
+          passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push&status=success" --jq .total_count)
           if [[ "$passed" -lt 1 ]]; then
             echo "CI has not passed for $SHA on a push to main" >&2; exit 1
           fi
