@@ -117,6 +117,24 @@ def read_checked(spec: ModelSpec, models_dir: Path, file: str) -> bytes:
     return data
 
 
+def checked_path(spec: ModelSpec, models_dir: Path, file: str) -> Path:
+    """The file's path, after checking its sha256 while streaming it (nothing kept in memory).
+
+    For loaders that read the file themselves (ONNX Runtime): loading a large model from a Python
+    bytes object leaves the buffer's memory with the process (P13: +83 MiB for the embedder).
+    """
+    path = models_dir / spec.version / file
+    if not path.is_file():
+        raise ArtifactError(f"{path} is missing; run `python -m ml_runtime.fetch`")
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != spec.sha256[file]:
+        raise ArtifactError(f"{path}: sha256 differs from models.lock.json; not loaded")
+    return path
+
+
 def read_metadata(spec: ModelSpec, models_dir: Path) -> dict[str, Any]:
     metadata: dict[str, Any] = json.loads(read_checked(spec, models_dir, METADATA_FILE))
     return metadata

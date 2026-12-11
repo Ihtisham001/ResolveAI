@@ -1,0 +1,16 @@
+# The production image under the free tier's 512 MB, against the Compose database (P13).
+# Used by infra/scripts/check-prod-memory.sh: docker compose -f compose.yaml -f infra/prod-check/compose.yaml
+services:
+  api-prod:
+    image: resolveai-backend:prod
+    environment:
+      RESOLVEAI_ENVIRONMENT: local
+      RESOLVEAI_DATABASE_URL: postgresql+psycopg://resolveai_app:${RESOLVEAI_DB_APP_PASSWORD:?}@db:5432/resolveai
+      RESOLVEAI_JWT_SECRET: ${RESOLVEAI_JWT_SECRET:?}
+      RESOLVEAI_JOB_BACKEND: inline
+      RESOLVEAI_CRON_SECRET: ${RESOLVEAI_PROD_CHECK_CRON_SECRET:?}
+      RESOLVEAI_AUTH_RATE_LIMIT_PER_MINUTE: "10000"
+      RESOLVEAI_ATTACHMENTS_ENABLED: "false"
+    mem_limit: 512m
+    memswap_limit: 512m
+    ports: ["127.0.0.1:8090:8000"]

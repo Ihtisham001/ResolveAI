@@ -75,6 +75,29 @@ def test_altered_tokenizer_is_not_loaded(tmp_path: Path) -> None:
         Embedder.from_spec(SPEC, directory)
 
 
+def test_altered_onnx_graph_is_not_loaded(tmp_path: Path) -> None:
+    # The graph is loaded from its path (P13, memory) after a streamed sha256 check.
+    directory = _copy(tmp_path)
+    path = directory / SPEC.version / artifacts.ONNX_FILE
+    path.write_bytes(path.read_bytes() + b"\0")
+    with pytest.raises(ArtifactError, match="sha256 differs"):
+        Embedder.from_spec(SPEC, directory)
+
+
+def test_one_embedder_per_version_is_shared_in_a_process(tmp_path: Path) -> None:
+    """The API's query embedder and the inline jobs share one ~125 MiB instance (P13)."""
+    from types import SimpleNamespace
+
+    from app.modules.similarity.service import load_embedder
+
+    directory = _copy(tmp_path)
+    row = SimpleNamespace(version=SPEC.version, task=SPEC.task, sha256=SPEC.sha256[SPEC.model_file])
+    first = load_embedder(row, directory)  # type: ignore[arg-type]
+    assert load_embedder(row, directory) is first  # type: ignore[arg-type]
+    vector = first.embed(["refund my order"])[0]
+    assert len(vector) == first.info.dimension
+
+
 def test_missing_embedder_says_how_to_fetch(tmp_path: Path) -> None:
     with pytest.raises(ArtifactError, match=r"ml_runtime\.fetch"):
         Embedder.from_spec(SPEC, tmp_path)
