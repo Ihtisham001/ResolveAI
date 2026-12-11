@@ -8,8 +8,9 @@
  * the theme script in <head> and Next.js's own bootstrap scripts are inline, and a nonce-based
  * policy would require dynamic rendering of every page (incompatible with partial prerendering).
  * It does NOT stop injected inline scripts. The strict policy is follow-up SEC-FU-1.
- * HSTS and `upgrade-insecure-requests` are deferred to deployment (Phase 13): local development
- * and CI are served over plain HTTP.
+ * HSTS and `upgrade-insecure-requests` (Phase 13) are added only to builds served over HTTPS
+ * (`https`, see `httpsOnlyBuild`): local development, `next start` and CI are plain HTTP, where
+ * `upgrade-insecure-requests` would break every subresource.
  *
  * Responses proxied from the backend under `/api/*` are not touched: the backend owns its own
  * headers (follow-up SEC-FU-2).
@@ -34,9 +35,29 @@ export const INVITATION_SOURCE = "/invitations/accept";
 export interface SecurityHeaderOptions {
   /** `next dev`: React's development tooling needs `eval`. Never true for a production build. */
   dev: boolean;
+  /** The build is only ever served over HTTPS (the hosted demo): HSTS + upgrade-insecure-requests. */
+  https: boolean;
 }
 
-export function contentSecurityPolicy({ dev }: SecurityHeaderOptions): string {
+/**
+ * HSTS for one year on this host only. No `includeSubDomains` or `preload`: a custom domain's
+ * other subdomains are not ours to commit to HTTPS, and preloading is a separate owner decision.
+ */
+export const HSTS = "max-age=31536000";
+
+/**
+ * Whether this build is served only over HTTPS, read when `next build` evaluates the config:
+ * `RESOLVEAI_HTTPS=true`, or a Vercel build (Vercel sets `VERCEL=1` and serves every deployment
+ * over HTTPS) unless `RESOLVEAI_HTTPS=false`. Never in development.
+ */
+export function httpsOnlyBuild(env: Record<string, string | undefined>): boolean {
+  if (env.NODE_ENV === "development") return false;
+  if (env.RESOLVEAI_HTTPS === "true") return true;
+  if (env.RESOLVEAI_HTTPS === "false") return false;
+  return env.VERCEL === "1";
+}
+
+export function contentSecurityPolicy({ dev, https }: SecurityHeaderOptions): string {
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     // Partial: 'unsafe-inline' is required without nonces (see the module comment, SEC-FU-1).
@@ -50,7 +71,8 @@ export function contentSecurityPolicy({ dev }: SecurityHeaderOptions): string {
     ["form-action", ["'self'"]],
     ["frame-ancestors", ["'none'"]],
   ];
-  return directives.map(([name, sources]) => `${name} ${sources.join(" ")}`).join("; ");
+  const policy = directives.map(([name, sources]) => `${name} ${sources.join(" ")}`).join("; ");
+  return https ? `${policy}; upgrade-insecure-requests` : policy;
 }
 
 export const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
@@ -62,6 +84,7 @@ export function pageSecurityHeaders(options: SecurityHeaderOptions): Header[] {
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
+    ...(options.https ? [{ key: "Strict-Transport-Security", value: HSTS }] : []),
   ];
 }
 

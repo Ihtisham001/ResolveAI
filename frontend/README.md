@@ -44,6 +44,7 @@ first-party and the backend needs no CORS ([SYSTEM_ARCHITECTURE.md](../docs/SYST
 - It must be an origin only. A path, query, fragment, credentials or a non-http(s) scheme stops
   `next dev` / `next build` with an error.
 - Rewrites are resolved when `next dev` starts and when `next build` runs: **set it before building**.
+- HTTPS-only builds: `RESOLVEAI_HTTPS=true` at `next build` (or any Vercel build, unless `RESOLVEAI_HTTPS=false`) adds HSTS and CSP `upgrade-insecure-requests`. Local and CI builds are plain HTTP and leave both out (`src/lib/security-headers.ts`).
 - The rule is a `beforeFiles` rewrite, so no Next.js page or route handler can shadow `/api/*`.
 - Only `/api/*` is proxied. Backend health checks (`/health`, `/health/ready`) are not.
 
