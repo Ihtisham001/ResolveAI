@@ -530,10 +530,13 @@ detector tests fail, with no setup errors and the baseline's test count.
     prerendering if Next.js adds it, or a report-only strict policy first to measure.
   - **HSTS and `upgrade-insecure-requests`**: at deployment (Phase 13). Local development and CI
     are served over plain HTTP, where `upgrade-insecure-requests` would break pages.
-  - **SEC-FU-2 Backend security headers** (approved as a separate backend task, D-7.2-1): the
-    API currently sends no security headers of its own (e.g. `X-Content-Type-Options: nosniff`).
-    Responses proxied under `/api/*` are deliberately left untouched by Next.js so the gap is
-    fixed where it belongs, for direct API access as well.
+  - **SEC-FU-2 Backend security headers** (D-7.2-1): done in Phase 12. Every API response
+    carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+    `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`,
+    `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin` and
+    `Cache-Control: no-store` (`app/core/middleware.py`); a response that sets one itself keeps
+    its value (downloads are stricter). The local-only interactive docs get no CSP. Responses
+    proxied under `/api/*` still get nothing from Next.js, so direct API access is covered too.
 - CORS: not needed for the browser (same-origin proxy). The API allows only the configured frontend origin, if any.
 - Rate limiting: auth 10/min/IP, AI endpoints 20/min/user, imports 5/hour/org.
 

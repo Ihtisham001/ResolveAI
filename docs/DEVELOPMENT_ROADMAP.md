@@ -126,6 +126,7 @@ DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, dupli
 
 ## Phase 12 — Testing, security, optimisation
 - Coverage gaps, full permission matrix tests, OWASP checklist review, rate-limit tests, query plans (`EXPLAIN ANALYZE`) for heavy endpoints, load test with Locust (local, optional), accessibility audit (axe in Playwright).
+- ✅ P12 PR A (2026-12-11): API security headers (SEC-FU-2) and a dependency audit workflow (`.github/workflows/dependency-audit.yml`: pip-audit over `backend/uv.lock`, `pnpm audit` over production dependencies; on lockfile changes, main, weekly). First audit: backend clean; frontend one low advisory (`minimatch` 11.0.9 under the `shadcn` CLI, build time only; the fix 11.0.10 is younger than the 14-day rule for new releases, so it is left to a later update). The permission matrix and rate-limit tests already exist in the security harness (P2-T6 onwards, every route registered).
 
 ## Phase 13 — Docker, CI/CD, deployment
 - Production Dockerfiles (multi-stage, non-root), `lite` profile build, re-verify free tiers, deploy Vercel + Render + Neon, GitHub Actions cron, demo reseed, smoke tests against the deployed demo.
@@ -133,7 +134,7 @@ DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, dupli
 
 ### Security follow-ups (each needs its own approval)
 - **SEC-FU-1 Strict script CSP**: remove `'unsafe-inline'` from `script-src` (nonces or hashes), stricter `style-src`, Trusted Types, violation reporting; must be reconciled with partial prerendering. See SECURITY_DESIGN.md §5.
-- **SEC-FU-2 Backend security headers**: FastAPI middleware for API response headers (`X-Content-Type-Options: nosniff` and others). See SECURITY_DESIGN.md §5.
+- ✅ **SEC-FU-2 Backend security headers**: FastAPI middleware for API response headers (`X-Content-Type-Options: nosniff` and others). Done in Phase 12 (PR A). See SECURITY_DESIGN.md §5.
 
 ## Phase 14 — Documentation & portfolio
 - README (problem, solution, features, architecture, screenshots/GIFs, setup), finalise all docs, MODEL_EVALUATION.md, recorded demo video of the `full` profile, CHANGELOG, CONTRIBUTING, release tag v1.0.

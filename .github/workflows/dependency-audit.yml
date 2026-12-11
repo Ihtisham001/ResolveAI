@@ -1,0 +1,87 @@
+# Dependency audit (P12). Checks the locked dependencies against the public advisory databases:
+#   backend:  pip-audit (PyPI advisories / OSV) over `uv export` of backend/uv.lock
+#   frontend: pnpm audit (npm advisories) over frontend/pnpm-lock.yaml, production dependencies
+# Fails on a known vulnerability (frontend: moderate or worse; a low-severity advisory is printed
+# but does not fail the run). Runs on PRs that change a lockfile, on main, weekly (new advisories
+# appear without any change here) and on demand.
+#
+# Security notes (same rules as ci.yml): `pull_request`, `push`, `schedule` and
+# `workflow_dispatch` only; token `contents: read`; actions pinned to commit SHAs; no secrets.
+# Reproduce locally: see CONTRIBUTING.md "Continuous integration".
+
+name: Dependency audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - backend/uv.lock
+      - backend/pyproject.toml
+      - frontend/pnpm-lock.yaml
+      - frontend/package.json
+      - .github/workflows/dependency-audit.yml
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: Backend dependencies (pip-audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv (pinned)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.10"
+          working-directory: backend
+
+      - name: Audit the locked dependencies
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          uv export --frozen --no-hashes --no-emit-project --format requirements-txt > "${RUNNER_TEMP}/requirements.txt"
+          uvx --from "pip-audit==2.10.1" pip-audit --requirement "${RUNNER_TEMP}/requirements.txt" \
+            --no-deps --disable-pip --progress-spinner off --strict
+
+  frontend:
+    name: Frontend dependencies (pnpm audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm (version from package.json "packageManager")
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Audit the production dependencies (lockfile only; nothing is installed)
+        run: |
+          pnpm audit --prod || true
+          pnpm audit --prod --audit-level moderate
