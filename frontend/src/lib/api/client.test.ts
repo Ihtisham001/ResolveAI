@@ -270,6 +270,26 @@ describe("multipart bodies and binary responses (P3-T6)", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("sends a Blob as raw bytes with the caller's content type (P11-T4)", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json({ id: "i1" }, 201));
+    const api = createApiClient({ fetch: fetchFn, origin: ORIGIN });
+    const file = new Blob(["a,b\n1,2\n"], { type: "application/vnd.ms-excel" });
+
+    await api("/imports?filename=a.csv", { method: "POST", body: file, contentType: "text/csv" });
+
+    expect(calls[0].init.body).toBe(file);
+    expect(header(calls[0], "Content-Type")).toBe("text/csv");
+  });
+
+  it("refuses a Blob without a content type, before any request", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json({}));
+    const api = createApiClient({ fetch: fetchFn, origin: ORIGIN });
+    await expect(api("/imports", { method: "POST", body: new Blob(["x"]) })).rejects.toThrow(
+      "a Blob body needs a contentType",
+    );
+    expect(calls).toHaveLength(0);
+  });
+
   it("keeps sending plain objects as JSON", async () => {
     const { fetchFn, calls } = fakeFetch(() => json({}));
     const api = createApiClient({ fetch: fetchFn, origin: ORIGIN });

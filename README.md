@@ -55,7 +55,7 @@ The goal is not just closing tickets. It is finding the recurring problems behin
 | **Analytics** | Resolution rate, first-response time, CSAT, escalation and reopen rates against the previous period, category/priority/status/sentiment breakdowns, daily and monthly trends, agent performance, CSV export, all from documented SQL definitions; deterministic demo data | ✅ Implemented (demo figures are synthetic) |
 | **SLA & assignment** | Configurable SLA policies, breach detection, workload- and skill-based auto-assignment | ✅ Implemented (escalation rules and business-hours calendars are optional enhancements) |
 | **Business intelligence** | Daily aggregates, rolling z-score / trend tests, Isolation Forest; every insight carries its evidence and comparison period | ✅ Daily metrics, statistical detectors, stored insights with evidence, insights API and page (Phase 10); Isolation Forest and LLM rephrasing deferred |
-| **Data import** | CSV ingestion with column mapping, validation, cleaning, de-duplication and error reports, processed in the background | Planned (Phase 11) |
+| **Data import** | CSV ingestion with column mapping, validation, cleaning, de-duplication and error reports, processed in the background | ✅ Upload, mapping, dry run with row-level errors and duplicates, all-or-nothing background import with progress and cancel, import wizard (Phase 11) |
 
 ## Technology stack
 

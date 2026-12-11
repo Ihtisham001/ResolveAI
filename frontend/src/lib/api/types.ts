@@ -129,3 +129,14 @@ export type AnalyticsAgents = Schemas["AgentsOut"];
 export type AnalyticsAgentRow = Schemas["AgentRowOut"];
 export type AnalyticsDuration = Schemas["DurationOut"];
 export type AnalyticsRate = Schemas["RateOut"];
+
+// Historical import (P11-T4).
+export type ImportField = Schemas["ImportFieldOut"];
+export type ImportJob = Schemas["ImportJobOut"];
+export type ImportJobDetail = Schemas["ImportJobDetailOut"];
+export type ImportStatus = ImportJob["status"];
+export type ImportCounts = Schemas["ImportCounts"];
+export type ImportOptions = Schemas["ImportOptions"];
+export type ImportMappingIn = Schemas["ImportMappingIn"];
+export type ImportRowIssue = Schemas["ImportRowIssueOut"];
+export type ImportIssueKind = ImportRowIssue["kind"];

@@ -269,6 +269,15 @@ jobs:
         working-directory: .
         run: docker compose up -d --build --wait api
 
+      - name: Start a worker that runs only imports (the import wizard spec, P11-T4)
+        # No full worker: the other specs rely on tickets staying unanalysed. This one registers
+        # process_import alone (backend/tests/e2e_import_worker.py, mounted read-only).
+        working-directory: .
+        run: >-
+          docker compose run -d --no-deps --name e2e-import-worker
+          -v "${GITHUB_WORKSPACE}/backend/tests:/app/tests:ro"
+          worker arq tests.e2e_import_worker.ImportWorkerSettings
+
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
@@ -295,7 +304,9 @@ jobs:
       - name: Show service logs on failure
         if: failure()
         working-directory: .
-        run: docker compose logs --no-color --tail=200
+        run: |
+          docker compose logs --no-color --tail=200
+          docker logs --tail=200 e2e-import-worker || true
 
       - name: Stop the stack
         if: always()
