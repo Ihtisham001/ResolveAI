@@ -75,7 +75,12 @@ export function SimilarPanel({
       </h2>
 
       {similar.isPending ? (
-        <div aria-busy aria-label="Loading similar tickets" className="flex flex-col gap-2">
+        <div
+          role="status"
+          aria-busy
+          aria-label="Loading similar tickets"
+          className="flex flex-col gap-2"
+        >
           <div className="h-10 animate-pulse rounded-lg bg-muted/50" />
           <div className="h-10 animate-pulse rounded-lg bg-muted/50" />
         </div>

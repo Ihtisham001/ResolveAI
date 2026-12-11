@@ -53,7 +53,9 @@ test("an agent replies from the workspace and the customer sees it, but not the 
   await page.getByRole("button", { name: "Assign to me" }).click();
   await expect(page.getByTestId("assignee")).toHaveText("Avery Agent (you)");
   await page.getByLabel("Change status").selectOption("in_progress");
-  await expect(page.getByRole("status")).toHaveText("Status changed.");
+  await expect(page.getByRole("status").filter({ hasText: "Status changed." })).toHaveText(
+    "Status changed.",
+  );
   await expect(
     page.getByRole("complementary", { name: "Ticket details" }).getByText("In progress"),
   ).toBeVisible();
@@ -114,7 +116,9 @@ test("priority, category and status changes are recorded in the history", async 
   ]);
 
   await page.getByLabel("Priority", { exact: true }).selectOption("high");
-  await expect(page.getByRole("status")).toHaveText("Ticket updated.");
+  await expect(page.getByRole("status").filter({ hasText: "Ticket updated." })).toHaveText(
+    "Ticket updated.",
+  );
   await page.getByLabel("Category", { exact: true }).selectOption(category!.id);
   await expect(page.getByLabel("Category", { exact: true })).toHaveValue(category!.id);
   await page.getByLabel("Change status").selectOption("in_progress");
@@ -174,7 +178,9 @@ test("an admin assigns a ticket to an agent with the picker, and the agent finds
   await staffList.getByRole("button", { name: /Avery Agent/ }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("assignee")).toHaveText("Avery Agent");
-  await expect(page.getByRole("status")).toHaveText("Assignment changed.");
+  await expect(page.getByRole("status").filter({ hasText: "Assignment changed." })).toHaveText(
+    "Assignment changed.",
+  );
   await expect
     .poll(() => historyLines(page))
     .toContainEqual(expect.stringContaining("You assigned the ticket to Avery Agent"));
@@ -211,7 +217,9 @@ test("an agent escalates with a reason; admins see it, the customer sees In prog
   await form.getByLabel("Reason").fill(reason);
   await form.getByRole("button", { name: "Escalate" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.getByRole("status")).toHaveText("Ticket escalated.");
+  await expect(page.getByRole("status").filter({ hasText: "Ticket escalated." })).toHaveText(
+    "Ticket escalated.",
+  );
   const details = page.getByRole("complementary", { name: "Ticket details" });
   await expect(details.getByText("Escalated", { exact: true })).toBeVisible();
   // The assignee stays (D-P4T3-3) and a second escalation is not offered.
@@ -242,7 +250,9 @@ test("an agent escalates with a reason; admins see it, the customer sees In prog
   await adminPage.getByRole("link", { name: ticket.subject }).click();
   await expect(adminPage.getByTestId("ticket-reference")).toHaveText(ticket.reference);
   await adminPage.getByLabel("Change status").selectOption("in_progress");
-  await expect(adminPage.getByRole("status")).toHaveText("Status changed.");
+  await expect(adminPage.getByRole("status").filter({ hasText: "Status changed." })).toHaveText(
+    "Status changed.",
+  );
   const adminDetails = adminPage.getByRole("complementary", { name: "Ticket details" });
   await expect(adminDetails.getByText("Earlier")).toBeVisible();
   await expect(adminPage.getByRole("button", { name: "Escalate" })).toBeVisible();
@@ -308,7 +318,9 @@ test.describe("conflicts, errors and layout", () => {
     // The page reloaded the ticket: it shows the other change, and the retry succeeds.
     await expect(page.getByLabel("Priority", { exact: true })).toHaveValue("critical");
     await page.getByLabel("Change status").selectOption("in_progress");
-    await expect(page.getByRole("status")).toHaveText("Status changed.");
+    await expect(page.getByRole("status").filter({ hasText: "Status changed." })).toHaveText(
+      "Status changed.",
+    );
   });
 
   test("unknown tickets, failing loads, phone width and dark mode", async ({ page, request }) => {

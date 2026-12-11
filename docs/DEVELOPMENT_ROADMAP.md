@@ -127,6 +127,7 @@ DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, dupli
 ## Phase 12 — Testing, security, optimisation
 - Coverage gaps, full permission matrix tests, OWASP checklist review, rate-limit tests, query plans (`EXPLAIN ANALYZE`) for heavy endpoints, load test with Locust (local, optional), accessibility audit (axe in Playwright).
 - ✅ P12 PR A (2026-12-11): API security headers (SEC-FU-2) and a dependency audit workflow (`.github/workflows/dependency-audit.yml`: pip-audit over `backend/uv.lock`, `pnpm audit` over production dependencies; on lockfile changes, main, weekly). First audit: backend clean; frontend one low advisory (`minimatch` 11.0.9 under the `shadcn` CLI, build time only; the fix 11.0.10 is younger than the 14-day rule for new releases, so it is left to a later update). The permission matrix and rate-limit tests already exist in the security harness (P2-T6 onwards, every route registered).
+- ✅ P12 accessibility audit (2026-12-11): `e2e/accessibility.spec.ts` runs axe-core's WCAG 2.1 A/AA rules on the public pages, 11 staff pages and the portal pages, after their data has loaded. Fixed what it found: six loading placeholders labelled without a role (now `role="status"`), and the destructive colour (4.0:1 on its tint; now red-700, 4.5:1 or more).
 
 ## Phase 13 — Docker, CI/CD, deployment
 - Production Dockerfiles (multi-stage, non-root), `lite` profile build, re-verify free tiers, deploy Vercel + Render + Neon, GitHub Actions cron, demo reseed, smoke tests against the deployed demo.

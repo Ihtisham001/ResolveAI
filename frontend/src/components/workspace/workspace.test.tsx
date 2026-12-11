@@ -263,7 +263,7 @@ describe("TicketWorkspacePage", () => {
     expect(options).toEqual(["Choose…", "Pending", "Resolved"]);
 
     fireEvent.change(select, { target: { value: "resolved" } });
-    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Status changed.");
+    expect((await screen.findByText("Status changed.")).getAttribute("role")).toBe("status");
     const sent = calls.find((call) => call.key === `POST /tickets/${ID}/status`);
     expect(sent?.options.headers).toEqual({ "If-Match": '"3"' });
     await waitFor(() =>
