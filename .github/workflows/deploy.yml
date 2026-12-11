@@ -40,7 +40,9 @@ jobs:
     env:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      # Secrets are passed only to the steps that use them, and never on a command line.
+      # Secrets are passed only to the steps that use them, as environment variables. The deploy
+      # hook URL is a secret and does reach curl's command line (last step); GitHub masks it in
+      # logs and the runner is discarded after the job.
       - name: Check configuration and that this commit is main's head and passed CI
         id: config
         env:

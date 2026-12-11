@@ -28,6 +28,10 @@ services:
         value: "false"
       - key: RESOLVEAI_LLM_PROVIDER
         value: none
+      # D-10: no self-serve organisation signup on the public demo (SECURITY_DESIGN.md "Signup
+      # switch"). Demo organisations and users come from the demo seed (runbook step 5).
+      - key: RESOLVEAI_ORG_SIGNUP_ENABLED
+        value: "false"
       # Neon, as the runtime role: postgresql+psycopg://resolveai_app:…@…/resolveai?sslmode=require
       - key: RESOLVEAI_DATABASE_URL
         sync: false
