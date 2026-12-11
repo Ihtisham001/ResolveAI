@@ -46,6 +46,43 @@ describe("slaHeadline", () => {
   });
 });
 
+describe("slaHeadline for resolved and closed tickets", () => {
+  const late = sla(["2026-08-17T20:28:00Z", "met"], ["2026-08-19T16:28:00Z", "breached"]);
+
+  it("shows nothing when every target was met on time", () => {
+    const onTime = sla(["2026-08-17T20:28:00Z", "met"], ["2026-08-19T16:28:00Z", "met"]);
+    expect(slaHeadline(onTime, NOW, "resolved")).toBeNull();
+    expect(slaHeadline(onTime, NOW, "closed")).toBeNull();
+  });
+
+  it("keeps a late resolution as a fixed breach that does not count on", () => {
+    const today = slaHeadline(late, NOW, "resolved");
+    const later = slaHeadline(late, NOW + 30 * 86_400_000, "resolved");
+    expect(today).toMatchObject({ state: "breached", label: "SLA breached" });
+    expect(later).toEqual(today);
+    expect(today?.title).toMatch(/^Resolution was due /);
+    expect(slaHeadline(late, NOW, "closed")).toEqual(today);
+  });
+
+  it("names every missed target", () => {
+    const both = sla(["2026-08-17T20:28:00Z", "breached"], ["2026-08-19T16:28:00Z", "breached"]);
+    expect(slaHeadline(both, NOW, "closed")?.title).toMatch(
+      /^First response was due .+; Resolution was due /,
+    );
+  });
+
+  it("still counts an active ticket's overdue target, as before", () => {
+    const overdue = sla(["2026-12-10T08:00:00Z", "met"], ["2026-12-10T09:00:00Z", "breached"]);
+    for (const status of ["open", "in_progress", "pending", "escalated"] as const) {
+      expect(slaHeadline(overdue, NOW, status)).toEqual(slaHeadline(overdue, NOW));
+      expect(slaHeadline(overdue, NOW, status)).toMatchObject({
+        state: "breached",
+        label: "Overdue 3 h",
+      });
+    }
+  });
+});
+
 describe("shortDuration", () => {
   it("rounds to minutes, hours under two days, then days", () => {
     expect(shortDuration(10_000)).toBe("1 min");

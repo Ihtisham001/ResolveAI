@@ -175,7 +175,7 @@ function Details({ ticket }: { ticket: StaffTicket }) {
         <dd data-testid="sla">
           {ticket.sla ? (
             <div className="flex flex-col items-start gap-1">
-              <SlaBadge sla={ticket.sla} />
+              <SlaBadge sla={ticket.sla} status={ticket.status} />
               <SlaTargets sla={ticket.sla} />
             </div>
           ) : (

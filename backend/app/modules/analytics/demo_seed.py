@@ -12,7 +12,8 @@ Demo data is marked three ways (D-P8T0-1): the organisation's ``settings.demo_da
 its name ends in "(demo)", every e-mail address is under ``demo.resolveai.invalid`` (a reserved,
 undeliverable domain), and nothing is written to any other organisation. Re-running with an
 existing slug changes nothing (the app role cannot delete); use another ``--slug`` or a fresh
-database to reseed.
+database to reseed. The whole seed is one transaction: a run that fails part-way writes nothing,
+so the same slug can simply be seeded again.
 
 Deterministic (D-P8T0-2): the same ``--seed``, ``--tickets``, ``--days`` and ``--end`` give the same
 tickets, texts, times, statuses and ratings (ids are random UUIDv7s; references are sequential).
@@ -40,6 +41,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.models  # noqa: F401  (registers every model: run as a script, nothing else would)
 from app.core.config import Settings, get_settings
 from app.core.database import Database
 from app.core.ids import uuid7
@@ -301,94 +303,100 @@ async def _permissions(session: AsyncSession, role_id: uuid.UUID) -> frozenset[s
     return frozenset(rows.scalars())
 
 
+class SlugTakenError(Exception):
+    """The demo organisation's slug is already used: nothing is written."""
+
+
 async def create_world(
-    database: Database, *, slug: str, password_hash: str, customers: int, at: datetime
-) -> World | None:
-    """The demo organisation, its staff and customers; None if the slug already exists."""
-    org_id = uuid7()
-    async with database.sessionmaker() as session:
-        bind_tenant(session, org_id)
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    *,
+    slug: str,
+    password_hash: str,
+    customers: int,
+    at: datetime,
+) -> World:
+    """The demo organisation, its staff and customers, in the caller's transaction (``session``
+    bound to ``org_id``). Raises SlugTakenError if the slug already exists."""
+    session.add(
+        Organization(
+            id=org_id,
+            name=DEMO_NAME,
+            slug=slug,
+            settings={"demo_data": True},
+            created_at=at,
+        )
+    )
+    try:
+        await session.flush()
+    except IntegrityError as error:  # RLS hides other organisations: the unique slug tells
+        if "uq_organizations_slug" in str(error.orig):
+            raise SlugTakenError(slug) from error
+        raise
+    seed_ticket_defaults(session, org_id, slug)
+    roles = {
+        role.key: role
+        for role in (
+            await session.scalars(select(Role).where(Role.organization_id.is_(None)))
+        ).all()
+    }
+    permissions = {key: await _permissions(session, role.id) for key, role in roles.items()}
+
+    def actor(user: User, role: str, speed: float = 1.0) -> Actor:
+        context = TenantContext(org_id, user.id, role, uuid7(), 1, permissions[role])
+        return Actor(user.id, context, speed)
+
+    staff = []
+    for name, local, role, speed in STAFF:
+        user = User(
+            id=uuid7(),
+            organization_id=org_id,
+            email=f"{local}@{slug}.{DEMO_DOMAIN}",
+            password_hash=password_hash,
+            full_name=name,
+            role_id=roles[role].id,
+        )
+        session.add(user)
+        staff.append(actor(user, role, speed))
+    people = []
+    for n in range(customers):
+        first, last = FIRST_NAMES[n % len(FIRST_NAMES)], LAST_NAMES[n // len(FIRST_NAMES)]
+        email = f"{first}.{last}.{n}@{DEMO_DOMAIN}".lower()
+        user = User(
+            id=uuid7(),
+            organization_id=org_id,
+            email=email,
+            password_hash=password_hash,
+            full_name=f"{first} {last}",
+            role_id=roles["customer"].id,
+        )
+        session.add(user)
+        await session.flush()
         session.add(
-            Organization(
-                id=org_id,
-                name=DEMO_NAME,
-                slug=slug,
-                settings={"demo_data": True},
+            Customer(
+                id=uuid7(),
+                organization_id=org_id,
+                user_id=user.id,
+                email=email,
+                full_name=f"{first} {last}",
                 created_at=at,
             )
         )
-        try:
-            await session.flush()
-        except IntegrityError as error:  # RLS hides other organisations: the unique slug tells
-            if "uq_organizations_slug" in str(error.orig):
-                return None
-            raise
-        seed_ticket_defaults(session, org_id, slug)
-        roles = {
-            role.key: role
-            for role in (
-                await session.scalars(select(Role).where(Role.organization_id.is_(None)))
-            ).all()
-        }
-        permissions = {key: await _permissions(session, role.id) for key, role in roles.items()}
-
-        def actor(user: User, role: str, speed: float = 1.0) -> Actor:
-            context = TenantContext(org_id, user.id, role, uuid7(), 1, permissions[role])
-            return Actor(user.id, context, speed)
-
-        staff = []
-        for name, local, role, speed in STAFF:
-            user = User(
+        people.append(actor(user, "customer"))
+    await session.flush()
+    categories = {row.key: row.id for row in (await session.scalars(select(TicketCategory))).all()}
+    for priority, (first_response, resolution) in DEMO_SLA_POLICIES.items():
+        session.add(
+            SlaPolicy(
                 id=uuid7(),
                 organization_id=org_id,
-                email=f"{local}@{slug}.{DEMO_DOMAIN}",
-                password_hash=password_hash,
-                full_name=name,
-                role_id=roles[role].id,
+                name=f"{priority.title()} priority",
+                priority=priority,
+                first_response_minutes=first_response,
+                resolution_minutes=resolution,
             )
-            session.add(user)
-            staff.append(actor(user, role, speed))
-        people = []
-        for n in range(customers):
-            first, last = FIRST_NAMES[n % len(FIRST_NAMES)], LAST_NAMES[n // len(FIRST_NAMES)]
-            email = f"{first}.{last}.{n}@{DEMO_DOMAIN}".lower()
-            user = User(
-                id=uuid7(),
-                organization_id=org_id,
-                email=email,
-                password_hash=password_hash,
-                full_name=f"{first} {last}",
-                role_id=roles["customer"].id,
-            )
-            session.add(user)
-            await session.flush()
-            session.add(
-                Customer(
-                    id=uuid7(),
-                    organization_id=org_id,
-                    user_id=user.id,
-                    email=email,
-                    full_name=f"{first} {last}",
-                    created_at=at,
-                )
-            )
-            people.append(actor(user, "customer"))
-        await session.flush()
-        categories = {
-            row.key: row.id for row in (await session.scalars(select(TicketCategory))).all()
-        }
-        for priority, (first_response, resolution) in DEMO_SLA_POLICIES.items():
-            session.add(
-                SlaPolicy(
-                    id=uuid7(),
-                    organization_id=org_id,
-                    name=f"{priority.title()} priority",
-                    priority=priority,
-                    first_response_minutes=first_response,
-                    resolution_minutes=resolution,
-                )
-            )
-        await session.commit()
+        )
+    await session.flush()
     return World(org_id, categories, staff, people)
 
 
@@ -399,7 +407,7 @@ async def _version(session: AsyncSession, ticket_id: uuid.UUID) -> int:
 
 
 async def replay_ticket(
-    database: Database, world: World, rng: random.Random, created: datetime, end: datetime
+    session: AsyncSession, world: World, rng: random.Random, created: datetime, end: datetime
 ) -> str:
     """One ticket's history up to ``end``; returns its final status. All random draws happen
     before any database call, so the history depends only on the generator's state."""
@@ -436,34 +444,32 @@ async def replay_ticket(
         "reason": rng.choice(ESCALATION_REASONS),
     }
     clock = SimClock(created)
-    async with database.sessionmaker() as session:
-        bind_tenant(session, world.org_id)
-        as_customer = TicketService(session, customer.context, clock=clock)
-        as_agent = TicketService(session, agent.context, clock=clock)
-        ticket = await as_customer.create(
-            subject=subject.format(o=order),
-            description=description.format(o=order),
-            category_id=world.categories[category] if plan["category_given"] else None,
-        )
-        tid = ticket.id
+    as_customer = TicketService(session, customer.context, clock=clock)
+    as_agent = TicketService(session, agent.context, clock=clock)
+    ticket = await as_customer.create(
+        subject=subject.format(o=order),
+        description=description.format(o=order),
+        category_id=world.categories[category] if plan["category_given"] else None,
+    )
+    tid = ticket.id
 
-        def at(offset: timedelta) -> bool:
-            """Move the clock forward by ``offset``; False when that is past the end."""
-            if clock.now + offset >= end:
-                return False
-            clock.now += offset
-            return True
+    def at(offset: timedelta) -> bool:
+        """Move the clock forward by ``offset``; False when that is past the end."""
+        if clock.now + offset >= end:
+            return False
+        clock.now += offset
+        return True
 
-        async def staff(action: Callable[..., Any], **kwargs: Any) -> Any:
-            return await action(tid, await _version(session, tid), **kwargs)
+    async def staff(action: Callable[..., Any], **kwargs: Any) -> Any:
+        return await action(tid, await _version(session, tid), **kwargs)
 
-        async def resolve(text: str) -> None:
-            await as_agent.staff_message(tid, body=text, visibility="public")
-            await staff(as_agent.change_status, target=sm.RESOLVED, reason=None)
+    async def resolve(text: str) -> None:
+        await as_agent.staff_message(tid, body=text, visibility="public")
+        await staff(as_agent.change_status, target=sm.RESOLVED, reason=None)
 
-        status = await _work(plan, at, staff, resolve, as_agent, as_customer, tid, agent.user_id,
-                             priority, world.categories[category])  # fmt: skip
-        await session.commit()
+    status = await _work(plan, at, staff, resolve, as_agent, as_customer, tid, agent.user_id,
+                         priority, world.categories[category])  # fmt: skip
+    await session.flush()
     world.counts[status] = world.counts.get(status, 0) + 1
     return status
 
@@ -542,14 +548,12 @@ def _rating(total: timedelta, noise: float) -> int:
     return min(max(base, 1), 5)
 
 
-async def mark_notifications_read(database: Database, world: World, at: datetime) -> None:
+async def mark_notifications_read(session: AsyncSession, world: World, at: datetime) -> None:
     """The replayed history notified the staff hundreds of times; start them with a clear bell."""
-    async with database.sessionmaker() as session:
-        bind_tenant(session, world.org_id)
-        repository = NotificationRepository(session, world.staff[0].context)
-        for member in world.staff:
-            await repository.mark_read(member.user_id, None, now=at)
-        await session.commit()
+    repository = NotificationRepository(session, world.staff[0].context)
+    for member in world.staff:
+        await repository.mark_read(member.user_id, None, now=at)
+    await session.flush()
 
 
 async def seed(
@@ -572,14 +576,21 @@ async def seed(
     password_hash = PasswordHasher(settings).hash(password or secrets.token_urlsafe(18))
     start = end - timedelta(days=days)
     customers = max(10, min(tickets // 5, len(FIRST_NAMES) * len(LAST_NAMES)))
-    world = await create_world(
-        database, slug=slug, password_hash=password_hash, customers=customers, at=start
-    )
-    if world is None:
+    # One transaction for everything: a failure part-way leaves nothing behind (the app role cannot
+    # delete, so a half-seeded organisation could not be cleaned up or seeded again).
+    org_id = uuid7()
+    try:
+        async with database.sessionmaker() as session:
+            bind_tenant(session, org_id)
+            async with session.begin():
+                world = await create_world(session, org_id, slug=slug,
+                                           password_hash=password_hash, customers=customers,
+                                           at=start)  # fmt: skip
+                for created in creation_times(rng, tickets=tickets, days=days, end=end):
+                    await replay_ticket(session, world, rng, created, end)
+                await mark_notifications_read(session, world, end)
+    except SlugTakenError:
         return None
-    for created in creation_times(rng, tickets=tickets, days=days, end=end):
-        await replay_ticket(database, world, rng, created, end)
-    await mark_notifications_read(database, world, end)
     return world
 
 
