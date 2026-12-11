@@ -10,11 +10,11 @@ test("pages carry the security headers and the production CSP, and stay prerende
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   const headers = await response!.allHeaders();
-  for (const { key, value } of pageSecurityHeaders({ dev: false })) {
+  for (const { key, value } of pageSecurityHeaders({ dev: false, https: false })) {
     expect(headers[key.toLowerCase()], key).toBe(value);
   }
   expect(headers["content-security-policy"]).not.toContain("unsafe-eval");
-  expect(headers["strict-transport-security"]).toBeUndefined(); // HSTS: Phase 13
+  expect(headers["strict-transport-security"]).toBeUndefined(); // HSTS: HTTPS-only builds
   // Static configuration must not cost prerendering (cacheComponents / partial prerendering).
   const prerender = (await response!.headersArray()).filter(
     (header) => header.name.toLowerCase() === "x-nextjs-prerender",
@@ -94,7 +94,9 @@ test("the invitation page never sends a Referer", async ({ request }) => {
   // The page itself arrives in P2-T7.5; the header rule already applies to the path.
   const response = await request.get("/invitations/accept");
   expect(response.headers()["referrer-policy"]).toBe("no-referrer");
-  expect(response.headers()["content-security-policy"]).toBe(contentSecurityPolicy({ dev: false }));
+  expect(response.headers()["content-security-policy"]).toBe(
+    contentSecurityPolicy({ dev: false, https: false }),
+  );
 });
 
 test("responses proxied from the backend under /api are passed through untouched", async ({

@@ -528,8 +528,14 @@ detector tests fail, with no setup errors and the baseline's test count.
     theme script in `<head>` is inline too. Options to evaluate: nonces with fully dynamic
     rendering (performance and hosting cost), hash-based support for inline scripts with
     prerendering if Next.js adds it, or a report-only strict policy first to measure.
-  - **HSTS and `upgrade-insecure-requests`**: at deployment (Phase 13). Local development and CI
-    are served over plain HTTP, where `upgrade-insecure-requests` would break pages.
+  - **HSTS and `upgrade-insecure-requests`** (Phase 13, D-P13-HSTS): added only to builds served
+    over HTTPS, `RESOLVEAI_HTTPS=true` at `next build` or a Vercel build (`VERCEL=1`) unless
+    `RESOLVEAI_HTTPS=false` (`httpsOnlyBuild` in `frontend/src/lib/security-headers.ts`). HSTS is
+    `max-age=31536000`, this host only: no `includeSubDomains` (a custom domain's other
+    subdomains are not ours to commit to HTTPS) and no `preload` (a separate owner decision).
+    Local development, `next start` and CI stay plain HTTP and send neither header, where
+    `upgrade-insecure-requests` would break pages. `infra/scripts/smoke-demo.sh` checks both on the
+    hosted frontend.
   - **SEC-FU-2 Backend security headers** (D-7.2-1): done in Phase 12. Every API response
     carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
     `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`,
