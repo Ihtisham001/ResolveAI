@@ -10,7 +10,7 @@ real worker.
     arq tests.e2e_import_worker.ImportWorkerSettings
 """
 
-from typing import Any, ClassVar
+from typing import Any
 
 from app.worker.settings import WorkerSettings
 
@@ -19,6 +19,15 @@ def _named(name: str) -> Any:
     return next(f for f in WorkerSettings.functions if getattr(f, "name", None) == name)
 
 
-class ImportWorkerSettings(WorkerSettings):
-    functions: ClassVar[list[Any]] = [_named("process_import")]
-    cron_jobs: ClassVar[list[Any]] = []
+# Not a subclass: arq reads only the settings class's own ``__dict__`` (arq.worker.get_kwargs), so
+# inherited settings would be silently dropped and the worker would fall back to localhost Redis.
+# Copy every production setting, then narrow the jobs.
+ImportWorkerSettings = type(
+    "ImportWorkerSettings",
+    (),
+    {
+        **{k: v for k, v in vars(WorkerSettings).items() if not k.startswith("__")},
+        "functions": [_named("process_import")],
+        "cron_jobs": [],
+    },
+)
