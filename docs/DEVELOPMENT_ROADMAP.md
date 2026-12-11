@@ -132,6 +132,8 @@ DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, dupli
 ## Phase 13 — Docker, CI/CD, deployment
 - Production Dockerfiles (multi-stage, non-root), `lite` profile build, re-verify free tiers, deploy Vercel + Render + Neon, GitHub Actions cron, demo reseed, smoke tests against the deployed demo.
 - ✅ P13 lite job backend (2026-12-11): `RESOLVEAI_JOB_BACKEND=inline` runs the worker's jobs inside the API (no Redis, no worker; readiness checks only the database), and `POST /internal/cron/{job}` (secret header, 404 otherwise) with `.github/workflows/cron.yml` replaces the worker's cron schedule on the free host.
+- ✅ P13 production image (2026-12-11): `backend/Dockerfile` target `prod` (runtime dependencies only, models fetched and hash-checked at build time, non-root). Measured under a hard 512 MB limit with inline jobs: OOM-killed at first; after loading the ONNX embedder from its path, turning off ONNX Runtime's arena and memory patterns, and sharing one embedder per process, it peaks at ~360 MiB. CI checks this on every run (`infra/scripts/check-prod-memory.sh`).
+- ✅ P13 deploy pipeline (2026-12-11): `render.yaml` (free web service, auto-deploy off) and `.github/workflows/deploy.yml` (migrate Neon with the owner role, then deploy the tested commit through Render's deploy hook). Not yet run against the live providers; runbook in DEPLOYMENT_STRATEGY.md §4.
 - HSTS and CSP `upgrade-insecure-requests` on the hosted (HTTPS) frontend; trusted-proxy verification before setting `RESOLVEAI_TRUSTED_PROXIES` (SECURITY_DESIGN.md §2.2).
 
 ### Security follow-ups (each needs its own approval)
