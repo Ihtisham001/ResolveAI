@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import anyio
 import numpy as np
 import psycopg
 import pytest
@@ -751,3 +752,44 @@ def test_apply_priority_needs_the_level_the_agent_saw_and_records_the_reasons(
         path, json={"analysis_id": str(analysis), "level": level}, headers=customer
     )
     assert response.status_code == 403
+
+
+async def test_inline_backend_analyses_a_new_ticket_without_a_worker(
+    settings: Settings, models: Path, urls: StackUrls
+) -> None:
+    """Lite profile (P13): no Redis, no worker; the API process runs the analysis job itself."""
+    inline = settings.model_copy(
+        update={"job_backend": "inline", "redis_url": "redis://unused:1/0"}
+    )
+    with TestClient(
+        create_app(inline), base_url="https://testserver", raise_server_exceptions=False
+    ) as client:
+        org = build_org(client, AccessTokenService(inline), "aiinline")
+        CREATED_ORGS.append(org.id)
+        body = expect(
+            client.post(
+                f"{API}/portal/tickets",
+                json={"subject": "Refund please", "description": "Refund my order now, thanks."},
+                headers=org.customer.headers,
+            ),
+            201,
+        )
+        ticket = uuid.UUID(body["id"])
+
+        def statuses() -> list[str]:
+            with as_app(urls, org.id) as conn:
+                rows = conn.execute(
+                    "SELECT status FROM ticket_ai_analyses WHERE ticket_id = %s", (ticket,)
+                ).fetchall()
+            return [row[0] for row in rows]
+
+        for _ in range(150):  # up to 30 s: the job runs in the app's own event loop
+            if statuses():
+                break
+            await anyio.sleep(0.2)
+        assert statuses() == ["success"]
+        assert client.get("/health/ready").json()["checks"].keys() == {"database"}
+    # The inline queue also embedded the ticket (closed with the app above); the module's cleanup
+    # removes only analyses before the models, so the embeddings go here.
+    with as_owner(urls, org.id) as conn:
+        conn.execute("DELETE FROM ticket_embeddings WHERE organization_id = %s", (org.id,))

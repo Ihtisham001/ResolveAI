@@ -88,6 +88,17 @@ class Settings(BaseSettings):
     # CSV uploads per organisation per hour (P11; SECURITY_DESIGN.md §6: imports 5/hour/org).
     import_uploads_per_hour: int = Field(default=5, ge=1)
 
+    # ---- Background jobs (P13, DEPLOYMENT_STRATEGY.md §1 "profiles") ----
+    # arq: Redis queue + the worker process (full profile, local and Compose). inline: no Redis and
+    # no worker; jobs run as tasks inside the API process and the scheduled sweeps run when
+    # GitHub Actions calls POST /internal/cron/{job} with `cron_secret` (lite profile: free hosts
+    # offer no background workers). Inline jobs are lost on a restart; the sweeps re-queue them.
+    job_backend: Literal["arq", "inline"] = "arq"
+    # Jobs running at once in inline mode (the API's own requests come first on a small host).
+    inline_job_concurrency: int = Field(default=2, ge=1, le=16)
+    # Shared secret of the cron endpoint; unset: the endpoint does not exist (404). 32+ characters.
+    cron_secret: SecretStr | None = None
+
     # ---- Attachments (P3-T5) ----
     # Uploads on ticket creation, replies and internal notes. Turned off on the hosted demo, whose
     # disk does not survive restarts (D-07); requests with files then answer 403
@@ -134,6 +145,14 @@ class Settings(BaseSettings):
     def _production_requires_database(self) -> "Settings":
         if self.environment is Environment.PRODUCTION and self.database_url is None:
             raise ValueError("RESOLVEAI_DATABASE_URL is required in production")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_cron_secret(self) -> "Settings":
+        if self.cron_secret is not None and len(self.cron_secret.get_secret_value().encode()) < 32:
+            raise ValueError(
+                "RESOLVEAI_CRON_SECRET must be at least 32 bytes (openssl rand -hex 32)"
+            )
         return self
 
     @model_validator(mode="after")

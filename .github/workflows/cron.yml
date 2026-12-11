@@ -1,0 +1,69 @@
+# Scheduled jobs of the hosted demo (lite profile, P13; DEPLOYMENT_STRATEGY.md §3).
+# The demo API runs jobs inline and has no worker, so GitHub Actions calls its secret-protected
+# POST /internal/cron/{job}. The job starts in the API and the call returns 202 at once.
+#
+# Repository configuration (Settings → Secrets and variables → Actions):
+#   variable RESOLVEAI_DEMO_API_URL  the API origin, e.g. https://resolveai-api.onrender.com
+#   secret   RESOLVEAI_CRON_SECRET   the same value as the API's RESOLVEAI_CRON_SECRET
+# Until both are set every run exits early and does nothing (forks and fresh clones stay quiet).
+#
+# Security notes: `schedule` and `workflow_dispatch` only; token `contents: read`; no checkout and
+# no third-party actions. The secret travels only in a header to the configured HTTPS origin.
+
+name: Scheduled jobs (hosted demo)
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # SLA breach sweep and the backfills of lost jobs
+    - cron: "30 2 * * *" # nightly metrics and insights (UTC)
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job to run now"
+        required: true
+        type: choice
+        options: [sweep_sla, sweep_unanalysed, sweep_unembedded, sweep_unindexed, sweep_imports, run_insights]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cron-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+
+jobs:
+  call:
+    name: Call the demo API
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      API_URL: ${{ vars.RESOLVEAI_DEMO_API_URL }}
+      CRON_SECRET: ${{ secrets.RESOLVEAI_CRON_SECRET }}
+      SCHEDULE: ${{ github.event.schedule }}
+      MANUAL_JOB: ${{ inputs.job }}
+    steps:
+      - name: Start the jobs
+        run: |
+          set -euo pipefail
+          if [[ -z "${API_URL}" || -z "${CRON_SECRET}" ]]; then
+            echo "RESOLVEAI_DEMO_API_URL or RESOLVEAI_CRON_SECRET is not configured; nothing to do."
+            exit 0
+          fi
+          if [[ "${API_URL}" != https://* ]]; then
+            echo "RESOLVEAI_DEMO_API_URL must be an https:// origin" >&2
+            exit 1
+          fi
+          if [[ -n "${MANUAL_JOB}" ]]; then
+            jobs=("${MANUAL_JOB}")
+          elif [[ "${SCHEDULE}" == "30 2 * * *" ]]; then
+            jobs=(run_insights)
+          else
+            jobs=(sweep_sla sweep_unanalysed sweep_unembedded sweep_unindexed sweep_imports)
+          fi
+          for job in "${jobs[@]}"; do
+            # A free host may be asleep: the first call can take a while (cold start).
+            status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 120 --retry 2 \
+              -X POST -H "X-Cron-Secret: ${CRON_SECRET}" "${API_URL%/}/internal/cron/${job}")
+            echo "${job}: HTTP ${status}"
+            [[ "${status}" == "202" ]] || exit 1
+          done

@@ -131,6 +131,7 @@ DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, dupli
 
 ## Phase 13 — Docker, CI/CD, deployment
 - Production Dockerfiles (multi-stage, non-root), `lite` profile build, re-verify free tiers, deploy Vercel + Render + Neon, GitHub Actions cron, demo reseed, smoke tests against the deployed demo.
+- ✅ P13 lite job backend (2026-12-11): `RESOLVEAI_JOB_BACKEND=inline` runs the worker's jobs inside the API (no Redis, no worker; readiness checks only the database), and `POST /internal/cron/{job}` (secret header, 404 otherwise) with `.github/workflows/cron.yml` replaces the worker's cron schedule on the free host.
 - HSTS and CSP `upgrade-insecure-requests` on the hosted (HTTPS) frontend; trusted-proxy verification before setting `RESOLVEAI_TRUSTED_PROXIES` (SECURITY_DESIGN.md §2.2).
 
 ### Security follow-ups (each needs its own approval)
