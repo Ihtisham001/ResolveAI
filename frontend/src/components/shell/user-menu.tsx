@@ -36,7 +36,7 @@ export function UserMenu() {
   };
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex items-center gap-2 sm:min-w-0">
       {/* One line each, truncated, so a long name or address never wraps the header. */}
       <div
         className="hidden max-w-xs min-w-0 text-right leading-tight sm:block"
@@ -52,6 +52,7 @@ export function UserMenu() {
       <Button
         variant="outline"
         size="sm"
+        className="shrink-0"
         onClick={() => void logout()}
         disabled={loggingOut}
         aria-label={loggingOut ? "Logging out…" : "Log out"}

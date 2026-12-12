@@ -47,8 +47,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-svh flex-1 flex-col">
       <header className="border-b">
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4">
-          <div className="flex min-w-0 shrink-0 items-center gap-4">
-            <Link href={home} className="font-semibold whitespace-nowrap">
+          <div className="flex min-w-0 items-center gap-4 sm:shrink-0">
+            <Link href={home} className="truncate font-semibold">
               {me.organization.name}
             </Link>
             <nav aria-label="Portal" className="flex items-center gap-3">
@@ -68,7 +68,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               </Link>
             </nav>
           </div>
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex items-center gap-1 sm:min-w-0">
             <ThemeToggle />
             <UserMenu />
           </div>
