@@ -8,6 +8,25 @@ import type { AiAnalysis, PriorityReason, StaffTicket, TicketAiAnalyses } from "
 /** Stop asking this long after the wait began; "Retry analysis" is offered instead. */
 export const AI_WAIT_LIMIT_MS = 60_000;
 
+/**
+ * The backend's sweep re-queues only tickets created in the last seven days (SWEEP_WINDOW in
+ * backend/app/modules/ai_triage/jobs.py). An older ticket with no analysis (imported, or created
+ * before the AI service ran) is analysed only on request, so the panel does not wait for one.
+ */
+export const AI_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Whether an unanalysed ticket can still expect an automatic analysis. */
+export function expectsAutomaticAnalysis(createdAt: string, now: number): boolean {
+  return now - Date.parse(createdAt) < AI_SWEEP_WINDOW_MS;
+}
+
+/** The wait the panel starts with: none for a ticket no sweep will analyse. */
+export function initialAiWait(createdAt: string, now: number): AiWait {
+  return expectsAutomaticAnalysis(createdAt, now)
+    ? { since: now }
+    : { since: now - AI_WAIT_LIMIT_MS };
+}
+
 export interface AiWait {
   /** When the wait began: the panel opened, or a re-run was queued (ms since the epoch). */
   since: number;

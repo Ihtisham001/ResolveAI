@@ -5,6 +5,7 @@ import type { AiAnalysis, StaffTicket, TicketAiAnalyses } from "@/lib/api/types"
 import {
   AI_WAIT_LIMIT_MS,
   awaitingAnalysis,
+  initialAiWait,
   labelText,
   modelsText,
   percent,
@@ -28,6 +29,16 @@ describe("awaitingAnalysis", () => {
     expect(awaitingAnalysis(analysed, { since: 0, after: "a1" }, 1_000)).toBe(true);
     expect(awaitingAnalysis(analysed, { since: 0, after: "a0" }, 1_000)).toBe(false);
     expect(awaitingAnalysis(pending, { since: 0, after: null }, 1_000)).toBe(true);
+  });
+});
+
+describe("initialAiWait", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  it("waits for a recent ticket and not for one outside the sweep window", () => {
+    const recent = initialAiWait("2026-12-06T00:00:01Z", now);
+    expect(awaitingAnalysis(pending, recent, now)).toBe(true);
+    const old = initialAiWait("2026-12-05T00:00:00Z", now);
+    expect(awaitingAnalysis(pending, old, now)).toBe(false);
   });
 });
 

@@ -36,12 +36,16 @@ export function UserMenu() {
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="hidden text-right leading-tight sm:block">
-        <p className="text-sm font-medium" data-testid="signed-in-as">
+    <div className="flex min-w-0 items-center gap-2">
+      {/* One line each, truncated, so a long name or address never wraps the header. */}
+      <div
+        className="hidden max-w-xs min-w-0 text-right leading-tight sm:block"
+        title={`${me.user.full_name} · ${me.organization.name}\n${me.user.email} · ${me.user.role}`}
+      >
+        <p className="truncate text-sm font-medium" data-testid="signed-in-as">
           {me.user.full_name} · {me.organization.name}
         </p>
-        <p className="text-xs text-muted-foreground">
+        <p className="truncate text-xs text-muted-foreground">
           {me.user.email} · <span data-testid="signed-in-role">{me.user.role}</span>
         </p>
       </div>
