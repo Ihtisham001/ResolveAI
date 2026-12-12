@@ -115,6 +115,7 @@ function ImportView({ job, fields }: { job: ImportJobDetail; fields: ImportField
 
   return (
     <>
+      <title>{`Import ${job.original_filename} · ResolveAI`}</title>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h1 id="import-heading" className="truncate text-xl font-semibold">
