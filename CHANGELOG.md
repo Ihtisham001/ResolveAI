@@ -2,9 +2,13 @@
 
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/) once the first release is tagged.
+[Semantic Versioning](https://semver.org/). The Phase 0 entry at the end predates versioning.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-12
+
+First tagged release. The entries below cover the work since Phase 0.
 
 ### Fixed
 - SLA badges (release pass, migration 0018). A target met late (state `breached`) no longer counts as overdue on an active ticket: each target in the API now has `met_at`, the badge counts only targets with none, and the workspace says "met late". When nothing is pending (a reopened or finished ticket), the badge is a fixed "SLA breached". Resolved tickets run no SLA clock: `sla_next_due_at` is NULL for them as for closed ones, and the SLA sweep skips them, so they no longer sort as due, appear in Breaching or raise alerts. "SLA due soonest" lists active tickets with nothing pending before finished ones. Demo seed: a crash and partial writes fixed; finished tickets get a fixed SLA badge.
@@ -515,3 +519,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - Approved planning documentation: product requirements, system architecture, database design, AI/ML and dataset strategy, API design, UI/UX specification, security design, deployment strategy, development roadmap, risk register and Phase 0 summary.
 - README, MIT licence and `.gitignore`.
+
+[Unreleased]: https://github.com/Ihtisham001/ResolveAI/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Ihtisham001/ResolveAI/releases/tag/v1.0.0
