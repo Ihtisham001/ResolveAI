@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- SLA badges (release pass, migration 0018). A target met late (state `breached`) no longer counts as overdue on an active ticket: each target in the API now has `met_at`, the badge counts only targets with none, and the workspace says "met late". When nothing is pending (a reopened or finished ticket), the badge is a fixed "SLA breached". Resolved tickets run no SLA clock: `sla_next_due_at` is NULL for them as for closed ones, and the SLA sweep skips them, so they no longer sort as due, appear in Breaching or raise alerts. "SLA due soonest" lists active tickets with nothing pending before finished ones. Demo seed: a crash and partial writes fixed; finished tickets get a fixed SLA badge.
+- SLA policies are listed by priority (critical first), not alphabetically. Ticket, article and import pages name themselves in the browser tab. The staff sidebar stays in place while the page scrolls.
+
+### Changed
+- README rewritten for the release: what is implemented, architecture, evaluation summary, local setup with demo data, screenshots and known limitations. `frontend/AGENTS.md`, which `next dev` generates for coding agents, is no longer tracked.
+
 ### Added
 - API security headers (SEC-FU-2, Phase 12 PR A): every API response carries `nosniff`, `X-Frame-Options: DENY`, a `default-src 'none'` CSP, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin` and `Cache-Control: no-store` unless it sets its own. Dependency audit workflow (pip-audit and pnpm audit; lockfile changes, main, weekly).
 - Lite job backend for free hosting (Phase 13): `RESOLVEAI_JOB_BACKEND=inline` runs the worker's jobs (same functions and timeouts) as tasks in the API process with no Redis and no worker; `POST /internal/cron/{job}` with `X-Cron-Secret` starts a scheduled job (404 unless inline mode and a 32+ character `RESOLVEAI_CRON_SECRET` are set); `.github/workflows/cron.yml` calls it every 15 minutes and nightly once the demo URL and secret are configured. Readiness checks only the database in inline mode.

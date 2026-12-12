@@ -369,21 +369,21 @@ uv run mypy app tests migrations ml_runtime   # strict type checking
 ../infra/scripts/security-mutation.sh   # security mutation testing (stack must run; not concurrently with test-backend.sh)
 ```
 
-## Planned layout
+## Layout
 
 See [SYSTEM_ARCHITECTURE.md §3](../docs/SYSTEM_ARCHITECTURE.md).
 
 ```
 backend/
   app/
-    core/        # config, security, logging, errors, DB session, tenant context
-    shared/      # pagination, job-queue and storage abstractions
-    modules/     # auth, organizations, users, customers, tickets, ai_triage, similarity,
-                 # knowledge, sla, assignment, analytics, insights, imports, notifications, audit
-    worker/      # ARQ worker settings, task registry, cron schedule
-  ml_runtime/    # online inference: model loading, predict(), embed(), LLM client
+    core/        # config, security, logging, errors, DB session, tenant context, pagination, mailer
+    modules/     # auth, organizations, users, customers, tickets, ai_triage, similarity, assistant,
+                 # knowledge, ml_models, sla, assignment, analytics, insights, imports,
+                 # notifications, audit, health
+    worker/      # ARQ worker settings, inline job backend, cron schedule
+  ml_runtime/    # online inference: model loading and hash checks, predict(), embed()
   migrations/    # Alembic
-  tests/
+  tests/         # unit, integration, security harness, evaluation
 ```
 
 Each module follows `router.py → service.py → repository.py`, with `schemas.py` (Pydantic) and `models.py` (SQLAlchemy).

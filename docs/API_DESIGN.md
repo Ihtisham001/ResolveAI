@@ -209,7 +209,8 @@ Implemented in P8-T2 (`backend/app/modules/analytics/router.py`); figures as PRO
 SLA (P9-T1, P9-T2):
 - `GET /sla-policies` (`tickets.read.all`), `POST /sla-policies` and `PATCH /sla-policies/{id}` (`settings.manage`; name, minutes, `is_active`; priority and category never change). 409 when another active policy has the same priority and category; 422 when resolution is not longer than first response. Every change is audited (`sla_policy_updated`). Changes apply to tickets created or re-prioritised afterwards.
 - Staff ticket summaries and details carry `sla`: `{first_response, resolution}`, each `{due_at, state}` with state `on_track`, `at_risk` (80 % of the time used), `breached` or `met`, or `null` when the ticket was closed before the target was due; `sla` is `null` without a policy. Customers never see SLA data.
-- `GET /tickets?sort=sla_due|-sla_due` orders by the earliest target not met yet; tickets without one sort after every due ticket (**D-P9T2-1**). `?sla=at_risk|breached` filters on that target as of the request.
+- Each SLA target in a staff ticket response has `due_at`, `state` and `met_at` (when it was met, on time or late; a target met late has state `breached` and a `met_at`, so it is history, not a running clock).
+- `GET /tickets?sort=sla_due|-sla_due` orders by the earliest target not met yet; tickets without one sort after every due ticket, active tickets before resolved and closed ones (**D-P9T2-1**). Resolved and closed tickets have no target pending. `?sla=at_risk|breached` filters on that target as of the request.
 
 Workload and assignment (P9-T3):
 - `GET /workload` (`tickets.assign.any`): per active staff member: availability, capacity, open tickets, at-risk and breaching counts, skills. `PUT /agents/{user_id}/profile` (`users.manage`) replaces capacity (1–500), availability and skills (proficiency 1–5); 404 for anyone not active staff; audited as `agent_profile_updated`.

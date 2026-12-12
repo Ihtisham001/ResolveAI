@@ -139,7 +139,7 @@ transaction. This is gap-free enough and race-safe because of row locking. *Alte
 | `assignee_id` | nullable composite FK → users |
 | `sla_policy_id` | nullable composite FK → sla_policies (migration 0014) |
 | `first_response_due_at`, `resolution_due_at` | computed from SLA by the ticket service on creation and on priority/category changes, counted from `created_at` (migration 0014) |
-| `sla_next_due_at` | stored generated column: the earliest target not met yet (NULL when none or closed); index `(organization_id, sla_next_due_at, id)` for the SLA-due sort and the At risk / Breaching views (migration 0014) |
+| `sla_next_due_at` | stored generated column: the earliest target not met yet (NULL when none, or the ticket is resolved or closed: migration 0018); index `(organization_id, sla_next_due_at, id)` for the SLA-due sort and the At risk / Breaching views (migration 0014) |
 | `first_response_at`, `first_resolved_at`, `resolved_at`, `closed_at` | denormalised for fast analytics; maintained by the service layer, verifiable from events |
 | ~~`sla_first_response_breached`, `sla_resolution_breached`~~ | Not built (D-P9T1-1, migration 0014): a sweep writing flags would bump `version`/`updated_at` (false `409`s, reordered lists). The state is computed from the due times and milestones; the sweep records `sla_at_risk` / `sla_breached` ticket events and notifications, once per target and due time. |
 | ~~`ai_status`~~ | Not built (D-P5T8-1, migration 0008): a ticket with no `ticket_ai_analyses` row is waiting for analysis, and its latest row gives the outcome. A status column would bump `version`/`updated_at` on every analysis (false `409`s for agents, reordered lists). |
