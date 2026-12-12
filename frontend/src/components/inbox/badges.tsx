@@ -46,9 +46,18 @@ export function PriorityBadge({ priority }: { priority: TicketPriority }) {
   );
 }
 
-/** The ticket's most urgent SLA target (P9-T2): nothing when no policy applies or all are met. */
-export function SlaBadge({ sla, now }: { sla: TicketSla | null | undefined; now?: number }) {
-  const headline = slaHeadline(sla, now);
+/** The ticket's most urgent SLA target (P9-T2): nothing when no policy applies or all are met.
+ * With a resolved or closed `status`, only a fixed "SLA breached" for a missed target. */
+export function SlaBadge({
+  sla,
+  status,
+  now,
+}: {
+  sla: TicketSla | null | undefined;
+  status?: TicketStatus;
+  now?: number;
+}) {
+  const headline = slaHeadline(sla, now, status);
   if (!headline) return null;
   const className =
     headline.state === "breached"

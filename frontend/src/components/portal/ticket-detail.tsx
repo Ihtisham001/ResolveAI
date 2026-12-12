@@ -107,6 +107,7 @@ function TicketView({ ticketId, base }: { ticketId: string; base: string }) {
 function TicketHeader({ ticket }: { ticket: CustomerTicket }) {
   return (
     <header className="flex flex-col gap-2">
+      <title>{`${ticket.reference} · ResolveAI`}</title>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm font-semibold" data-testid="ticket-reference">
           {ticket.reference}

@@ -107,6 +107,7 @@ function Workspace({ ticketId }: { ticketId: string }) {
   const data = ticket.data;
   return (
     <>
+      <title>{`${data.reference} · ResolveAI`}</title>
       <header className="flex flex-col gap-1">
         <span className="font-mono text-sm text-muted-foreground" data-testid="ticket-reference">
           {data.reference}
@@ -175,7 +176,7 @@ function Details({ ticket }: { ticket: StaffTicket }) {
         <dd data-testid="sla">
           {ticket.sla ? (
             <div className="flex flex-col items-start gap-1">
-              <SlaBadge sla={ticket.sla} />
+              <SlaBadge sla={ticket.sla} status={ticket.status} />
               <SlaTargets sla={ticket.sla} />
             </div>
           ) : (

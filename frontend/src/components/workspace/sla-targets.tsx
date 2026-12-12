@@ -8,6 +8,14 @@ const STATE_LABELS: Record<NonNullable<SlaTarget["state"]>, string> = {
   met: "met",
 };
 
+function targetLabel(target: SlaTarget): string {
+  if (!target.state) return "no longer applies";
+  if (target.state === "breached" && target.met_at) {
+    return `met late, ${formatDateTime(target.met_at)}`;
+  }
+  return STATE_LABELS[target.state];
+}
+
 /** Both SLA targets of a ticket with their due times (P9-T2). */
 export function SlaTargets({ sla }: { sla: TicketSla }) {
   const rows = [
@@ -20,7 +28,7 @@ export function SlaTargets({ sla }: { sla: TicketSla }) {
         <li key={name}>
           {name}: <time dateTime={target.due_at}>{formatDateTime(target.due_at)}</time>
           {" · "}
-          {target.state ? STATE_LABELS[target.state] : "no longer applies"}
+          {targetLabel(target)}
         </li>
       ))}
     </ul>

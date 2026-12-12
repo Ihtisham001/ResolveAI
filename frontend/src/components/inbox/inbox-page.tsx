@@ -464,7 +464,7 @@ function TicketTable({ tickets, busy }: { tickets: StaffTicketSummary[]; busy: b
                 <PriorityBadge priority={ticket.priority} />
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                <SlaBadge sla={ticket.sla} />
+                <SlaBadge sla={ticket.sla} status={ticket.status} />
               </TableCell>
               <TableCell className="hidden lg:table-cell">
                 {ticket.category?.name ?? <span className="text-muted-foreground">None</span>}

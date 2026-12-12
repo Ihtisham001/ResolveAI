@@ -159,6 +159,13 @@ class SlaTargetOut(BaseModel):
     state: SlaState | None = Field(
         description="None: the ticket was closed before this target was due, without meeting it"
     )
+    met_at: datetime | None = Field(
+        default=None,
+        description=(
+            "When the target was met, on time or late (a late one has state 'breached'); "
+            "None while it is pending or no longer applies"
+        ),
+    )
 
 
 class TicketSlaOut(BaseModel):

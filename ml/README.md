@@ -25,12 +25,12 @@ Online inference code lives in `backend/ml_runtime/` and only loads versioned ar
 Run from `ml/` with [uv](https://docs.astral.sh/uv/): `uv sync`, then `uv run ruff check .` and
 `uv run pytest` (offline; CI runs both). Dataset commands are in [data/README.md](data/README.md).
 
-Planned layout (see [AI_ML_STRATEGY.md](../docs/AI_ML_STRATEGY.md)):
+Layout (see [AI_ML_STRATEGY.md](../docs/AI_ML_STRATEGY.md)):
 
 ```
 ml/
-  data/          # NOT committed (git-ignored) except data/README.md: download scripts fetch raw data
-  notebooks/     # EDA (outputs cleared before commit)
+  data/          # raw data NOT committed (git-ignored); dataset cards, licences and manifest are
+  demo_kb/       # synthetic Northwind Goods knowledge base and retrieval questions (P7-T3)
   labelling/     # gold-set labelling guide and local page (P5-T3); batches with text are git-ignored
   src/           # resolveai_ml: data acquisition (P5-T1), EDA (P5-T2), gold set (P5-T3), preprocessing (P5-T4), classifier (P5-T5)
   reports/       # generated metrics, confusion matrices, model cards (committed)

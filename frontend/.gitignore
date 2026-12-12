@@ -45,3 +45,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Written by `next dev` for coding agents; local only
+/AGENTS.md
+/CLAUDE.md

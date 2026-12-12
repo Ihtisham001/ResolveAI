@@ -5,14 +5,20 @@ history must be what the app itself would have written (events in time order, de
 consistent with them) and stay inside the demo organisation.
 """
 
+import os
 import secrets
+import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
+import anyio
 import pytest
 
 from app.core.database import Database
 from app.core.ids import uuid7
 from app.core.tenancy import TenantContext
+from app.modules.analytics import demo_seed
 from app.modules.analytics.demo_seed import DEMO_DOMAIN, World, seed
 from app.modules.analytics.metrics import AnalyticsQueries, Period
 from tests.auth_support import auth_settings
@@ -23,6 +29,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 END = datetime(2026, 6, 1, tzinfo=UTC)
 DAYS, TICKETS = 30, 40
+BACKEND = Path(__file__).resolve().parents[2]
 
 
 async def _seed(database: Database, slug: str) -> World | None:
@@ -103,3 +110,53 @@ async def test_seed_is_deterministic_marked_and_consistent(
         assert mismatched == (0,)
         unread = conn.execute("SELECT count(*) FROM notifications WHERE read_at IS NULL").fetchone()
         assert unread == (0,)
+
+
+async def test_a_failed_seed_writes_nothing_and_the_slug_can_be_seeded_again(
+    database: Database, urls: StackUrls, migrated: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    slug = f"demo-{secrets.token_hex(4)}"
+    real_replay = demo_seed.replay_ticket
+    calls = 0
+
+    async def failing_replay(*args: Any, **kwargs: Any) -> str:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise RuntimeError("simulated failure part-way through the seed")
+        return await real_replay(*args, **kwargs)
+
+    monkeypatch.setattr(demo_seed, "replay_ticket", failing_replay)
+    with pytest.raises(RuntimeError, match="simulated failure"):
+        await _seed(database, slug)
+    monkeypatch.setattr(demo_seed, "replay_ticket", real_replay)
+
+    # Nothing of the failed run is left: the organisation (unique slug) and its users were
+    # rolled back with the tickets, so the same slug seeds in full.
+    world = await _seed(database, slug)
+    assert world is not None
+    assert sum(world.counts.values()) == TICKETS
+    with as_app(urls, world.org_id) as conn:
+        users = conn.execute("SELECT count(*) FROM users").fetchone()
+        assert users == (len(demo_seed.STAFF) + len(world.customers),)
+
+
+async def test_the_documented_command_seeds_and_reports_an_existing_slug(
+    urls: StackUrls, migrated: None
+) -> None:
+    """``python -m app.modules.analytics.demo_seed`` in a fresh interpreter: only the modules it
+    imports itself are loaded, so every model the ticket service touches must be registered."""
+    slug = f"demo-{secrets.token_hex(4)}"
+    command = [sys.executable, "-m", "app.modules.analytics.demo_seed", "--slug", slug,
+               "--tickets", "3", "--days", "7", "--end", "2026-06-01T00:00Z"]  # fmt: skip
+    env = {
+        **os.environ,
+        "RESOLVEAI_DATABASE_URL": urls.app_db,
+        "RESOLVEAI_DEMO_PASSWORD": secrets.token_urlsafe(16),
+    }
+    first = await anyio.run_process(command, cwd=BACKEND, env=env, check=False)
+    assert first.returncode == 0, first.stderr.decode()[-2000:]
+    assert f"demo organisation {slug!r}" in first.stdout.decode()
+    again = await anyio.run_process(command, cwd=BACKEND, env=env, check=False)
+    assert again.returncode == 0, again.stderr.decode()[-2000:]
+    assert f"organisation {slug!r} already exists; nothing changed" in again.stdout.decode()

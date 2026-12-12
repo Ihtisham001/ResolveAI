@@ -102,6 +102,21 @@ def test_ticket_states_follow_its_milestones() -> None:
     )
     sla = ticket_sla(resolved, now=T0 + timedelta(days=2))
     assert sla is not None and sla.resolution.state == "breached"  # resolved, but late
+    assert sla.resolution.met_at == T0 + timedelta(hours=9)
+
+
+def test_met_at_tells_a_late_target_from_a_running_one() -> None:
+    now = T0 + timedelta(hours=7)
+    pending = ticket_sla(Ticket(), now=now)
+    assert pending is not None
+    assert pending.first_response.state == "breached" and pending.first_response.met_at is None
+    assert pending.resolution.met_at is None
+
+    late = T0 + timedelta(hours=2)  # due after one hour
+    answered = ticket_sla(Ticket(first_response_at=late), now=now)
+    assert answered is not None
+    assert answered.first_response.state == "breached" and answered.first_response.met_at == late
+    assert answered.resolution.met_at is None
 
 
 def test_closing_counts_as_resolution_and_ends_an_unanswered_first_response() -> None:
@@ -110,3 +125,5 @@ def test_closing_counts_as_resolution_and_ends_an_unanswered_first_response() ->
     assert sla is not None
     assert sla.first_response.state is None  # never answered, but closed before it was due
     assert sla.resolution.state == "met"  # closed within eight hours
+    assert sla.resolution.met_at == T0 + timedelta(minutes=30)  # closing met it
+    assert sla.first_response.met_at is None

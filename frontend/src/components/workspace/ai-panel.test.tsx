@@ -193,7 +193,23 @@ describe("AiPanel", () => {
 
   it("says when an analysis is still pending", async () => {
     const { api } = fakeApi({ [GET]: () => analysed(null) });
-    renderPanel(api);
+    renderPanel(api, ticket({ created_at: new Date().toISOString() }));
+    expect((await screen.findByTestId("ai-pending")).textContent).toContain("Analysing");
+  });
+
+  it("offers an analysis at once for an old ticket no sweep will analyse", async () => {
+    const { api, calls } = fakeApi({
+      [GET]: () => analysed(null),
+      [`POST /tickets/${ID}/ai-analysis/rerun`]: () => ({ queued: true }),
+    });
+    renderPanel(api, ticket({ created_at: "2026-01-05T10:00:00Z" }));
+    const pending = await screen.findByTestId("ai-pending");
+    expect(pending.textContent).toContain("Tickets older than seven days are analysed on request.");
+    expect(pending.textContent).not.toContain("Analysing");
+    fireEvent.click(screen.getByRole("button", { name: "Retry analysis" }));
+    await waitFor(() =>
+      expect(calls.some((call) => call.key === `POST /tickets/${ID}/ai-analysis/rerun`)).toBe(true),
+    );
     expect((await screen.findByTestId("ai-pending")).textContent).toContain("Analysing");
   });
 

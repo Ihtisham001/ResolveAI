@@ -4326,6 +4326,19 @@
             "title": "Due At",
             "type": "string"
           },
+          "met_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the target was met, on time or late (a late one has state 'breached'); None while it is pending or no longer applies",
+            "title": "Met At"
+          },
           "state": {
             "anyOf": [
               {

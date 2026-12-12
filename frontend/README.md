@@ -120,8 +120,8 @@ server already running there (not in CI). Reports go to `playwright-report/` and
 CI runs the same steps in the `e2e` job of `.github/workflows/ci.yml`, with the raised limit
 only in its throwaway `.env` (CONTRIBUTING.md "Continuous integration").
 
-`AGENTS.md` is written by Next.js itself (`next dev` re-creates it). It is committed so the working
-tree stays clean.
+`next dev` writes an `AGENTS.md` (instructions for coding agents) into this folder. It is
+git-ignored and not part of the project.
 
 ## API client
 
@@ -185,7 +185,7 @@ Every page response carries security headers and a **partial** Content Security 
 - Adding a resource from another origin (a font CDN, analytics, images) needs a matching CSP
   change, or the browser blocks it and the E2E console guard fails.
 
-## Planned route groups
+## Route groups
 
 See [UI_UX_SPECIFICATION.md](../docs/UI_UX_SPECIFICATION.md):
 

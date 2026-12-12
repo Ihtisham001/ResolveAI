@@ -1,7 +1,6 @@
 # ResolveAI — Development Roadmap
 
-> Status: **Phases 0–10 complete** (Phase 10 closed 2026-12-11, PR #65)  ·  next: Phase 11  ·  Phase 0 deliverable 13 (approved 2026-12-01)
-> Every task follows the A–H workflow (explain → files → approach → implement → test → report → docs → status) and needs approval before the next task starts.
+> Status: **Phases 0–12 complete; Phase 13 prepared but not deployed; Phase 14 in progress** (2026-12-12). The hosted demo is not deployed: the project runs locally with Docker Compose.
 > Task IDs: `P<phase>-T<n>`. "DoD" = Definition of Done (tests that must pass).
 
 Legend: 🔵 core · 🟣 enhancement
@@ -143,6 +142,8 @@ DoD: tests with malformed CSVs (bad encodings, missing columns, bad dates, dupli
 
 ## Phase 14 — Documentation & portfolio
 - README (problem, solution, features, architecture, screenshots/GIFs, setup), finalise all docs, MODEL_EVALUATION.md, recorded demo video of the `full` profile, CHANGELOG, CONTRIBUTING, release tag v1.0.
+- ✅ P14 release pass (2026-12-12): a browser walk-through of the customer, agent and admin workflows on a seeded local stack, and fixes for what it found. SLA targets met late are settled history (`met_at` on each target, so the badge never counts from them). Resolved tickets run no SLA clock (migration 0018). The SLA sort puts active tickets with nothing pending before finished ones. SLA policies are listed by urgency, detail pages have tab titles, and the staff sidebar stays in place while scrolling. The README is rewritten with screenshots and known limitations.
+- Still open: recorded demo video, release tag.
 
 ## MVP cut line
 If time is limited, **Phases 1–8 + P9-T1/T2** form a complete, demonstrable v1.0-core. Phases 10–11

@@ -249,10 +249,12 @@ class Ticket(Base):
     sla_policy_id: Mapped[uuid.UUID | None]
     first_response_due_at: Mapped[datetime | None]
     resolution_due_at: Mapped[datetime | None]
-    # The earliest SLA target not met yet (NULL: none, or closed); maintained by PostgreSQL.
+    # The earliest SLA target not met yet (NULL: none, or resolved/closed: migration 0018);
+    # maintained by PostgreSQL.
     sla_next_due_at: Mapped[datetime | None] = mapped_column(
         Computed(
-            "CASE WHEN status = 'closed'::text THEN NULL::timestamp with time zone "
+            "CASE WHEN status = ANY (ARRAY['resolved'::text, 'closed'::text]) "
+            "THEN NULL::timestamp with time zone "
             "ELSE LEAST(CASE WHEN first_response_at IS NULL THEN first_response_due_at "
             "ELSE NULL::timestamp with time zone END, CASE WHEN first_resolved_at IS NULL "
             "THEN resolution_due_at ELSE NULL::timestamp with time zone END) END",

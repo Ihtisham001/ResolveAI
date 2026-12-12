@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-svh flex-1">
       <aside
         className={cn(
-          "flex shrink-0 flex-col border-r bg-muted/30 transition-[width]",
+          "sticky top-0 flex h-svh shrink-0 flex-col self-start overflow-y-auto border-r bg-muted/30 transition-[width]",
           collapsed ? "w-14" : "w-14 md:w-56",
         )}
       >

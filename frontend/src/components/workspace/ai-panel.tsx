@@ -26,6 +26,8 @@ import {
   AI_WAIT_LIMIT_MS,
   type AiWait,
   awaitingAnalysis,
+  expectsAutomaticAnalysis,
+  initialAiWait,
   labelText,
   modelsText,
   percent,
@@ -48,7 +50,7 @@ export function AiPanel({
   className?: string;
 }) {
   const mayChange = permissions.includes("tickets.update") && ticket.status !== "closed";
-  const [wait, setWait] = useState<AiWait>(() => ({ since: Date.now() }));
+  const [wait, setWait] = useState<AiWait>(() => initialAiWait(ticket.created_at, Date.now()));
   const analysis = useAiAnalysis(ticket.id, true, wait);
   const rerun = useRerunAnalysis(ticket.id);
 
@@ -101,6 +103,9 @@ export function AiPanel({
       ) : analysis.data.latest === null ? (
         <Waiting
           stillWaiting={awaiting}
+          automatic={
+            wait.after !== undefined || expectsAutomaticAnalysis(ticket.created_at, wait.since)
+          }
           onRetry={mayChange ? retry : undefined}
           busy={rerun.isPending}
         />
@@ -133,10 +138,12 @@ function RetryButton({ onRetry, busy }: { onRetry?: () => void; busy: boolean })
 
 function Waiting({
   stillWaiting,
+  automatic,
   onRetry,
   busy,
 }: {
   stillWaiting: boolean;
+  automatic: boolean;
   onRetry?: () => void;
   busy: boolean;
 }) {
@@ -145,7 +152,9 @@ function Waiting({
       <p>
         {stillWaiting
           ? "Analysing this ticket… this usually takes a few seconds."
-          : "No analysis yet. The AI service may be unavailable; the ticket works as usual."}
+          : automatic
+            ? "No analysis yet. The AI service may be unavailable; the ticket works as usual."
+            : "Not analysed yet. Tickets older than seven days are analysed on request."}
       </p>
       {!stillWaiting && <RetryButton onRetry={onRetry} busy={busy} />}
     </div>
