@@ -83,6 +83,41 @@ describe("slaHeadline for resolved and closed tickets", () => {
   });
 });
 
+describe("slaHeadline for targets met late (met_at)", () => {
+  const lateReply = "2026-12-08T03:35:00Z";
+
+  it("counts the pending resolution, not a first response that was met late", () => {
+    const answeredLate: TicketSla = {
+      first_response: { due_at: "2026-12-10T08:00:00Z", state: "breached", met_at: lateReply },
+      resolution: { due_at: "2026-12-11T12:00:00Z", state: "on_track", met_at: null },
+    };
+    for (const status of ["open", "in_progress", "pending", "escalated"] as const) {
+      const headline = slaHeadline(answeredLate, NOW, status);
+      expect(headline).toMatchObject({ state: "on_track", label: "Due in 24 h" });
+      expect(headline?.title).toMatch(/^Resolution due /);
+    }
+  });
+
+  it("shows a fixed breach on a reopened ticket whose targets are all settled", () => {
+    const reopened: TicketSla = {
+      first_response: { due_at: "2026-12-08T02:52:00Z", state: "breached", met_at: lateReply },
+      resolution: { due_at: "2026-12-09T22:52:00Z", state: "met", met_at: "2026-12-08T12:19:00Z" },
+    };
+    const today = slaHeadline(reopened, NOW, "open");
+    expect(today).toMatchObject({ state: "breached", label: "SLA breached" });
+    expect(today?.title).toMatch(/^First response was due /);
+    expect(slaHeadline(reopened, NOW + 30 * 86_400_000, "open")).toEqual(today);
+  });
+
+  it("still counts an unmet overdue target, which has no met_at", () => {
+    const overdue: TicketSla = {
+      first_response: { due_at: "2026-12-10T09:00:00Z", state: "breached", met_at: null },
+      resolution: { due_at: "2026-12-11T12:00:00Z", state: "on_track", met_at: null },
+    };
+    expect(slaHeadline(overdue, NOW, "open")).toMatchObject({ label: "Overdue 3 h" });
+  });
+});
+
 describe("shortDuration", () => {
   it("rounds to minutes, hours under two days, then days", () => {
     expect(shortDuration(10_000)).toBe("1 min");

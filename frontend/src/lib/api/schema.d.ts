@@ -3095,6 +3095,11 @@ export interface components {
              */
             due_at: string;
             /**
+             * Met At
+             * @description When the target was met, on time or late (a late one has state 'breached'); None while it is pending or no longer applies
+             */
+            met_at?: string | null;
+            /**
              * State
              * @description None: the ticket was closed before this target was due, without meeting it
              */

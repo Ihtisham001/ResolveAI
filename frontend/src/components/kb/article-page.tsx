@@ -67,10 +67,16 @@ function Loaded({ articleId }: { articleId: string }) {
       />
     );
   }
-  return me.permissions.includes("kb.manage") ? (
-    <Editor article={article.data} />
-  ) : (
-    <Reader article={article.data} />
+  // React hoists <title> into the head: the tab names the article.
+  return (
+    <>
+      <title>{`${article.data.title} · ResolveAI`}</title>
+      {me.permissions.includes("kb.manage") ? (
+        <Editor article={article.data} />
+      ) : (
+        <Reader article={article.data} />
+      )}
+    </>
   );
 }
 

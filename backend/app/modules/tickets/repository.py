@@ -39,8 +39,10 @@ from app.modules.tickets.models import (
     TicketSequence,
 )
 from app.modules.tickets.search import (
+    FINISHED_STATUSES,
     MIN_FUZZY_CHARS,
     NO_SLA_DUE,
+    NO_SLA_DUE_ACTIVE,
     PRIORITY_RANK,
     DateRange,
     Keyset,
@@ -83,12 +85,18 @@ def sort_value(ticket: Ticket, order: SortOrder) -> datetime | int | None:
     if order.field == "priority":
         return PRIORITY_RANK[ticket.priority]
     if order.field == "sla_due":
-        return ticket.sla_next_due_at or NO_SLA_DUE
+        if ticket.sla_next_due_at is not None:
+            return ticket.sla_next_due_at
+        return NO_SLA_DUE if ticket.status in FINISHED_STATUSES else NO_SLA_DUE_ACTIVE
     return None
 
 
 def sla_due_key() -> ColumnElement[datetime]:
-    return func.coalesce(Ticket.sla_next_due_at, literal(NO_SLA_DUE))
+    no_due = case(
+        (Ticket.status.in_(FINISHED_STATUSES), literal(NO_SLA_DUE)),
+        else_=literal(NO_SLA_DUE_ACTIVE),
+    )
+    return func.coalesce(Ticket.sla_next_due_at, no_due)
 
 
 def _search(q: str) -> ColumnElement[bool]:

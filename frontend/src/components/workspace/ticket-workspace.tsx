@@ -107,6 +107,7 @@ function Workspace({ ticketId }: { ticketId: string }) {
   const data = ticket.data;
   return (
     <>
+      <title>{`${data.reference} · ResolveAI`}</title>
       <header className="flex flex-col gap-1">
         <span className="font-mono text-sm text-muted-foreground" data-testid="ticket-reference">
           {data.reference}

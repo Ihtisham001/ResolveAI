@@ -106,6 +106,13 @@ def test_policies_are_validated_unique_and_audited(
             (org.id,),
         ).fetchall()
     assert [c for (c,) in changes] == ["created", "updated", "created"]
+    # Most urgent priority first, not alphabetical (critical, high, low, medium).
+    for priority in ("low", "critical", "high"):
+        add_policy(client, org, name=f"Order {priority}", priority=priority)
+    listed = expect(client.get(f"{API}/sla-policies", headers=org.admin.headers), 200)
+    assert [p["priority"] for p in listed if p["is_active"]] == [
+        "critical", "high", "medium", "low",
+    ]  # fmt: skip
 
 
 def test_due_times_are_set_on_creation_and_follow_priority_and_category(
@@ -197,6 +204,77 @@ def test_inbox_sorts_by_due_time_and_filters_at_risk_and_breached(
     }
     assert states[str(breached)] == "breached" and states[str(at_risk)] == "at_risk"
     assert states[str(on_track)] == "on_track"
+
+
+def move(client: TestClient, org: Org, ticket_id: uuid.UUID, *statuses: str) -> None:
+    for target in statuses:
+        version = ticket(client, org, ticket_id)["version"]
+        expect(
+            client.post(f"{API}/tickets/{ticket_id}/status", json={"status": target},
+                        headers=org.admin.headers | {"If-Match": f'"{version}"'}),
+            200,
+        )  # fmt: skip
+
+
+def test_targets_met_late_are_settled_and_reopened_work_sorts_before_finished(
+    client: TestClient, urls: StackUrls, org: Org
+) -> None:
+    add_policy(client, org)  # medium: 1 h / 8 h
+    late, finished, reopened = (create_ticket(client, org) for _ in range(3))
+    for ticket_id in (late, finished, reopened):
+        shift(urls, org, ticket_id, age=timedelta(minutes=70))  # first response now overdue
+
+    # A late first response is "breached" with the time it was met: settled, not running.
+    for answered in (late, reopened):
+        expect(
+            client.post(f"{API}/tickets/{answered}/messages",
+                        json={"body": "Looking into it.", "visibility": "public"},
+                        headers=org.agent.headers),
+            201,
+        )  # fmt: skip
+    sla = ticket(client, org, late)["sla"]
+    assert sla["first_response"]["state"] == "breached"
+    assert sla["first_response"]["met_at"] is not None
+    assert sla["resolution"]["state"] == "on_track" and sla["resolution"]["met_at"] is None
+
+    # A pending target has no met_at, whatever its state.
+    pending = ticket(client, org, finished)["sla"]
+    assert pending["first_response"]["state"] == "breached"
+    assert pending["first_response"]["met_at"] is None
+
+    move(client, org, finished, "in_progress", "resolved")
+    move(client, org, reopened, "in_progress", "resolved")
+    expect(
+        client.post(f"{API}/portal/tickets/{reopened}/reopen", json={"message": "Still broken."},
+                    headers=org.customer.headers),
+        200,
+    )  # fmt: skip
+    body = ticket(client, org, reopened)
+    assert body["status"] == "open"
+    assert body["sla"]["resolution"]["state"] == "met" and body["sla"]["resolution"]["met_at"]
+    # Nothing is pending on the reopened ticket, so it is not "breaching" now ...
+    page = expect(
+        client.get(f"{API}/tickets", params={"sla": "breached"}, headers=org.admin.headers), 200
+    )
+    assert str(reopened) not in {item["id"] for item in page["items"]}
+
+    # ... and "SLA due soonest" lists pending targets, then active tickets with nothing
+    # pending (the reopened one, build_org's tickets without SLA), then finished tickets: the
+    # resolved one never got a first response, yet runs no clock (migration 0018).
+    ids: list[str] = []
+    cursor = None
+    while True:
+        query: dict[str, Any] = {"sort": "sla_due", "limit": 2} | (
+            {"cursor": cursor} if cursor else {}
+        )
+        page = expect(client.get(f"{API}/tickets", params=query, headers=org.admin.headers), 200)
+        ids += [item["id"] for item in page["items"]]
+        cursor = page["next_cursor"]
+        if not cursor:
+            break
+    assert ids[0] == str(late)
+    assert set(ids[1:-1]) == {str(reopened)} | {str(t) for t in org.ticket_ids}
+    assert ids[-1] == str(finished)
 
 
 def events_and_notifications(

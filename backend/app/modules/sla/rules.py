@@ -88,6 +88,9 @@ def target_state(
 class TargetStatus:
     due_at: datetime
     state: State | None
+    # When the target was met (on time or late); None while it is still pending or no longer
+    # applies. A "breached" target with ``met_at`` is settled history, not a running clock.
+    met_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -112,9 +115,11 @@ def ticket_sla(ticket: TicketLike, *, now: datetime) -> TicketSla | None:
                 now=now,
                 closed_at=closed,
             ),
+            ticket.first_response_at,
         ),
         resolution=TargetStatus(
             ticket.resolution_due_at,
             target_state(ticket.created_at, ticket.resolution_due_at, resolved, now=now),
+            resolved,
         ),
     )

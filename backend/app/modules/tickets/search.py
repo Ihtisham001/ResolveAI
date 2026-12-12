@@ -51,7 +51,11 @@ CustomerSort = Literal["-created_at", "created_at", "-updated_at", "updated_at"]
 DEFAULT_SORT: Final = "-created_at"
 SORT_FIELDS = ("created_at", "updated_at", "priority", "sla_due")
 # Tickets with no SLA target pending sort as if due at this instant (after every real one).
+# Active tickets among them (no policy, or a reopened ticket whose targets are settled) sort
+# just before finished ones, so "SLA due soonest" never buries open work under resolved tickets.
 NO_SLA_DUE = datetime(9999, 12, 31, tzinfo=UTC)
+NO_SLA_DUE_ACTIVE = datetime(9999, 12, 30, tzinfo=UTC)
+FINISHED_STATUSES = ("resolved", "closed")
 # Lowest to highest; "-priority" lists critical first.
 PRIORITY_RANK: dict[str, int] = {priority: rank for rank, priority in enumerate(TICKET_PRIORITIES)}
 
@@ -231,8 +235,10 @@ CursorParam = Annotated[str | None, Query(max_length=MAX_CURSOR_CHARS)]
 __all__ = [
     "DEFAULT_LIMIT",
     "DEFAULT_SORT",
+    "FINISHED_STATUSES",
     "MIN_FUZZY_CHARS",
     "NO_SLA_DUE",
+    "NO_SLA_DUE_ACTIVE",
     "PRIORITY_RANK",
     "CursorParam",
     "CustomerSort",

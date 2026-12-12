@@ -1,4 +1,8 @@
-/** What a ticket's SLA badge says (P9-T2): its most urgent target not met yet. */
+/** What a ticket's SLA badge says (P9-T2): its most urgent target not met yet.
+ *
+ * Only a target with no `met_at` runs a clock. One met late (state "breached" with `met_at`) is
+ * history: it never makes an active ticket "Overdue", and when nothing is pending any more (a
+ * finished or reopened ticket) the badge is a fixed "SLA breached". */
 
 import type { SlaTarget, TicketSla, TicketStatus } from "@/lib/api/types";
 import { formatDateTime } from "@/lib/portal/format";
@@ -41,7 +45,7 @@ export function slaHeadline(
       (
         item,
       ): item is { key: keyof typeof TARGET_NAMES; target: SlaTarget & { state: PendingState } } =>
-        item.target.state !== null && item.target.state !== "met",
+        isRunning(item.target),
     )
     .sort(
       (a, b) =>
@@ -49,7 +53,7 @@ export function slaHeadline(
         Date.parse(a.target.due_at) - Date.parse(b.target.due_at),
     );
   const first = pending[0];
-  if (!first) return null;
+  if (!first) return settledHeadline(sla);
   const due = Date.parse(first.target.due_at);
   const name = TARGET_NAMES[first.key];
   const label =
@@ -60,8 +64,14 @@ export function slaHeadline(
   return { state: first.target.state, label, title };
 }
 
-/** A resolved or closed ticket: a fixed "SLA breached" if it missed a target, else nothing. The
- * backend reports a target met late as "breached" too, so the due time must not count on. */
+/** A target whose clock still runs: it applies, is not met on time, and was not met late. */
+export function isRunning(target: SlaTarget): boolean {
+  return target.state !== null && target.state !== "met" && !target.met_at;
+}
+
+/** No clock running (finished, reopened, or every target met): a fixed "SLA breached" if a
+ * target was missed, else nothing. A target met late is "breached" too, so its due time must
+ * not count on. */
 function settledHeadline(sla: TicketSla): SlaHeadline | null {
   const missed = (Object.keys(TARGET_NAMES) as (keyof typeof TARGET_NAMES)[]).filter(
     (key) => sla[key].state === "breached",

@@ -65,9 +65,15 @@ def sla_out(ticket: Ticket, now: datetime) -> TicketSlaOut | None:
         return None
     return TicketSlaOut(
         first_response=SlaTargetOut(
-            due_at=sla.first_response.due_at, state=sla.first_response.state
+            due_at=sla.first_response.due_at,
+            state=sla.first_response.state,
+            met_at=sla.first_response.met_at,
         ),
-        resolution=SlaTargetOut(due_at=sla.resolution.due_at, state=sla.resolution.state),
+        resolution=SlaTargetOut(
+            due_at=sla.resolution.due_at,
+            state=sla.resolution.state,
+            met_at=sla.resolution.met_at,
+        ),
     )
 
 
