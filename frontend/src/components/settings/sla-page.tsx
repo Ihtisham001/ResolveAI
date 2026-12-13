@@ -114,7 +114,7 @@ export function SlaPage() {
                 return (
                   <TableRow key={policy.id} data-testid="sla-row">
                     <TableCell className="max-w-56 truncate font-medium">{policy.name}</TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="min-w-28">
                       {PRIORITY_LABELS[policy.priority]} · {categoryName(policy.category_id)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
@@ -128,8 +128,8 @@ export function SlaPage() {
                         {policy.is_active ? "Active" : "Inactive"}
                       </Badge>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap justify-end gap-2">
+                    <TableCell className="w-px">
+                      <div className="flex justify-end gap-2">
                         <SlaPolicyDialog
                           policy={policy}
                           categories={categories.data ?? []}
