@@ -8,7 +8,8 @@
 *.pfx
 secrets/
 credentials*.json
-.claude/settings.local.json
+# Local settings files written by editors and coding tools (may hold tokens)
+*.local.json
 
 # ---- OS / editor ----
 .DS_Store

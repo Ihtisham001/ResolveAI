@@ -46,6 +46,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Written by `next dev` for coding agents; local only
-/AGENTS.md
-/CLAUDE.md
+# Agent instruction files written by `next dev`; local only.
+# Every top-level Markdown file except the README is treated as local.
+/*.md
+!/README.md
