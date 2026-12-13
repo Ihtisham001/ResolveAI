@@ -1,5 +1,5 @@
 {
- "description": "Handwritten support sentences for behaviour checks (P5-T6). Written by the project (Claude, for the owner), labelled by the labelling guide's sentiment definitions (a problem stated factually is neutral). Authored test cases, not a benchmark and not human gold labels; no dataset text.",
+ "description": "Handwritten support sentences for behaviour checks (P5-T6). Written for this project, labelled by the labelling guide's sentiment definitions (a problem stated factually is neutral). Authored test cases, not a benchmark and not human gold labels; no dataset text.",
  "cases": [
   {
    "text": "This is ridiculous, I've been waiting three weeks for my refund.",
